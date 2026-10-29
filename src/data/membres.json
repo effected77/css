@@ -1,0 +1,153 @@
+[
+  { 
+      "id": 1,
+      "name": "Ilyes GUERAOUI",
+      "email": "migueraoui@gmail.com",
+      "postion" : "Vice-President, External Relations",
+      "description" : "Computer Science student with a interest in AI and software Engineering."
+  },
+
+  { 
+      "id": 2,
+      "name": "Fatima Zouhra KHADRAOUI",
+      "email": "tima82286@gmail.com",
+      "postion" : "Head of logistics, social media administrator",
+      "description" : "CS student who enjoys painting, coding, and exploring new things."
+  },
+
+  { 
+      "id": 3,
+      "name": "Mustapha Elhabib BERRABAH",
+      "email": "mustaphaberrabah0310@gmail.com",
+      "postion" : "Coordinator - Administrator",
+      "description" : "Computer science student passionate about football, arabic poetry and history"
+  },
+
+  { 
+      "id": 4,
+      "name": "Amar ANCEUR",
+      "email": "amaranceur2@gmail.com",
+      "postion" : "HR department - Administrator, Head of the website",
+      "description" : "Code wizard by day, problem solver by night, always learning!"
+  },
+
+  { 
+      "id": 5,
+      "name": "Salah CHENIKHAR",
+      "email": "sachenikhar@gmail.com",
+      "postion" : "External relationships department - member",
+      "description" : "Computer science engineering student , problem solver and java developer.    "
+  },   
+
+  { 
+      "id": 6,
+      "name": "Khaled MOULAY",
+      "email": "kmoulai20@gmail.com",
+      "postion" : "CSS Member",
+      "description" : "Computer science student with proficient in some programming languages and skilled in design"
+  },
+
+  { 
+      "id": 7,
+      "name": "Abdelkader MOULELKHALLOUA",
+      "email": "abdouroman20@gmail.com",
+      "postion" : "Supervisor",
+      "description" : "Passionate CS student skilled in web and mobile app dev, eager to innovate and digital solutions."
+  },
+
+  { 
+      "id": 8,
+      "name": " Imene FEHIM",
+      "email": " fehimimene@hotmail.com ",
+      "postion" : "President",
+      "description" : "CS is my focus, but my heart belongs to writing, design, languages, and the joy of constant discovery."
+  },
+
+  { 
+      "id": 9,
+      "name": "djamel Eddin GUERROUDJI",
+      "email": "yasserdjamel55@gmail.com",
+      "postion" : "External Relations and Marketing Officer",
+      "description" : "NLP, DL specialist, passionate about research, also skilled in mobile dev."
+  },
+
+  { 
+      "id": 10,
+      "name": "Abdelkader BENABID ",
+      "email": "nyxabdelkader@gmail.com",
+      "postion" : "Administrator",
+      "description" : "Master's student in RISR, web developer, creative, motivated."
+  },
+
+  { 
+      "id": 11,
+      "name": "Labidine ABDELAZIZ",
+      "email": "azizlabidine@gmail.com",
+      "postion" : "Video editor, Videographer",
+      "description" : " Computer science student, passionate about video editing and photography. aslo gym lover."
+  },
+
+  { 
+      "id": 12,
+      "name": "Douaa Amina KHALDOUN ",
+      "email": "douaakhaldoun10@gmail.com",
+      "postion" : "Organization team and Design team",
+      "description" : "CS student, current network,CISCO and web DEV."
+  },
+
+  { 
+      "id": 13,
+      "name": "Khedidja RAHMANI",
+      "email": "rahkhadija280@gmail.com",
+      "postion" : "HR Manager, Photography Team",
+      "description" : "A dedicated and fast learner, passionate about CS, and driven to innovate in AI and ML"
+  },
+
+  { 
+      "id": 14,
+      "name": "Aymen DJELLALI",
+      "email": "djellaliaymen32@gmail.com",
+      "postion" : "Finance department - member",
+      "description" : "CS student studying software engineering and wants to develop in it"
+  },
+
+  { 
+      "id": 15,
+      "name": "Abdelmajid FAHIM",
+      "email": "abdelmadjidfahim@gmail.com",
+      "postion" : "Finance department - member",
+      "description" : "AI enthusiast, CS student, Exploring biometricrs."
+  },
+
+  { 
+      "id": 16,
+      "name": "Aymane SAAD ",
+      "email": "saadaymen074@gmail.com",
+      "postion" : "Logistics department - member",
+      "description" : "CS student  with strong interests in Networking and Artificial Intelligence."
+  },
+
+  { 
+      "id": 17,
+      "name": "Djawed KHELIFI",
+      "email": "staylive2015@gmail.com",
+      "postion" : "Hosting Team",
+      "description" : "Computer Science Engineering student. with strong background in web dev, particularly with next.js."
+  },
+
+  { 
+      "id": 18,
+      "name": "Khouloud Yasmine MOUKHTARI",
+      "email": "yasminemoukhtari70@gmail.com",
+      "postion" : "Organisation Team",
+      "description" : "Master student in RISR, creative web developer, motivated, innovative, eager learner."
+  },
+
+  { 
+      "id": 19,
+      "name": "Abderezak MEZOUER",
+      "email": "zizousaidarblx@gmail.com",
+      "postion" : "Supervisor",
+      "description" : "Sigma Sigma boy the GOAT."
+  }
+]

@@ -1,0 +1,40 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --primary: #0e1e2e;
+  --accent: #5ce1e6;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  @apply bg-primary text-white;
+}
+
+.container {
+  @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8;
+}
+
+.btn {
+  @apply px-6 py-2 rounded-lg transition-all duration-300 font-medium;
+}
+
+.btn-primary {
+  @apply bg-accent text-primary hover:bg-opacity-90;
+}
+
+.btn-outline {
+  @apply border-2 border-accent text-accent hover:bg-accent hover:text-primary;
+}
+
+.section-title {
+  @apply text-3xl md:text-4xl font-bold mb-8 text-center;
+}
+
+.card {
+  @apply bg-white/5 backdrop-blur-sm rounded-xl p-6 transition-all duration-300 hover:transform hover:-translate-y-1;
+}
