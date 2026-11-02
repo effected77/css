@@ -8,30 +8,32 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        base: '#f4f8fb',         // Light base canvas from design.md (bg-light-section)
+        base: '#f8fafc',         // Light base canvas (slate-50, crisp & eye-friendly)
         surface: '#ffffff',      // Pure white card surfaces
         'surface-raised': '#ffffff',
         navy: {
-          DEFAULT: '#0e1e2e',    // Deep navy base from design.md
-          dark: '#0a1520',
+          DEFAULT: '#0e1e2e',    // Deep navy brand primary from design.md
+          dark: '#08131e',
           raised: '#162a3d',
           divider: '#24394d',
         },
-        divider: '#e2e8f0',      // Crisp light structural divider
+        divider: '#e2e8f0',      // Crisp light structural divider (slate-200)
         'border-subtle': '#e2e8f0',
         accent: {
-          DEFAULT: '#5ce1e6',    // Electric cyan from design.md
+          DEFAULT: '#5ce1e6',    // Electric cyan from design.md (buttons, badges)
           hover: '#4ac8cd',
-          dark: '#0891b2',       // High-contrast readable cyan for text on light backgrounds
+          dark: '#0e7490',       // High-contrast readable cyan/teal for text & icons on light (> 4.8:1 WCAG AA)
+          light: '#ecfeff',      // Soft cyan background tint
           subtle: 'rgba(92, 225, 230, 0.15)',
         },
         ink: {
           heading: '#0e1e2e',    // Deep navy headlines (Space Grotesk, WCAG AAA 16.6:1)
-          body: '#24394d',       // Deep navy/slate body text (DM Sans, WCAG AAA 11.4:1)
-          muted: '#64748b',      // Secondary metadata (WCAG AA)
+          body: '#334155',       // High-contrast slate-700 body text (DM Sans, WCAG AAA 9.5:1)
+          muted: '#64748b',      // High-contrast slate-500 secondary text (WCAG AA 4.6:1)
+          subtle: '#94a3b8',
         },
-        // Backwards compatibility
-        primary: '#f4f8fb',
+        lightSection: '#ffffff',
+        primary: '#0e1e2e',
       },
       fontFamily: {
         headline: ['var(--font-space-grotesk)', 'sans-serif'],

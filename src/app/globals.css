@@ -3,12 +3,13 @@
 @tailwind utilities;
 
 :root {
-  --bg-base: #f4f8fb;
+  --bg-base: #f8fafc;
   --surface-raised: #ffffff;
   --border-subtle: #e2e8f0;
   --accent-primary: #5ce1e6;
+  --accent-text: #0e7490;
   --text-heading: #0e1e2e;
-  --text-body: #24394d;
+  --text-body: #334155;
   --text-muted: #64748b;
 }
 
@@ -35,7 +36,7 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 ::-webkit-scrollbar-track {
-  background: #f4f8fb;
+  background: #f8fafc;
 }
 
 ::-webkit-scrollbar-thumb {
@@ -44,7 +45,7 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #5ce1e6;
+  background: #94a3b8;
 }
 
 /* Structural Container */
@@ -53,7 +54,8 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 /* Card Surface Tokens */
-.surface-card {
+.surface-card,
+.card-surface {
   background-color: #ffffff;
   border: 1px solid var(--border-subtle);
   border-radius: 0.875rem;
