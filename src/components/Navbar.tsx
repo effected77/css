@@ -42,7 +42,6 @@ const menuItems = [
   { href: '#events', label: 'WORKSHOPS' },
   { href: '#how-to-join', label: 'JOIN' },
   { href: '#members', label: 'TEAM' },
-  { href: '#gallery', label: 'GALLERY' },
   { href: '#contact', label: 'CONTACT' },
 ]
 
@@ -59,7 +58,6 @@ export default function Navbar() {
       if (pathname === '/') {
         const sections = [
           'contact',
-          'gallery',
           'members',
           'how-to-join',
           'events',

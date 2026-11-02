@@ -23,18 +23,16 @@
 2. About (Why CSSC)
 3. Testimonials (Participant Voices)    ← social proof right after the promise
 4. Events (Workshops & Bootcamps)       ← interactive cards carousel & timeline
-5. How to Join (NEW)                    ← 3-step onboarding before team/contact
+5. How to Join                          ← 3-step onboarding before team/contact
 6. Members (The Core Team)
-7. Gallery (Campus Life)                ← visual cooldown, no longer blocking conversion
-8. Contact
+7. Contact
 ```
 
 > [!IMPORTANT]
 > **Why this order matters:**
 > - About makes the promise → Testimonials immediately prove it (proof-after-claim)
-> - Spotlight is now preceded by social proof, making the "Join" CTA more compelling
 > - "How to Join" appears after the visitor has seen why, who says so, what's next, and what's been done - right when they need to know *how*
-> - Gallery moves to a low-pressure position before Contact, where it builds atmosphere without interrupting the argument
+> - Clean flow directly from Members into Contact without redundant visual filler.
 
 ---
 
@@ -48,7 +46,6 @@
 | Events | WORKSHOPS |
 | How to Join | JOIN |
 | Members | TEAM |
-| Gallery | GALLERY |
 | Contact | CONTACT |
 
 **Navbar brand:**
@@ -446,35 +443,7 @@ Search by name, role, or interest...
 
 ---
 
-## 9. Gallery Section
-
-> [!NOTE]
-> **Moved down from position 5 to position 8.** Gallery is atmosphere, not argument. In its old position it broke the persuasion flow between Events and Testimonials. Now it sits as a relaxed visual moment before Contact - the visitor has already decided how they feel about the club, and the photos reinforce that feeling without needing to carry persuasive weight.
-
-### Headline
-```
-Campus Life & Gallery
-```
-
-### Subheadline
-```
-Snapshots from our workshops, bootcamps, and community events at the Faculty of MIT.
-```
-
-### Gallery image metadata
-
-| Image | Title | Category | Alt text |
-|:--|:--|:--|:--|
-| Welcome Day 1 | Welcome Day 2024 | Community | CSSC Welcome Day launch in the lecture hall |
-| C Workshop 1 | C Programming Lab | Workshops | C programming hands-on lab session |
-| C Workshop 2 | Hands-on Mentoring | Learning | Mentoring and live code review |
-| Welcome Day 2 | CSSC Launch Session | Community | Club introduction and tech roadmap session |
-| Web Bootcamp | Frontend Web Bootcamp | Bootcamps | Frontend web development capstone lab |
-| Django Bootcamp | Django Backend Bootcamp | Bootcamps | Django full-stack development lab |
-
----
-
-## 10. Contact Section
+## 9. Contact Section
 
 ### Headline
 ```
@@ -516,7 +485,7 @@ Follow Club Updates
 
 ---
 
-## 11. Footer
+## 10. Footer
 
 ### Brand
 - Name: `CSSC Saida`

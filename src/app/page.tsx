@@ -4,7 +4,6 @@ import TestimonialsCarousel from '@/components/TestimonialsCarousel'
 import Events from '@/components/Events'
 import HowToJoin from '@/components/HowToJoin'
 import Members from '@/components/Members'
-import Gallery from '@/components/Gallery'
 import Contact from '@/components/Contact'
 
 export default function Home() {
@@ -16,7 +15,6 @@ export default function Home() {
       <Events />
       <HowToJoin />
       <Members />
-      <Gallery />
       <Contact />
     </>
   )

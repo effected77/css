@@ -18,7 +18,6 @@ const navLinks = [
   { href: '#events', label: 'Workshops' },
   { href: '#how-to-join', label: 'Join' },
   { href: '#members', label: 'Team' },
-  { href: '#gallery', label: 'Gallery' },
   { href: '#contact', label: 'Contact' },
 ]
 
