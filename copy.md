@@ -523,10 +523,10 @@ Have a question or need help? We're here for you.
 
 ## 10. Footer
 
-### Architecture: Centered Atmospheric Layout
+### Architecture: Clean Minimalist Centered Layout
 Inspired by reference design with modern developer aesthetic:
-- **Top Ambient Glow**: Soft luminous wash in site's electric cyan (`#5ce1e6`), providing atmospheric depth along the upper edge.
-- **Centered Navigation Row**: Main site anchors (`Home`, `Why CSSC`, `Voices`, `Workshops`, `Join`, `Team`, `Contact`) separated by a vertical divider `|` from institutional links (`Faculty of MIT`, `University of Saida`).
+- **Clean Light Surface**: Pristine background seamlessly anchored below the contact section.
+- **Centered Navigation Row**: Main site anchors (`Home`, `Why CSSC`, `Voices`, `Workshops`, `Join`, `Team`, `Contact`) cleanly centered with generous horizontal and vertical separation.
 - **Centered Social Badges**: White circular pills with crisp dark outline (`border border-slate-900`) and Phosphor icons (`EnvelopeSimple`, `InstagramLogo`, `LinkedinLogo`, `GithubLogo`, `DiscordLogo`) with smooth cyan hover transitions.
 - **Copyright Line**: `© [year] CSSC Saida · Faculty of MIT, University of Saida. All rights reserved.`
 - **Giant Watermark**: Colossal faint `CSSC` typography in Space Grotesk spanning the entire bottom width of the viewport (`text-[18vw] leading-[0.82] text-slate-900/[0.045]`).

@@ -99,7 +99,7 @@ export default function Members() {
   const shouldReduceMotion = useReducedMotion()
 
   return (
-    <section id="members" className="py-20 md:py-28 bg-base relative border-t border-divider overflow-hidden">
+    <section id="members" className="py-20 md:py-28 bg-white relative border-t border-divider overflow-hidden">
       <span id="team" className="sr-only" aria-hidden="true" />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header: Clean title + subtitle, NO search bar */}

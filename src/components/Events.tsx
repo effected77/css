@@ -283,7 +283,7 @@ export default function Events() {
   }
 
   return (
-    <section id="events" className="py-20 md:py-28 bg-[#f8fafc] relative border-t border-divider overflow-hidden">
+    <section id="events" className="py-20 md:py-28 bg-white relative border-t border-divider overflow-hidden">
       {/* Blueprint grid pattern with subtle site-blue lines */}
       <div
         className="absolute inset-0 pointer-events-none opacity-40 -z-0"
