@@ -1,7 +1,7 @@
 'use client'
 
 import { motion, LazyMotion, domAnimation } from 'framer-motion'
-import { FiMessageCircle } from 'react-icons/fi'
+import { ChatCircleText } from '@phosphor-icons/react'
 import Link from 'next/link'
 import ScrollAnimationWrapper from './ScrollAnimationWrapper'
 
@@ -36,7 +36,7 @@ export default function Feedback() {
                 transition: { duration: 0.5 }
               }}
             >
-              <FiMessageCircle className="text-accent mx-auto" size={48} />
+              <ChatCircleText className="text-accent mx-auto" size={48} weight="duotone" />
             </motion.div>
           <p className="text-xl text-gray-300 italic mb-8">
             "Our club is built on the experiences and insights of our members. Your feedback helps us create better events, workshops, and opportunities for everyone."

@@ -359,48 +359,42 @@ A dedicated interactive session on Git and GitHub - essential tools for version 
 
 ---
 
-## 7. How to Join Section (NEW)
+## 7. How to Join Section
 
 > [!IMPORTANT]
-> **New section.** This is the missing "How It Works" step from the page structure framework. It appears after Events - the visitor has now seen the full argument (why → proof → what's next → what's been done) and needs to know *how to act*. Three steps neutralize commitment anxiety.
+> **Redesigned 3-step onboarding section.** Matches the modern card architecture from the doctor-appointment reference: a 2-column split header (left-aligned bold headline with the organic brush underline + right-aligned reassurance narrative) and 3 spacious rounded cards (`rounded-[2rem]`) with faint watermark graphics, floating white squircle icon boxes, and docked bottom keycap action bar.
 
-### Headline
+### Headline (Left Column)
 ```
-How to Get Involved
+How to get involved in just 3 simple steps
+```
+> Organic hand-drawn brush curve underline on "just 3 simple steps" in site blue (`#0e7490`).
+
+### Descriptive Subheadline (Right Column)
+```
+Getting started is easy! Three steps. Zero fees. No prerequisites. Follow our simple roadmap to join the community, connect with peer mentors, and build real-world software on campus.
 ```
 
-### Subheadline
-```
-Three steps. Zero fees. No prerequisites.
-```
-
-> **Rationale:** Nine words that kill the three biggest objections a university student has: "Is it complicated?" (three steps), "Does it cost money?" (zero fees), "Am I good enough?" (no prerequisites). This is the Zero Risk sweep distilled into a subheadline.
-
-### Steps
+### Steps (3-Card Grid Architecture)
+> For each card, the background watermark uses the exact same Phosphor icon as the front, scaled to `size={420}`, shifted down into the card body, and rendered in faint `text-slate-900/[0.045]` with interactive hover tint.
 
 **Step 1**
-- Label: `Fill Out the Form`
-- Description: `Takes 30 seconds. Tell us your name, year, and what interests you.`
+- Title: `Step 1: Fill out the form in just 30 seconds`
+- Description: `Takes 30 seconds. Tell us your name, academic year, and the tech tracks that interest you.`
+- Icon (Front & Background): `UserPlus` from `@phosphor-icons/react`
 
 **Step 2**
-- Label: `Join the Discord`
-- Description: `Get access to study rooms, event announcements, and your cohort channel.`
+- Title: `Step 2: Join the Discord community`
+- Description: `Get access to study rooms, workshop announcements, resource drops, and your cohort channel.`
+- Icon (Front & Background): `DiscordLogo` from `@phosphor-icons/react`
 
 **Step 3**
-- Label: `Show Up`
-- Description: `Pick a workshop or bootcamp from the schedule and walk in. That's it.`
+- Title: `Step 3: Show up and start building`
+- Description: `Pick a workshop or bootcamp from the schedule and walk in. Zero fees, no prerequisites. That's it.`
+- Icon (Front & Background): `TerminalWindow` from `@phosphor-icons/react`
 
-> **Rationale for "That's it.":** Two words that do heavy lifting. They signal the process is genuinely simple - no hidden steps, no approval process, no gatekeeping. The period after "it" is a full stop on the reader's hesitation.
-
-### CTA
-```
-Join CSSC →
-```
-
-### Secondary line (optional, below CTA)
-```
-Already a member? Jump to the upcoming workshop.
-```
+### Primary CTA Action
+- Button: `▸ JOIN CSSC ◂` (Koyeb 3D keycap button with arrow glide, `#0e1e2e` surface, `#5ce1e6` text hover, centered below the 3 cards)
 
 ---
 
