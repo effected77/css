@@ -36,7 +36,26 @@ export default function About() {
             transition={{ duration: 0.5 }}
             className="text-3xl sm:text-4xl md:text-5xl font-bold font-headline tracking-tight text-ink-heading mb-4"
           >
-            Why Join <span className="text-slate-400 font-semibold">CSSC</span>?
+            Why Join{' '}
+            <span className="relative inline-block text-ink-heading">
+              <span>CSSC</span>
+              {/* Organic brush curve in site blue */}
+              <svg
+                className="absolute -bottom-2.5 left-0 w-full h-3.5 text-accent-dark overflow-visible"
+                viewBox="0 0 220 14"
+                fill="none"
+                preserveAspectRatio="none"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M4 9.5C50 4 110 3.5 216 8.5"
+                  stroke="currentColor"
+                  strokeWidth="5"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </span>
+            ?
           </motion.h2>
           <motion.p
             initial={shouldReduceMotion ? false : { opacity: 0, y: 16 }}

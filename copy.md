@@ -22,12 +22,11 @@
 1. Hero
 2. About (Why CSSC)
 3. Testimonials (Participant Voices)    ← social proof right after the promise
-4. Spotlight (Upcoming Event)           ← time-sensitive, now backed by proof
-5. Events (Workshops & Bootcamps)
-6. How to Join (NEW)                    ← 3-step onboarding before team/contact
-7. Members (The Core Team)
-8. Gallery (Campus Life)                ← visual cooldown, no longer blocking conversion
-9. Contact
+4. Events (Workshops & Bootcamps)       ← interactive cards carousel & timeline
+5. How to Join (NEW)                    ← 3-step onboarding before team/contact
+6. Members (The Core Team)
+7. Gallery (Campus Life)                ← visual cooldown, no longer blocking conversion
+8. Contact
 ```
 
 > [!IMPORTANT]
@@ -46,7 +45,6 @@
 | Home | Home |
 | About | Why CSSC |
 | Testimonials | Voices |
-| Upcoming Event | Spotlight |
 | Events | Workshops |
 | How to Join | Join |
 | Members | Team |
@@ -354,6 +352,11 @@ Three days of intensive frontend work: semantic HTML structure, responsive CSS l
 #### Backend Bootcamp with Django
 ```
 Three days building with Django, Python's web framework. We walked through MVC architecture, built models and views, integrated templates, and created a functional to-do application - complete with database migrations, form handling, authentication, and deployment basics.
+```
+
+#### Git & GitHub Workshop
+```
+A dedicated interactive session on Git and GitHub - essential tools for version control and developer collaboration. Participants learned Git fundamentals, common branching workflows, pull requests, and how to contribute to open-source projects - gaining the confidence to collaborate effectively in real-world software teams.
 ```
 
 ---

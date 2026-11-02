@@ -188,13 +188,19 @@ export default function EventDetailPage() {
           </div>
 
           {/* Description */}
-          <div className="bg-base rounded-xl border border-divider p-6 text-ink-body leading-relaxed text-sm sm:text-base whitespace-pre-line mb-8">
+          <div className="bg-slate-50 rounded-xl border border-divider p-6 mb-8 shadow-xs">
             <h2 className="text-xs uppercase tracking-wider text-ink-heading font-bold mb-3">
               About This Session
             </h2>
             <div className="space-y-4">
               {event.description.split('\n\n').map((paragraph, idx) => (
-                <p key={idx}>{paragraph}</p>
+                <p
+                  key={idx}
+                  className="text-slate-700 text-sm sm:text-base leading-relaxed"
+                  style={{ color: '#334155' }}
+                >
+                  {paragraph}
+                </p>
               ))}
             </div>
           </div>

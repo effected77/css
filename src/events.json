@@ -9,20 +9,20 @@
       "folder": "welcome_day_2024_11_04"
     },
     {
-      "title": "Linux Basics Workshop and Session",
-      "date": "2024-12-05",
-      "duration_days": 1,
-      "location": "Faculty of MIT Rooms",
-      "description": "A deep-dive introduction to the Linux operating system. Participants learned the origins of Linux, why developers and sysadmins swear by it, and how to navigate the file system, manage users, and run essential terminal commands - all in one session.",
-      "folder": "linux_intro_2024_12_05"
-    },
-    {
       "title": "Linux Installation Workshop",
       "date": "2024-11-07",
       "duration_days": 1,
       "location": "Faculty of MIT Rooms",
       "description": "A guided, hands-on walkthrough of installing Linux - from partitioning and choosing a distribution to setting up a dual-boot system or VM. Every participant left with a working Linux environment and the confidence to use it daily.",
       "folder": "linux_install_2024_11_07"
+    },
+    {
+      "title": "Linux Basics Workshop and Session",
+      "date": "2024-12-05",
+      "duration_days": 1,
+      "location": "Faculty of MIT Rooms",
+      "description": "A deep-dive introduction to the Linux operating system. Participants learned the origins of Linux, why developers and sysadmins swear by it, and how to navigate the file system, manage users, and run essential terminal commands - all in one session.",
+      "folder": "linux_intro_2024_12_05"
     },
     {
       "title": "C Language Workshop",
@@ -47,6 +47,14 @@
       "location": "Faculty of MIT Rooms",
       "description": "Three days building with Django, Python's web framework. We walked through MVC architecture, built models and views, integrated templates, and created a functional to-do application - complete with database migrations, form handling, authentication, and deployment basics.",
       "folder": "django_bootcamp_2025_04_15"
+    },
+    {
+      "title": "Git & GitHub Workshop",
+      "date": "2025-04-29",
+      "duration_days": 1,
+      "location": "Faculty of MIT Rooms",
+      "description": "A dedicated interactive session on Git and GitHub - essential tools for version control and developer collaboration. Participants learned Git fundamentals, common branching workflows, pull requests, and how to contribute to open-source projects - gaining the confidence to collaborate effectively in real-world software teams.",
+      "folder": "upcomingevent"
     }
   ]
 }

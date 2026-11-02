@@ -8,7 +8,8 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        base: '#f8fafc',         // Light base canvas (slate-50, crisp & eye-friendly)
+        // 'canvas' represents the light slate-50 background without colliding with fontSize 'text-base'
+        canvas: '#f8fafc',
         surface: '#ffffff',      // Pure white card surfaces
         'surface-raised': '#ffffff',
         navy: {
@@ -34,6 +35,12 @@ module.exports = {
         },
         lightSection: '#ffffff',
         primary: '#0e1e2e',
+      },
+      backgroundColor: {
+        base: '#f8fafc',
+      },
+      borderColor: {
+        base: '#f8fafc',
       },
       fontFamily: {
         headline: ['var(--font-space-grotesk)', 'sans-serif'],

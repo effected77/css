@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import {
@@ -11,6 +11,11 @@ import {
   ArrowSquareOut,
   Sparkle,
   Terminal,
+  CaretLeft,
+  CaretRight,
+  ArrowRight,
+  GraduationCap,
+  BookOpen,
 } from '@phosphor-icons/react'
 import ImageCarousel from './ImageCarousel'
 
@@ -26,10 +31,21 @@ interface Event {
 
 export default function Events() {
   const [events, setEvents] = useState<Event[]>([])
-  const [filter, setFilter] = useState<'all' | 'workshops' | 'bootcamps'>('all')
+  const [activeIndex, setActiveIndex] = useState<number>(0)
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null)
   const [loading, setLoading] = useState(true)
+  const [filter, setFilter] = useState<'all' | 'workshops' | 'bootcamps'>('all')
+  const [windowWidth, setWindowWidth] = useState<number>(1200)
+  const timelineRef = useRef<HTMLDivElement>(null)
   const shouldReduceMotion = useReducedMotion()
+
+  useEffect(() => {
+    // Track window width for fluid responsive carousel geometry
+    const handleResize = () => setWindowWidth(window.innerWidth)
+    handleResize()
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [])
 
   useEffect(() => {
     fetch('/api/events')
@@ -41,6 +57,10 @@ export default function Events() {
             description: ev.description ? ev.description.replace(/[--]/g, '-') : '',
           }))
           setEvents(cleanEvents)
+          // Default to the latest event (29 April 2025)
+          if (cleanEvents.length > 0) {
+            setActiveIndex(cleanEvents.length - 1)
+          }
         }
         setLoading(false)
       })
@@ -50,13 +70,63 @@ export default function Events() {
       })
   }, [])
 
+  // Auto-scroll timeline to active item on mobile/small screens
+  useEffect(() => {
+    if (timelineRef.current) {
+      const activeEl = timelineRef.current.querySelector('[data-active="true"]') as HTMLElement
+      if (activeEl) {
+        activeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' })
+      }
+    }
+  }, [activeIndex])
+
+  // Filter events
   const filteredEvents = events.filter((ev) => {
     if (filter === 'workshops') return ev.title.toLowerCase().includes('workshop') || ev.title.toLowerCase().includes('session')
     if (filter === 'bootcamps') return ev.title.toLowerCase().includes('bootcamp')
     return true
   })
 
-  const formatDate = (dateString: string) => {
+  // Keep active index within bounds of filtered list
+  const currentEvents = filteredEvents.length > 0 ? filteredEvents : events
+  const safeActiveIndex = Math.min(Math.max(0, activeIndex), Math.max(0, currentEvents.length - 1))
+  const currentEvent = currentEvents[safeActiveIndex]
+
+  const nextEvent = () => {
+    setActiveIndex((prev) => (prev < currentEvents.length - 1 ? prev + 1 : 0))
+  }
+
+  const prevEvent = () => {
+    setActiveIndex((prev) => (prev > 0 ? prev - 1 : currentEvents.length - 1))
+  }
+
+  // Keyboard navigation
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (selectedEvent) return
+      if (e.key === 'ArrowLeft') prevEvent()
+      if (e.key === 'ArrowRight') nextEvent()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [safeActiveIndex, currentEvents.length, selectedEvent])
+
+  const getDayNumber = (dateString: string) => {
+    const parts = dateString.split('-')
+    if (parts.length >= 3) return parts[2]
+    const d = new Date(dateString)
+    return String(d.getDate()).padStart(2, '0')
+  }
+
+  const formatPillDate = (dateString: string) => {
+    const d = new Date(dateString)
+    const day = String(d.getDate()).padStart(2, '0')
+    const month = d.toLocaleDateString('en-US', { month: 'short' })
+    const year = d.getFullYear()
+    return `${day} ${month} ${year}`
+  }
+
+  const formatFullDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',
@@ -64,54 +134,258 @@ export default function Events() {
     })
   }
 
+  // Calculate card transforms for 3D-like scale carousel based on viewport
+  const getCardStyle = (index: number) => {
+    const distance = index - safeActiveIndex
+    const isMobile = windowWidth < 640
+    const isTablet = windowWidth >= 640 && windowWidth < 1024
+
+    if (distance === 0) {
+      return {
+        x: 0,
+        y: 0,
+        scale: 1,
+        opacity: 1,
+        zIndex: 30,
+        pointerEvents: 'auto' as const,
+      }
+    }
+
+    if (isMobile) {
+      // Mobile spacing
+      if (distance === 1) {
+        return {
+          x: 230,
+          y: 12,
+          scale: 0.82,
+          opacity: 0.45,
+          zIndex: 20,
+          pointerEvents: 'auto' as const,
+        }
+      } else if (distance === -1) {
+        return {
+          x: -230,
+          y: 12,
+          scale: 0.82,
+          opacity: 0.45,
+          zIndex: 20,
+          pointerEvents: 'auto' as const,
+        }
+      } else {
+        return {
+          x: distance > 0 ? 450 : -450,
+          y: 24,
+          scale: 0.65,
+          opacity: 0,
+          zIndex: 0,
+          pointerEvents: 'none' as const,
+        }
+      }
+    }
+
+    if (isTablet) {
+      // Tablet spacing
+      if (distance === 1) {
+        return {
+          x: 290,
+          y: 14,
+          scale: 0.85,
+          opacity: 0.75,
+          zIndex: 20,
+          pointerEvents: 'auto' as const,
+        }
+      } else if (distance === -1) {
+        return {
+          x: -290,
+          y: 14,
+          scale: 0.85,
+          opacity: 0.75,
+          zIndex: 20,
+          pointerEvents: 'auto' as const,
+        }
+      } else if (distance === 2) {
+        return {
+          x: 520,
+          y: 28,
+          scale: 0.7,
+          opacity: 0.3,
+          zIndex: 10,
+          pointerEvents: 'auto' as const,
+        }
+      } else if (distance === -2) {
+        return {
+          x: -520,
+          y: 28,
+          scale: 0.7,
+          opacity: 0.3,
+          zIndex: 10,
+          pointerEvents: 'auto' as const,
+        }
+      } else {
+        return {
+          x: distance > 0 ? 750 : -750,
+          y: 40,
+          scale: 0.6,
+          opacity: 0,
+          zIndex: 0,
+          pointerEvents: 'none' as const,
+        }
+      }
+    }
+
+    // Desktop (1024px+)
+    if (distance === 1) {
+      return {
+        x: 340,
+        y: 14,
+        scale: 0.87,
+        opacity: 0.85,
+        zIndex: 20,
+        pointerEvents: 'auto' as const,
+      }
+    } else if (distance === -1) {
+      return {
+        x: -340,
+        y: 14,
+        scale: 0.87,
+        opacity: 0.85,
+        zIndex: 20,
+        pointerEvents: 'auto' as const,
+      }
+    } else if (distance === 2) {
+      return {
+        x: 620,
+        y: 28,
+        scale: 0.74,
+        opacity: 0.55,
+        zIndex: 10,
+        pointerEvents: 'auto' as const,
+      }
+    } else if (distance === -2) {
+      return {
+        x: -620,
+        y: 28,
+        scale: 0.74,
+        opacity: 0.55,
+        zIndex: 10,
+        pointerEvents: 'auto' as const,
+      }
+    } else {
+      return {
+        x: distance > 0 ? 880 : -880,
+        y: 40,
+        scale: 0.6,
+        opacity: 0,
+        zIndex: 0,
+        pointerEvents: 'none' as const,
+      }
+    }
+  }
+
   return (
-    <section id="events" className="py-20 md:py-28 bg-base relative border-t border-divider">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Section Header with Eyebrow */}
-        <div className="text-center max-w-2xl mx-auto mb-12">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-divider text-ink-heading text-xs font-semibold tracking-wider uppercase mb-3 shadow-xs">
+    <section id="events" className="py-20 md:py-28 bg-[#f8fafc] relative border-t border-divider overflow-hidden">
+      {/* Blueprint grid pattern with subtle site-blue lines */}
+      <div
+        className="absolute inset-0 pointer-events-none opacity-40 -z-0"
+        style={{
+          backgroundImage:
+            'linear-gradient(to right, rgba(14, 116, 144, 0.07) 1px, transparent 1px), linear-gradient(to bottom, rgba(14, 116, 144, 0.07) 1px, transparent 1px)',
+          backgroundSize: '48px 48px',
+        }}
+      />
+
+      {/* Soft ambient site-blue cyan glow behind center stage */}
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[450px] bg-accent/15 rounded-full blur-3xl pointer-events-none -z-0" />
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+        {/* Section Header with Ref Visual Accents */}
+        <div className="relative text-center max-w-3xl mx-auto mb-10 sm:mb-14">
+          {/* Decorative Floating Doodle Left (Notebooks / Code Books) */}
+          <div className="hidden lg:flex absolute -left-20 top-2 flex-col items-center select-none pointer-events-none">
+            <div className="w-16 h-16 rounded-2xl bg-white/95 border border-slate-200 shadow-md p-3 rotate-[-12deg] flex items-center justify-center text-accent-dark transform hover:rotate-0 transition-transform">
+              <BookOpen size={34} weight="duotone" className="text-accent-dark" />
+            </div>
+            <div className="w-14 h-4 bg-accent/30 rounded-full blur-xs mt-2" />
+          </div>
+
+          {/* Decorative Floating Doodle Right (Graduation Cap) */}
+          <div className="hidden lg:flex absolute -right-20 top-0 flex-col items-center select-none pointer-events-none">
+            <div className="w-16 h-16 rounded-2xl bg-white/95 border border-slate-200 shadow-md p-3 rotate-[12deg] flex items-center justify-center text-accent-dark transform hover:rotate-0 transition-transform">
+              <GraduationCap size={36} weight="duotone" className="text-accent-dark" />
+            </div>
+            <div className="w-14 h-4 bg-accent/30 rounded-full blur-xs mt-2" />
+          </div>
+
+          {/* Eyebrow */}
+          <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white border border-slate-200/90 text-ink-heading text-xs font-semibold tracking-wider uppercase mb-3 shadow-xs">
             <Terminal size={14} weight="bold" className="text-accent-dark" />
             <span>Curriculum & Archive</span>
           </div>
+
+          {/* Headline with Site Blue Hand-Drawn Brush Underline */}
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold font-headline text-ink-heading tracking-tight mb-4">
             Workshops &{' '}
             <span className="relative inline-block text-ink-heading">
-              <span className="relative z-10">Bootcamps</span>
-              <span className="absolute bottom-1 left-0 w-full h-3 bg-accent/40 -z-0 rounded-xs" />
+              <span>Bootcamps</span>
+              {/* Organic brush curve in site blue */}
+              <svg
+                className="absolute -bottom-2.5 left-0 w-full h-3.5 text-accent-dark overflow-visible"
+                viewBox="0 0 220 14"
+                fill="none"
+                preserveAspectRatio="none"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M4 9.5C50 4 110 3.5 216 8.5"
+                  stroke="currentColor"
+                  strokeWidth="5"
+                  strokeLinecap="round"
+                />
+              </svg>
             </span>
           </h2>
-          <p className="text-base sm:text-lg text-ink-body leading-relaxed">
+
+          <p className="text-base sm:text-lg text-ink-body leading-relaxed max-w-2xl mx-auto">
             Technical courses built and delivered by senior developers and club mentors. Real code. Real projects. Real skills.
           </p>
 
           {/* Filter Pills */}
-          <div className="flex items-center justify-center gap-2 mt-8">
+          <div className="flex items-center justify-center gap-2 mt-6">
             <button
-              onClick={() => setFilter('all')}
-              className={`text-xs font-semibold px-4 py-2 rounded-full transition-all duration-200 ${
+              onClick={() => {
+                setFilter('all')
+                setActiveIndex(0)
+              }}
+              className={`text-xs font-semibold px-4 py-1.5 rounded-full transition-all duration-200 cursor-pointer ${
                 filter === 'all'
-                  ? 'bg-navy text-white shadow-xs'
-                  : 'bg-white text-ink-body border border-divider hover:text-ink-heading hover:bg-slate-50'
+                  ? 'bg-[#0e7490] text-white shadow-xs'
+                  : 'bg-white text-ink-body border border-slate-200 hover:text-ink-heading hover:bg-slate-50'
               }`}
             >
               All Events ({events.length})
             </button>
             <button
-              onClick={() => setFilter('workshops')}
-              className={`text-xs font-semibold px-4 py-2 rounded-full transition-all duration-200 ${
+              onClick={() => {
+                setFilter('workshops')
+                setActiveIndex(0)
+              }}
+              className={`text-xs font-semibold px-4 py-1.5 rounded-full transition-all duration-200 cursor-pointer ${
                 filter === 'workshops'
-                  ? 'bg-navy text-white shadow-xs'
-                  : 'bg-white text-ink-body border border-divider hover:text-ink-heading hover:bg-slate-50'
+                  ? 'bg-[#0e7490] text-white shadow-xs'
+                  : 'bg-white text-ink-body border border-slate-200 hover:text-ink-heading hover:bg-slate-50'
               }`}
             >
               Workshops
             </button>
             <button
-              onClick={() => setFilter('bootcamps')}
-              className={`text-xs font-semibold px-4 py-2 rounded-full transition-all duration-200 ${
+              onClick={() => {
+                setFilter('bootcamps')
+                setActiveIndex(0)
+              }}
+              className={`text-xs font-semibold px-4 py-1.5 rounded-full transition-all duration-200 cursor-pointer ${
                 filter === 'bootcamps'
-                  ? 'bg-navy text-white shadow-xs'
-                  : 'bg-white text-ink-body border border-divider hover:text-ink-heading hover:bg-slate-50'
+                  ? 'bg-[#0e7490] text-white shadow-xs'
+                  : 'bg-white text-ink-body border border-slate-200 hover:text-ink-heading hover:bg-slate-50'
               }`}
             >
               Bootcamps
@@ -119,85 +393,266 @@ export default function Events() {
           </div>
         </div>
 
-        {/* Events Grid */}
+        {/* Carousel & Timeline Container */}
         {loading ? (
-          <div className="py-16 text-center text-ink-muted">
-            <div className="inline-block w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin mb-3" />
+          <div className="py-20 text-center text-ink-muted">
+            <div className="inline-block w-8 h-8 border-2 border-accent-dark border-t-transparent rounded-full animate-spin mb-3" />
             <p className="text-sm">Loading curriculum events...</p>
           </div>
-        ) : filteredEvents.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredEvents.map((event, index) => (
-              <motion.div
-                key={event.id || event.title}
-                initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.4, delay: index * 0.05 }}
-                className="group rounded-2xl bg-white border border-divider overflow-hidden flex flex-col justify-between hover:border-slate-400 hover:shadow-[0_10px_30px_rgba(14,30,46,0.08)] transition-all duration-300 shadow-xs"
+        ) : currentEvents.length > 0 ? (
+          <div>
+            {/* The 3D Cards Carousel Stage */}
+            <div className="relative w-full h-[460px] sm:h-[500px] md:h-[520px] flex items-center justify-center overflow-hidden">
+              {/* Left / Right Nav Arrows */}
+              <button
+                onClick={prevEvent}
+                className="absolute left-2 sm:left-4 md:left-8 z-40 w-11 h-11 rounded-full bg-white/95 hover:bg-white text-ink-heading hover:text-accent-dark border border-slate-200 hover:border-accent-dark shadow-md flex items-center justify-center transition-all hover:scale-105 active:scale-95 focus:outline-none cursor-pointer"
+                aria-label="Previous event"
               >
-                <div>
-                  {/* Card Image Stage */}
-                  <div className="relative aspect-[16/10] overflow-hidden bg-slate-100 border-b border-divider">
-                    {event.images && event.images.length > 0 ? (
-                      <img
-                        src={event.images[0]}
-                        alt={event.title}
-                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-accent-dark">
-                        <Sparkle size={32} weight="duotone" />
+                <CaretLeft size={20} weight="bold" />
+              </button>
+              <button
+                onClick={nextEvent}
+                className="absolute right-2 sm:right-4 md:right-8 z-40 w-11 h-11 rounded-full bg-white/95 hover:bg-white text-ink-heading hover:text-accent-dark border border-slate-200 hover:border-accent-dark shadow-md flex items-center justify-center transition-all hover:scale-105 active:scale-95 focus:outline-none cursor-pointer"
+                aria-label="Next event"
+              >
+                <CaretRight size={20} weight="bold" />
+              </button>
+
+              {/* Cards Row */}
+              <div className="relative w-full h-full flex items-center justify-center">
+                {currentEvents.map((event, index) => {
+                  const style = getCardStyle(index)
+                  const isCurrent = index === safeActiveIndex
+                  const coverImage =
+                    event.images && event.images.length > 0
+                      ? event.images[0]
+                      : '/assets/welcome_day_2024_11_04/detailed.jpg'
+
+                  return (
+                    <motion.div
+                      key={event.id || event.title}
+                      initial={false}
+                      animate={{
+                        x: style.x,
+                        y: style.y,
+                        scale: style.scale,
+                        opacity: style.opacity,
+                        zIndex: style.zIndex,
+                      }}
+                      transition={{
+                        type: 'spring',
+                        stiffness: shouldReduceMotion ? 500 : 200,
+                        damping: 25,
+                        mass: 0.9,
+                      }}
+                      drag={isCurrent ? 'x' : false}
+                      dragConstraints={{ left: 0, right: 0 }}
+                      dragElastic={0.2}
+                      onDragEnd={(e, { offset, velocity }) => {
+                        if (offset.x > 50 || velocity.x > 200) {
+                          prevEvent()
+                        } else if (offset.x < -50 || velocity.x < -200) {
+                          nextEvent()
+                        }
+                      }}
+                      style={{
+                        pointerEvents: style.pointerEvents,
+                        position: 'absolute',
+                      }}
+                      onClick={() => {
+                        if (!isCurrent) {
+                          setActiveIndex(index)
+                        }
+                      }}
+                      className={`w-[290px] sm:w-[350px] md:w-[410px] h-[410px] sm:h-[450px] md:h-[470px] rounded-3xl overflow-hidden transition-shadow select-none ${
+                        isCurrent
+                          ? 'shadow-[0_20px_50px_rgba(14,30,46,0.18)] cursor-grab active:cursor-grabbing'
+                          : 'shadow-md hover:shadow-xl cursor-pointer'
+                      }`}
+                    >
+                      {/* Background Image Layer */}
+                      <div className="relative w-full h-full bg-slate-900 overflow-hidden">
+                        <img
+                          src={coverImage}
+                          alt={event.title}
+                          className={`w-full h-full object-cover transition-transform duration-700 ${
+                            isCurrent ? 'scale-100' : 'scale-105 filter brightness-90 hover:brightness-100'
+                          }`}
+                          loading="lazy"
+                        />
+
+                        {/* Subtle dark gradient overlay at the bottom */}
+                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent pointer-events-none" />
+
+                        {/* Top Chip on Card */}
+                        <div className="absolute top-4 left-4 bg-white/90 backdrop-blur-md border border-white/60 px-3 py-1 rounded-full text-xs font-semibold text-ink-heading shadow-xs flex items-center gap-1.5">
+                          <span className="w-2 h-2 rounded-full bg-accent" />
+                          <span>{formatFullDate(event.date)}</span>
+                        </div>
+
+                        {/* Bottom Info Card Container */}
+                        <motion.div
+                          initial={false}
+                          animate={{
+                            opacity: isCurrent ? 1 : 0,
+                            y: isCurrent ? 0 : 20,
+                            scale: isCurrent ? 1 : 0.96,
+                          }}
+                          transition={{
+                            duration: 0.28,
+                            ease: [0.16, 1, 0.3, 1],
+                          }}
+                          style={{ pointerEvents: isCurrent ? 'auto' : 'none' }}
+                          className="absolute bottom-4 left-4 right-4 bg-white/95 backdrop-blur-md rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-xl text-left"
+                        >
+                          {/* Metadata Row with Site Blue Icons */}
+                          <div className="flex items-center justify-between text-xs font-semibold mb-2 text-slate-700">
+                            <div className="flex items-center gap-1.5">
+                              <MapPin size={16} weight="bold" className="text-accent-dark" />
+                              <span>{event.location || 'Faculty of MIT'}</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <Clock size={16} weight="bold" className="text-accent-dark" />
+                              <span>
+                                {event.duration_days
+                                  ? event.duration_days === 1
+                                    ? '1 Day Session'
+                                    : `${event.duration_days} Days Bootcamp`
+                                  : 'Interactive Lab'}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Event Title */}
+                          <h3 className="text-base sm:text-lg font-bold font-headline text-ink-heading leading-snug tracking-tight mb-3 line-clamp-2">
+                            {event.title}
+                          </h3>
+
+                          {/* Action CTA Button */}
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setSelectedEvent(event)
+                            }}
+                            className="w-full py-2 px-3 rounded-xl bg-slate-50 hover:bg-[#0e7490] text-[#0e1e2e] hover:text-white border border-slate-200 hover:border-[#0e7490] text-xs font-semibold flex items-center justify-center gap-2 transition-all group/btn shadow-xs cursor-pointer"
+                          >
+                            <span>View Details & Photo Archive</span>
+                            <ArrowRight
+                              size={14}
+                              weight="bold"
+                              className="group-hover/btn:translate-x-1 transition-transform"
+                            />
+                          </button>
+                        </motion.div>
+
+                        {/* Minimal bottom label on flanking cards */}
+                        <motion.div
+                          initial={false}
+                          animate={{
+                            opacity: isCurrent ? 0 : 1,
+                            y: isCurrent ? 10 : 0,
+                          }}
+                          transition={{
+                            duration: 0.22,
+                          }}
+                          style={{ pointerEvents: isCurrent ? 'none' : 'auto' }}
+                          className="absolute bottom-4 left-4 right-4 bg-black/60 backdrop-blur-sm rounded-xl p-3 text-white text-left"
+                        >
+                          <span className="text-[11px] font-semibold text-slate-300 block">
+                            {formatFullDate(event.date)}
+                          </span>
+                          <span className="text-xs font-bold font-headline truncate block text-white">
+                            {event.title}
+                          </span>
+                        </motion.div>
                       </div>
-                    )}
-                    <div className="absolute top-3 right-3 bg-white/95 backdrop-blur-md border border-divider px-2.5 py-1 rounded-md text-[11px] font-semibold text-ink-heading shadow-xs">
-                      {formatDate(event.date)}
-                    </div>
-                  </div>
+                    </motion.div>
+                  )
+                })}
+              </div>
+            </div>
 
-                  {/* Card Body */}
-                  <div className="p-6">
-                    <div className="flex items-center gap-2 mb-2 text-xs text-ink-muted font-medium">
-                      {event.duration_days && (
-                        <span>
-                          {event.duration_days} {event.duration_days === 1 ? 'day session' : 'days bootcamp'}
-                        </span>
+            {/* Timeline Ruler & Date Markers (Site Blue Theme) */}
+            <div className="relative max-w-4xl mx-auto mt-8 sm:mt-10 px-4">
+              {/* Horizontal Ruler Track with Vertical Tick Lines */}
+              <div
+                className="absolute left-6 right-6 top-1/2 -translate-y-1/2 h-4 pointer-events-none -z-0"
+                style={{
+                  backgroundImage:
+                    'repeating-linear-gradient(to right, #cbd5e1 0px, #cbd5e1 1.5px, transparent 1.5px, transparent 6.5px)',
+                }}
+              />
+
+              {/* Timeline Markers Flex Bar */}
+              <div
+                ref={timelineRef}
+                className="relative z-10 flex items-center justify-between gap-2 sm:gap-4 overflow-x-auto no-scrollbar py-4 px-2"
+              >
+                {currentEvents.map((event, index) => {
+                  const isCurrent = index === safeActiveIndex
+                  const dayNum = getDayNumber(event.date)
+                  const pillDate = formatPillDate(event.date)
+
+                  return (
+                    <motion.div
+                      key={event.id || event.title}
+                      data-active={isCurrent ? 'true' : 'false'}
+                      layout
+                      transition={{
+                        type: 'spring',
+                        stiffness: 220,
+                        damping: 24,
+                      }}
+                      className="shrink-0 flex items-center justify-center relative"
+                    >
+                      {/* Active Ring in Site Cyan Accent */}
+                      {isCurrent && (
+                        <motion.div
+                          layoutId="activeTimelineGlowRing"
+                          className="absolute -inset-1 rounded-full border border-accent ring-4 ring-accent/30 bg-accent/15 backdrop-blur-xs pointer-events-none"
+                          transition={{
+                            type: 'spring',
+                            stiffness: 240,
+                            damping: 24,
+                          }}
+                        />
                       )}
-                      <span>-</span>
-                      <span>Faculty of MIT</span>
-                    </div>
 
-                    <h3 className="text-lg font-bold font-headline text-ink-heading mb-3 group-hover:text-accent-dark transition-colors leading-snug">
-                      {event.title}
-                    </h3>
-
-                    <p className="text-sm text-ink-body line-clamp-3 leading-relaxed mb-4">
-                      {event.description}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Card Action */}
-                <div className="p-6 pt-0">
-                  <button
-                    onClick={() => setSelectedEvent(event)}
-                    className="w-full btn-secondary-action text-xs font-semibold py-2.5 flex items-center justify-center gap-1.5"
-                  >
-                    <span>View Details & Photos</span>
-                  </button>
-                </div>
-              </motion.div>
-            ))}
+                      {/* Morphing Button: Site Blue with Electric Cyan Accent */}
+                      <motion.button
+                        layout
+                        onClick={() => setActiveIndex(index)}
+                        className={`relative z-10 flex items-center justify-center rounded-full bg-[#0e7490] text-white font-bold shadow-md cursor-pointer focus:outline-none transition-colors duration-200 select-none ${
+                          isCurrent
+                            ? 'px-5 sm:px-6 py-1.5 text-xs sm:text-sm tracking-wide shadow-lg border border-accent/80 hover:bg-[#0c627a]'
+                            : 'w-10 h-10 sm:w-11 sm:h-11 text-xs sm:text-sm hover:bg-[#0c627a] hover:scale-110 active:scale-95'
+                        }`}
+                        transition={{
+                          type: 'spring',
+                          stiffness: 220,
+                          damping: 24,
+                        }}
+                        title={`${event.title} - ${formatFullDate(event.date)}`}
+                      >
+                        <motion.span layout="position" className="whitespace-nowrap">
+                          {isCurrent ? pillDate : dayNum}
+                        </motion.span>
+                      </motion.button>
+                    </motion.div>
+                  )
+                })}
+              </div>
+            </div>
           </div>
         ) : (
-          <div className="p-10 rounded-2xl bg-white border border-divider text-center text-ink-muted shadow-xs">
+          <div className="p-10 rounded-2xl bg-white border border-slate-200 text-center text-ink-muted shadow-xs">
             <p>No events found for this filter category.</p>
           </div>
         )}
       </div>
 
-      {/* In-Page Interactive Detail Modal */}
+      {/* In-Page Interactive Detail Modal with Photo Archive */}
       <AnimatePresence>
         {selectedEvent && (
           <motion.div
@@ -212,13 +667,13 @@ export default function Events() {
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={shouldReduceMotion ? undefined : { scale: 0.95, opacity: 0, y: 15 }}
               transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-              className="bg-white border border-divider rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-2xl relative p-6 sm:p-8"
+              className="bg-white border border-slate-200 rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-2xl relative p-6 sm:p-8"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Close Button */}
               <button
                 onClick={() => setSelectedEvent(null)}
-                className="absolute top-5 right-5 text-ink-muted hover:text-ink-heading bg-base hover:bg-slate-200 p-2 rounded-lg border border-divider transition-colors z-20"
+                className="absolute top-5 right-5 text-ink-muted hover:text-ink-heading bg-slate-100 hover:bg-slate-200 p-2 rounded-lg border border-slate-200 transition-colors z-20 cursor-pointer"
                 aria-label="Close modal"
               >
                 <X size={18} weight="bold" />
@@ -226,7 +681,7 @@ export default function Events() {
 
               {/* Modal Header */}
               <div className="mb-6 pr-10">
-                <span className="inline-block bg-accent/20 border border-accent/40 text-ink-heading font-semibold text-xs rounded-full py-0.5 px-2.5 mb-2">
+                <span className="inline-block bg-accent/20 border border-accent/40 text-accent-dark font-semibold text-xs rounded-full py-0.5 px-3 mb-2">
                   Curriculum Record
                 </span>
                 <h3 className="text-2xl sm:text-3xl font-bold font-headline text-ink-heading mb-3">
@@ -234,23 +689,23 @@ export default function Events() {
                 </h3>
 
                 <div className="flex flex-wrap gap-2 text-xs">
-                  <div className="flex items-center gap-1.5 bg-base border border-divider px-3 py-1.5 rounded-lg text-ink-heading font-medium">
-                    <CalendarBlank size={14} className="text-accent-dark" />
-                    <span>{formatDate(selectedEvent.date)}</span>
+                  <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg text-ink-heading font-medium">
+                    <CalendarBlank size={15} className="text-accent-dark" />
+                    <span>{formatFullDate(selectedEvent.date)}</span>
                   </div>
 
                   {selectedEvent.duration_days && (
-                    <div className="flex items-center gap-1.5 bg-base border border-divider px-3 py-1.5 rounded-lg text-ink-heading font-medium">
-                      <Clock size={14} className="text-accent-dark" />
+                    <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg text-ink-heading font-medium">
+                      <Clock size={15} className="text-accent-dark" />
                       <span>
-                        {selectedEvent.duration_days} {selectedEvent.duration_days === 1 ? 'day' : 'days'}
+                        {selectedEvent.duration_days} {selectedEvent.duration_days === 1 ? 'day session' : 'days bootcamp'}
                       </span>
                     </div>
                   )}
 
                   {selectedEvent.location && (
-                    <div className="flex items-center gap-1.5 bg-base border border-divider px-3 py-1.5 rounded-lg text-ink-heading font-medium">
-                      <MapPin size={14} className="text-accent-dark" />
+                    <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg text-ink-heading font-medium">
+                      <MapPin size={15} className="text-accent-dark" />
                       <span>{selectedEvent.location}</span>
                     </div>
                   )}
@@ -258,8 +713,17 @@ export default function Events() {
               </div>
 
               {/* Event Description */}
-              <div className="bg-base rounded-xl border border-divider p-5 mb-6 text-sm text-ink-body leading-relaxed whitespace-pre-line">
-                {selectedEvent.description}
+              <div className="bg-slate-50 rounded-xl border border-slate-200 p-5 mb-6 text-sm text-slate-700 leading-relaxed whitespace-pre-line shadow-xs">
+                <h2 className="text-xs uppercase tracking-wider text-ink-heading font-bold mb-3">
+                  About This Session
+                </h2>
+                <div className="space-y-4">
+                  {selectedEvent.description.split('\n\n').map((paragraph, idx) => (
+                    <p key={idx} className="text-slate-700" style={{ color: '#334155' }}>
+                      {paragraph}
+                    </p>
+                  ))}
+                </div>
               </div>
 
               {/* Event Gallery */}
@@ -268,14 +732,14 @@ export default function Events() {
                   <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-heading mb-3">
                     Photo Archive ({selectedEvent.images.length} photos)
                   </h4>
-                  <div className="rounded-xl overflow-hidden bg-base border border-divider p-2">
+                  <div className="rounded-xl overflow-hidden bg-slate-50 border border-slate-200 p-2">
                     <ImageCarousel images={selectedEvent.images} />
                   </div>
                 </div>
               )}
 
               {/* Modal Footer */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-5 border-t border-divider">
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-5 border-t border-slate-200">
                 <Link
                   href={`/events/${selectedEvent.id}`}
                   className="text-accent-dark hover:underline text-xs inline-flex items-center gap-1 font-semibold"
@@ -286,7 +750,7 @@ export default function Events() {
 
                 <button
                   onClick={() => setSelectedEvent(null)}
-                  className="px-4 py-2 rounded-lg bg-base hover:bg-slate-200 border border-divider text-ink-heading text-xs font-semibold transition-colors"
+                  className="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-ink-heading text-xs font-semibold transition-colors cursor-pointer"
                 >
                   Close
                 </button>
