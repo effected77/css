@@ -3,14 +3,40 @@
 import { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import {
-  EnvelopeSimple,
   InstagramLogo,
   LinkedinLogo,
   GithubLogo,
-  PaperPlaneRight,
+  DiscordLogo,
   CheckCircle,
   WarningCircle,
 } from '@phosphor-icons/react'
+
+// Vector triangle chevrons matching the site's primary keycap buttons
+const TriRight = ({ className = '' }: { className?: string }) => (
+  <svg
+    width="6"
+    height="8"
+    viewBox="0 0 6 8"
+    fill="currentColor"
+    className={`inline-block shrink-0 transition-transform duration-200 ease-out ${className}`}
+    aria-hidden="true"
+  >
+    <path d="M0 0.5L6 4L0 7.5Z" />
+  </svg>
+)
+
+const TriLeft = ({ className = '' }: { className?: string }) => (
+  <svg
+    width="6"
+    height="8"
+    viewBox="0 0 6 8"
+    fill="currentColor"
+    className={`inline-block shrink-0 transition-transform duration-200 ease-out ${className}`}
+    aria-hidden="true"
+  >
+    <path d="M6 0.5L0 4L6 7.5Z" />
+  </svg>
+)
 
 export default function Contact() {
   const [formData, setFormData] = useState({
@@ -50,7 +76,7 @@ export default function Contact() {
 
     // Time spent check
     const timeSpent = Date.now() - formStartTime.current
-    if (timeSpent < 2500) {
+    if (timeSpent < 2000) {
       setFormStatus('error')
       setErrorMessage('Please take a moment to complete the form.')
       return
@@ -101,152 +127,113 @@ export default function Contact() {
   }
 
   return (
-    <section id="contact" className="py-20 md:py-28 bg-white relative border-t border-divider">
+    <section id="contact" className="py-20 md:py-28 bg-white relative border-t border-divider overflow-hidden">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-          {/* Left Column: Contact Information */}
-          <div className="lg:col-span-5">
-            <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold font-headline text-ink-heading tracking-tight mb-4">
-              Get In{' '}
-              <span className="relative inline-block text-ink-heading">
-                <span className="relative z-10">Touch</span>
-                <span className="absolute bottom-1 left-0 w-full h-3 bg-accent/40 -z-0 rounded-xs" />
-              </span>
-            </h2>
-            <p className="text-base sm:text-lg text-ink-body leading-relaxed mb-8">
-              Questions about upcoming workshops? Want to collaborate or sponsor a student hackathon? We'd like to hear from you.
-            </p>
-
-            {/* Direct Email Card */}
-            <div className="rounded-xl bg-base border border-divider p-5 mb-6 shadow-xs">
-              <span className="text-xs uppercase tracking-wider text-ink-muted font-semibold mb-1 block">
-                Official Club Email
-              </span>
-              <a
-                href="mailto:computersciencesc16@gmail.com"
-                className="text-base font-semibold text-ink-heading hover:text-accent-dark flex items-center gap-2 transition-colors"
-              >
-                <EnvelopeSimple size={18} weight="bold" className="text-accent-dark" />
-                <span>computersciencesc16@gmail.com</span>
-              </a>
-            </div>
-
-            {/* Social Channels */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-stretch">
+          {/* Left Column: Heading & Accessible Form */}
+          <div className="lg:col-span-7 flex flex-col justify-between">
             <div>
-              <span className="text-xs uppercase tracking-wider text-ink-muted font-semibold mb-3 block">
-                Follow Club Updates
-              </span>
-              <div className="flex items-center gap-3">
-                <a
-                  href="https://www.instagram.com/css_club_saida?igsh=NndwdnplZDRmbzJ1"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="CSSC Instagram"
-                  className="w-10 h-10 rounded-xl bg-base border border-divider text-ink-heading hover:bg-white hover:border-slate-400 flex items-center justify-center transition-all shadow-xs"
-                >
-                  <InstagramLogo size={20} weight="bold" />
-                </a>
-                <a
-                  href="https://www.linkedin.com/in/css-club-saida-a73457335"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="CSSC LinkedIn"
-                  className="w-10 h-10 rounded-xl bg-base border border-divider text-ink-heading hover:bg-white hover:border-slate-400 flex items-center justify-center transition-all shadow-xs"
-                >
-                  <LinkedinLogo size={20} weight="bold" />
-                </a>
-                <a
-                  href="https://github.com/css-club"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="CSSC GitHub"
-                  className="w-10 h-10 rounded-xl bg-base border border-divider text-ink-heading hover:bg-white hover:border-slate-400 flex items-center justify-center transition-all shadow-xs"
-                >
-                  <GithubLogo size={20} weight="bold" />
-                </a>
-              </div>
-            </div>
-          </div>
+              {/* Heading with Organic Hand-Drawn Brush Curve Underline */}
+              <motion.h2
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.4 }}
+                className="text-3xl sm:text-4xl md:text-5xl font-bold font-headline text-ink-heading tracking-tight mb-3"
+              >
+                Get in{' '}
+                <span className="relative inline-block text-ink-heading">
+                  <span>touch</span>
+                  {/* Organic brush curve in site blue */}
+                  <svg
+                    className="absolute -bottom-1.5 sm:-bottom-2 left-0 w-full h-3 sm:h-3.5 text-accent-dark overflow-visible"
+                    viewBox="0 0 120 14"
+                    fill="none"
+                    preserveAspectRatio="none"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <path
+                      d="M3 9.5C30 4 70 3.5 117 8.5"
+                      stroke="currentColor"
+                      strokeWidth="5"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </span>
+              </motion.h2>
 
-          {/* Right Column: Accessible Form */}
-          <div className="lg:col-span-7">
-            <div className="rounded-2xl bg-base border border-divider p-6 sm:p-8 lg:p-10 shadow-sm">
-              <form onSubmit={handleSubmit} className="space-y-5">
-                {/* Status Messages */}
-                <AnimatePresence>
-                  {formStatus === 'success' && (
-                    <motion.div
-                      initial={{ opacity: 0, y: -10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -10 }}
-                      className="p-4 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-sm flex items-center gap-2.5"
+              <motion.p
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ duration: 0.4, delay: 0.05 }}
+                className="text-base sm:text-lg text-ink-body leading-relaxed mb-8 sm:mb-10"
+              >
+                Have a question or need help? We&apos;re here for you.
+              </motion.p>
+
+              {/* Form matching reference layout */}
+              <form onSubmit={handleSubmit} className="space-y-6">
+                {/* 2-Column Name & Email Row */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 sm:gap-6">
+                  {/* Your Name */}
+                  <div>
+                    <label
+                      htmlFor="name"
+                      className="block text-sm font-semibold text-ink-heading mb-2"
                     >
-                      <CheckCircle size={18} weight="fill" className="text-emerald-600" />
-                      <span>Your message has been sent. We'll get back to you shortly.</span>
-                    </motion.div>
-                  )}
+                      Your Name <span className="text-accent-dark font-bold">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      id="name"
+                      value={formData.name}
+                      onChange={handleChange}
+                      required
+                      placeholder="Name"
+                      disabled={formStatus === 'submitting'}
+                      className="w-full px-4 py-3 rounded-xl sm:rounded-2xl bg-white border border-slate-200 text-ink-heading placeholder:text-slate-400 focus:border-accent-dark focus:outline-none focus:ring-2 focus:ring-accent/20 transition-all text-sm shadow-xs"
+                    />
+                  </div>
 
-                  {formStatus === 'error' && (
-                    <motion.div
-                      initial={{ opacity: 0, y: -10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -10 }}
-                      className="p-4 rounded-xl bg-red-50 border border-red-300 text-red-800 text-sm flex items-center gap-2.5"
+                  {/* Email */}
+                  <div>
+                    <label
+                      htmlFor="email"
+                      className="block text-sm font-semibold text-ink-heading mb-2"
                     >
-                      <WarningCircle size={18} weight="fill" className="text-red-600" />
-                      <span>{errorMessage}</span>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
-                {/* Name Input */}
-                <div>
-                  <label htmlFor="name" className="block text-sm font-semibold text-ink-heading mb-1.5">
-                    Full Name
-                  </label>
-                  <input
-                    type="text"
-                    id="name"
-                    value={formData.name}
-                    onChange={handleChange}
-                    required
-                    placeholder="e.g. Amina Benali"
-                    disabled={formStatus === 'submitting'}
-                    className="w-full px-4 py-2.5 rounded-xl bg-white border border-divider text-ink-heading placeholder:text-slate-400 focus:border-accent-dark focus:outline-none focus:ring-2 focus:ring-accent/20 transition-all text-sm shadow-xs"
-                  />
+                      Email <span className="text-accent-dark font-bold">*</span>
+                    </label>
+                    <input
+                      type="email"
+                      id="email"
+                      value={formData.email}
+                      onChange={handleChange}
+                      required
+                      placeholder="Email"
+                      disabled={formStatus === 'submitting'}
+                      className="w-full px-4 py-3 rounded-xl sm:rounded-2xl bg-white border border-slate-200 text-ink-heading placeholder:text-slate-400 focus:border-accent-dark focus:outline-none focus:ring-2 focus:ring-accent/20 transition-all text-sm shadow-xs"
+                    />
+                  </div>
                 </div>
 
-                {/* Email Input */}
+                {/* Your Message */}
                 <div>
-                  <label htmlFor="email" className="block text-sm font-semibold text-ink-heading mb-1.5">
-                    Email Address
-                  </label>
-                  <input
-                    type="email"
-                    id="email"
-                    value={formData.email}
-                    onChange={handleChange}
-                    required
-                    placeholder="e.g. student@univ-saida.dz"
-                    disabled={formStatus === 'submitting'}
-                    className="w-full px-4 py-2.5 rounded-xl bg-white border border-divider text-ink-heading placeholder:text-slate-400 focus:border-accent-dark focus:outline-none focus:ring-2 focus:ring-accent/20 transition-all text-sm shadow-xs"
-                  />
-                </div>
-
-                {/* Message Input */}
-                <div>
-                  <label htmlFor="message" className="block text-sm font-semibold text-ink-heading mb-1.5">
-                    Message
+                  <label
+                    htmlFor="message"
+                    className="block text-sm font-semibold text-ink-heading mb-2"
+                  >
+                    Your Message <span className="text-accent-dark font-bold">*</span>
                   </label>
                   <textarea
                     id="message"
-                    rows={4}
+                    rows={6}
                     value={formData.message}
                     onChange={handleChange}
                     required
-                    placeholder="Tell us about the workshop or collaboration you have in mind..."
+                    placeholder="Enter Here"
                     disabled={formStatus === 'submitting'}
-                    className="w-full px-4 py-2.5 rounded-xl bg-white border border-divider text-ink-heading placeholder:text-slate-400 focus:border-accent-dark focus:outline-none focus:ring-2 focus:ring-accent/20 transition-all text-sm shadow-xs"
+                    className="w-full px-4 py-3.5 rounded-xl sm:rounded-2xl bg-white border border-slate-200 text-ink-heading placeholder:text-slate-400 focus:border-accent-dark focus:outline-none focus:ring-2 focus:ring-accent/20 transition-all text-sm shadow-xs resize-none"
                   />
                 </div>
 
@@ -263,25 +250,117 @@ export default function Contact() {
                   />
                 </div>
 
-                {/* Submit Action */}
-                <button
-                  type="submit"
-                  disabled={formStatus === 'submitting'}
-                  className="w-full btn-primary-action py-3 font-bold text-sm tracking-wide flex items-center justify-center gap-2"
-                >
-                  {formStatus === 'submitting' ? (
-                    <>
-                      <div className="w-4 h-4 border-2 border-navy border-t-transparent rounded-full animate-spin" />
-                      <span>Delivering Message...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Send Message</span>
-                      <PaperPlaneRight size={16} weight="bold" />
-                    </>
+                {/* Status Feedback Messages */}
+                <AnimatePresence>
+                  {formStatus === 'success' && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      className="p-4 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-sm flex items-center gap-2.5 shadow-xs"
+                    >
+                      <CheckCircle size={20} weight="fill" className="text-emerald-600 shrink-0" />
+                      <span>Your message has been sent. We&apos;ll get back to you shortly.</span>
+                    </motion.div>
                   )}
-                </button>
+
+                  {formStatus === 'error' && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      className="p-4 rounded-xl bg-red-50 border border-red-300 text-red-800 text-sm flex items-center gap-2.5 shadow-xs"
+                    >
+                      <WarningCircle size={20} weight="fill" className="text-red-600 shrink-0" />
+                      <span>{errorMessage}</span>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                {/* Submit Button (Site's Primary Keycap Button matching Hero) */}
+                <div className="pt-2">
+                  <button
+                    type="submit"
+                    disabled={formStatus === 'submitting'}
+                    className="group inline-flex items-center justify-center gap-2 bg-[#1c1c1e] text-[#f4f4f5] hover:text-[#5ce1e6] font-mono text-xs sm:text-sm font-bold tracking-wider uppercase px-6 sm:px-7 py-3 rounded-lg border-t border-white/20 border-x border-white/10 shadow-[0_3px_0_0_#000000] active:translate-y-[2px] active:shadow-[0_1px_0_0_#000000] transition-all focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    {formStatus === 'submitting' ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-[#5ce1e6] border-t-transparent rounded-full animate-spin" />
+                        <span>DELIVERING MESSAGE...</span>
+                      </>
+                    ) : (
+                      <>
+                        <TriRight className="group-hover:translate-x-1.5 text-current" />
+                        <span>SUBMIT MESSAGE</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </form>
+            </div>
+          </div>
+
+          {/* Right Column: Dark Info Card (Address & Follow) */}
+          <div className="lg:col-span-5 flex flex-col justify-between rounded-[2rem] sm:rounded-[2.5rem] bg-[#0e1e2e] text-white p-8 sm:p-10 lg:p-12 border border-slate-800 shadow-xl relative overflow-hidden min-h-[360px]">
+            {/* Ambient Accent Glow */}
+            <div className="absolute top-0 right-0 w-64 h-64 bg-accent-dark/10 rounded-full blur-3xl pointer-events-none" />
+
+            {/* Section 1: Address */}
+            <div className="relative z-10">
+              <h3 className="text-xl sm:text-2xl font-bold font-headline text-white tracking-tight mb-2.5">
+                Address
+              </h3>
+              <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
+                Faculty of MIT, University of Saida
+                <br />
+                Saida, Algeria
+              </p>
+            </div>
+
+            {/* Section 2: Follow */}
+            <div className="relative z-10 pt-10 sm:pt-14">
+              <h3 className="text-xl sm:text-2xl font-bold font-headline text-white tracking-tight mb-4">
+                Follow
+              </h3>
+              <div className="flex items-center gap-3">
+                <a
+                  href="https://www.instagram.com/css_club_saida?igsh=NndwdnplZDRmbzJ1"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="CSSC on Instagram"
+                  className="w-10 h-10 rounded-full bg-white text-[#0e1e2e] flex items-center justify-center transition-all duration-200 hover:bg-[#5ce1e6] hover:scale-105 active:scale-95 shadow-sm"
+                >
+                  <InstagramLogo size={20} weight="bold" />
+                </a>
+                <a
+                  href="https://www.linkedin.com/in/css-club-saida-a73457335"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="CSSC on LinkedIn"
+                  className="w-10 h-10 rounded-full bg-white text-[#0e1e2e] flex items-center justify-center transition-all duration-200 hover:bg-[#5ce1e6] hover:scale-105 active:scale-95 shadow-sm"
+                >
+                  <LinkedinLogo size={20} weight="bold" />
+                </a>
+                <a
+                  href="https://github.com/css-club"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="CSSC on GitHub"
+                  className="w-10 h-10 rounded-full bg-white text-[#0e1e2e] flex items-center justify-center transition-all duration-200 hover:bg-[#5ce1e6] hover:scale-105 active:scale-95 shadow-sm"
+                >
+                  <GithubLogo size={20} weight="bold" />
+                </a>
+                <a
+                  href="https://discord.gg/cssc"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="CSSC on Discord"
+                  className="w-10 h-10 rounded-full bg-white text-[#0e1e2e] flex items-center justify-center transition-all duration-200 hover:bg-[#5ce1e6] hover:scale-105 active:scale-95 shadow-sm"
+                >
+                  <DiscordLogo size={20} weight="bold" />
+                </a>
+              </div>
             </div>
           </div>
         </div>

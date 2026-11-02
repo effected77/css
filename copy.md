@@ -474,39 +474,46 @@ The team is divided into two distinct, purposeful tiers (no search bar):
 
 ## 9. Contact Section
 
-### Headline
+### Architecture: 2-Column Asymmetric Layout
+Inspired by reference design with modern developer aesthetic:
+- **Left Column (7 cols)**: Bold section header with brush underline, subtitle, and responsive 2-column input grid leading to a full-width message area and docked bottom-left pill CTA.
+- **Right Column (5 cols)**: High-contrast dark navy card (`bg-[#0e1e2e]`, `rounded-[2rem] sm:rounded-[2.5rem]`) housing structured club metadata: Address, Contact channels, and circular white social link badges.
+
+### Headline (Left Column)
 ```
-Get In Touch
+Get in touch
 ```
+> Organic hand-drawn brush curve underline on "touch" in site blue (`#0e7490`).
 
 ### Subheadline
 ```
-Questions about upcoming workshops? Want to collaborate or sponsor a student hackathon? We'd like to hear from you.
+Have a question or need help? We're here for you.
 ```
 
-> **Rationale:** Provides three concrete reasons to reach out (questions, collaboration, sponsorship) - this reduces the "I don't know what to say" friction that kills contact form submissions.
+### Form Fields & Inputs
+| Field | Label | Placeholder | Width |
+|:--|:--|:--|:--|
+| Name | `Your Name *` | `Name` | Half (col 1) |
+| Email | `Email *` | `Email` | Half (col 2) |
+| Message | `Your Message *` | `Enter Here` | Full width |
 
-### Direct email card
-- Label: `Official Club Email`
-- Email: `computersciencesc16@gmail.com`
+> Required asterisks styled with `text-accent-dark` (`#0e7490`). Inputs feature soft slate border, rounded squircle corners, and cyan-tinted focus states.
 
-### Social channels label
-```
-Follow Club Updates
-```
+### Submit Button
+- **Label**: `SUBMIT MESSAGE` with arrow-glide chevron (`TriRight`)
+- **Style**: Site Primary Keycap Button (matching Hero "JOIN CSSC": `bg-[#1c1c1e] text-[#f4f4f5] hover:text-[#5ce1e6] font-mono text-xs sm:text-sm font-bold tracking-wider uppercase px-6 sm:px-7 py-3 rounded-lg border-t border-white/20 border-x border-white/10 shadow-[0_3px_0_0_#000000] active:translate-y-[2px] active:shadow-[0_1px_0_0_#000000]`), electric cyan text shift on hover, tactile 3D depression, and cyan spinning loader during transmission.
 
-### Form labels
-| Field | Label | Placeholder |
-|:--|:--|:--|
-| Name | Full Name | e.g. Amina Benali |
-| Email | Email Address | e.g. student@univ-saida.dz |
-| Message | Message | Tell us about the workshop or collaboration you have in mind... |
+### Right Column: Dark Info Card
+- **Background**: `#0e1e2e` deep navy with ambient blue glow, rounded squircle corners (`rounded-[2rem] sm:rounded-[2.5rem]`), and border in slate-800.
+- **Section 1: Address**
+  - Title: `Address`
+  - Body: `Faculty of MIT, University of Saida` / `Saida, Algeria`
+- **Section 2: Follow**
+  - Title: `Follow`
+  - Badges: 4 circular white badges (`w-10 h-10 rounded-full bg-white text-[#0e1e2e]`) with Phosphor icons (`InstagramLogo`, `LinkedinLogo`, `GithubLogo`, `DiscordLogo`) and smooth electric cyan hover transition.
+*(Note: Direct contact phone/email removed from card per user specification; inquiries are submitted through the form).*
 
-### Submit button
-- Default: `Send Message →`
-- Loading: `Delivering Message...`
-
-### Form feedback
+### Form Feedback States
 - **Success:** "Your message has been sent. We'll get back to you shortly."
 - **Error (too fast):** "Please take a moment to complete the form."
 - **Error (rate limit):** "Too many submissions in a row. Please wait a moment and try again."
@@ -516,19 +523,13 @@ Follow Club Updates
 
 ## 10. Footer
 
-### Brand
-- Name: `CSSC Saida`
-- Descriptor: `Faculty of MIT - University of Saida`
-
-### Copyright
-```
-© [year] Computer Science Students Club - Faculty of MIT, University of Saida.
-```
-
-### Tagline
-```
-Built with precision, powered by community.
-```
+### Architecture: Centered Atmospheric Layout
+Inspired by reference design with modern developer aesthetic:
+- **Top Ambient Glow**: Soft luminous wash in site's electric cyan (`#5ce1e6`), providing atmospheric depth along the upper edge.
+- **Centered Navigation Row**: Main site anchors (`Home`, `Why CSSC`, `Voices`, `Workshops`, `Join`, `Team`, `Contact`) separated by a vertical divider `|` from institutional links (`Faculty of MIT`, `University of Saida`).
+- **Centered Social Badges**: White circular pills with crisp dark outline (`border border-slate-900`) and Phosphor icons (`EnvelopeSimple`, `InstagramLogo`, `LinkedinLogo`, `GithubLogo`, `DiscordLogo`) with smooth cyan hover transitions.
+- **Copyright Line**: `© [year] CSSC Saida · Faculty of MIT, University of Saida. All rights reserved.`
+- **Giant Watermark**: Colossal faint `CSSC` typography in Space Grotesk spanning the entire bottom width of the viewport (`text-[18vw] leading-[0.82] text-slate-900/[0.045]`).
 
 ---
 
