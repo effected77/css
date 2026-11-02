@@ -1,4 +1,4 @@
-# CSSC Website Copy — Final Reference
+# CSSC Website Copy - Final Reference
 > All copy for the Computer Science Students Club (CSSC) redesigned site, section by section.
 > Use this file as the single source of truth when implementing. Every string that faces the visitor lives here.
 
@@ -8,7 +8,7 @@
 
 | Dimension | Setting |
 |:--|:--|
-| **Formality** | Professional but warm — university club, not a corporation |
+| **Formality** | Professional but warm - university club, not a corporation |
 | **Personality** | Confident, peer-to-peer, action-oriented |
 | **Technical level** | Accessible to first-year students; technical enough for seniors |
 | **Avoid** | Corporate buzzwords, exclamation points, vague superlatives ("amazing", "incredible") |
@@ -34,7 +34,7 @@
 > **Why this order matters:**
 > - About makes the promise → Testimonials immediately prove it (proof-after-claim)
 > - Spotlight is now preceded by social proof, making the "Join" CTA more compelling
-> - "How to Join" appears after the visitor has seen why, who says so, what's next, and what's been done — right when they need to know *how*
+> - "How to Join" appears after the visitor has seen why, who says so, what's next, and what's been done - right when they need to know *how*
 > - Gallery moves to a low-pressure position before Contact, where it builds atmosphere without interrupting the argument
 
 ---
@@ -65,7 +65,7 @@
 
 ### Eyebrow
 ```
-Faculty of MIT — University of Saida
+Faculty of MIT - University of Saida
 ```
 
 ### Headline
@@ -73,14 +73,14 @@ Faculty of MIT — University of Saida
 Building the Next Wave of Software Builders
 ```
 
-> **Rationale:** Outcome-focused. Passes the "Now you can" test — visitors immediately understand the club's purpose: producing capable developers. "Software Builders" is concrete and aspirational without being corporate.
+> **Rationale:** Outcome-focused. Passes the "Now you can" test - visitors immediately understand the club's purpose: producing capable developers. "Software Builders" is concrete and aspirational without being corporate.
 
-**Alternative A:** `Where Students Become Engineers` — Emphasizes transformation.
-**Alternative B:** `Code More. Learn Faster. Build Together.` — Triple-beat rhythm, action-oriented.
+**Alternative A:** `Where Students Become Engineers` - Emphasizes transformation.
+**Alternative B:** `Code More. Learn Faster. Build Together.` - Triple-beat rhythm, action-oriented.
 
 ### Subheadline
 ```
-Hands-on workshops, practical bootcamps, and a community of builders — right here on campus at the University of Saida.
+Hands-on workshops, practical bootcamps, and a community of builders - right here on campus at the University of Saida.
 ```
 
 > **Rationale:** Expands the headline with three concrete offerings and grounds it geographically. Every word earns its place: "hands-on" and "practical" answer "what kind?" while "right here on campus" removes friction by signaling proximity and accessibility.
@@ -109,7 +109,7 @@ Explore Events
 
 ---
 
-## 3. About Section — "Why Join CSSC"
+## 3. About Section - "Why Join CSSC"
 
 ### Headline
 ```
@@ -118,14 +118,14 @@ Why Join CSSC
 
 ### Subheadline
 ```
-More than a club — a student-run engineering collective where you learn by doing, not just listening.
+More than a club - a student-run engineering collective where you learn by doing, not just listening.
 ```
 
-> **Rationale:** The "So What" test: answers why a student should care with a clear differentiation (learning by doing vs. passive lectures). Also uses the Perception Gap — university students are tired of theory-only, so "learn by doing" lands as a direct benefit.
+> **Rationale:** The "So What" test: answers why a student should care with a clear differentiation (learning by doing vs. passive lectures). Also uses the Perception Gap - university students are tired of theory-only, so "learn by doing" lands as a direct benefit.
 
 ---
 
-### Bento Cell 1 — Hands-on Labs (2-col wide)
+### Bento Cell 1 - Hands-on Labs (2-col wide)
 
 **Title:**
 ```
@@ -134,7 +134,7 @@ Hands-on Labs, Not Pure Theory
 
 **Description:**
 ```
-From low-level C memory allocation to modern Next.js client-server architectures — our sessions put your hands directly on the keyboard. You write code, break things, debug, and ship. Every session ends with something that compiles and runs.
+From low-level C memory allocation to modern Next.js client-server architectures - our sessions put your hands directly on the keyboard. You write code, break things, debug, and ship. Every session ends with something that compiles and runs.
 ```
 
 **Terminal block:**
@@ -144,11 +144,11 @@ $ ./solution --run-tests
 ✓ All 8 test cases passed. Zero memory leaks.
 ```
 
-> **Rationale:** The embedded terminal block is proof, not decoration. It shows a real workflow a student would experience — compile, test, pass. Specificity ("8 test cases", "zero memory leaks") builds credibility without claiming anything unverifiable.
+> **Rationale:** The embedded terminal block is proof, not decoration. It shows a real workflow a student would experience - compile, test, pass. Specificity ("8 test cases", "zero memory leaks") builds credibility without claiming anything unverifiable.
 
 ---
 
-### Bento Cell 2 — Community (1-col)
+### Bento Cell 2 - Community (1-col)
 
 **Title:**
 ```
@@ -167,7 +167,7 @@ Study Rooms · Discord Lab · Code Sprints
 
 ---
 
-### Bento Cell 3 — Hackathons (1-col)
+### Bento Cell 3 - Hackathons (1-col)
 
 **Title:**
 ```
@@ -186,7 +186,7 @@ Next sprint series → Semester 2
 
 ---
 
-### Bento Cell 4 — Mentorship (2-col wide)
+### Bento Cell 4 - Mentorship (2-col wide)
 
 **Title:**
 ```
@@ -195,7 +195,7 @@ Curated Roadmaps & Senior Mentorship
 
 **Description:**
 ```
-Skip the guesswork. Senior members share verified study paths, review your resume, and guide you through open-source contribution — step by step.
+Skip the guesswork. Senior members share verified study paths, review your resume, and guide you through open-source contribution - step by step.
 ```
 
 **Tags:**
@@ -210,7 +210,7 @@ Structured learning tracks reviewed and maintained each semester by master-level
 
 ---
 
-## 4. Testimonials Section — "Participant Voices"
+## 4. Testimonials Section - "Participant Voices"
 
 > [!NOTE]
 > **Moved up from position 6 to position 3.** Social proof now directly follows the "Why Join" promise, creating a claim → proof rhythm. The visitor reads what CSSC offers, then immediately hears from students who experienced it.
@@ -225,19 +225,19 @@ Participant Voices
 Direct feedback from students who showed up, wrote code, and walked away with new skills.
 ```
 
-> **Rationale:** "showed up, wrote code, and walked away with new skills" is a micro-narrative in one sentence — it mirrors the student's journey through a CSSC event and makes the testimonials feel earned, not curated.
+> **Rationale:** "showed up, wrote code, and walked away with new skills" is a micro-narrative in one sentence - it mirrors the student's journey through a CSSC event and makes the testimonials feel earned, not curated.
 
 ### Testimonials
 
 | # | Quote | Attribution |
 |:--|:--|:--|
 | 1 | "Thank you for the course, and thank you for your efforts. It was truly special and hands-on." | Workshop Participant |
-| 2 | "I truly enjoyed the experience — it was incredible. We're already waiting for the next bootcamp." | CS Undergrad Attendee |
+| 2 | "I truly enjoyed the experience - it was incredible. We're already waiting for the next bootcamp." | CS Undergrad Attendee |
 | 3 | "The best thing I've ever joined. I picked up more practical knowledge in three days than in a full semester." | Bootcamp Graduate |
 | 4 | "The guidance was clear and the peer mentors were genuinely supportive. Already counting down to next term." | Frontend Lab Attendee |
 | 5 | "A hands-on coding experience that finally demystified Linux and system-level development for me." | Linux Session Participant |
 
-> **Note on testimonial #3:** The added specificity ("three days", "full semester") passes the Specificity and Prove It sweeps — it turns a generic compliment into a concrete, believable comparison.
+> **Note on testimonial #3:** The added specificity ("three days", "full semester") passes the Specificity and Prove It sweeps - it turns a generic compliment into a concrete, believable comparison.
 
 ---
 
@@ -264,12 +264,12 @@ Reserve your seat for the next in-person interactive session at the university. 
 
 ### Live badge
 ```
-● Next Live Session
+�-� Next Live Session
 ```
 
 ### Fallback (no upcoming event)
 ```
-All currently scheduled workshops have wrapped up. Browse the archive below, or check back — next term's lineup drops soon.
+All currently scheduled workshops have wrapped up. Browse the archive below, or check back - next term's lineup drops soon.
 ```
 
 ### CTAs
@@ -278,7 +278,7 @@ All currently scheduled workshops have wrapped up. Browse the archive below, or 
 
 ---
 
-## 6. Events Section — "Workshops & Bootcamps"
+## 6. Events Section - "Workshops & Bootcamps"
 
 ### Eyebrow
 ```
@@ -295,7 +295,7 @@ Workshops & Bootcamps
 Technical courses built and delivered by senior developers and club mentors. Real code. Real projects. Real skills.
 ```
 
-> **Rationale:** The triple "Real" beat at the end works as a specificity anchor — it contrasts with students' experience of abstract coursework and makes the value proposition visceral.
+> **Rationale:** The triple "Real" beat at the end works as a specificity anchor - it contrasts with students' experience of abstract coursework and makes the value proposition visceral.
 
 ### Filter pills
 ```
@@ -333,27 +333,27 @@ The official launch of the CSS Club. We introduced our vision, mission, and the 
 
 #### Linux Basics Workshop
 ```
-A deep-dive introduction to the Linux operating system. Participants learned the origins of Linux, why developers and sysadmins swear by it, and how to navigate the file system, manage users, and run essential terminal commands — all in one session.
+A deep-dive introduction to the Linux operating system. Participants learned the origins of Linux, why developers and sysadmins swear by it, and how to navigate the file system, manage users, and run essential terminal commands - all in one session.
 ```
 
 #### Linux Installation Workshop
 ```
-A guided, hands-on walkthrough of installing Linux — from partitioning and choosing a distribution to setting up a dual-boot system or VM. Every participant left with a working Linux environment and the confidence to use it daily.
+A guided, hands-on walkthrough of installing Linux - from partitioning and choosing a distribution to setting up a dual-boot system or VM. Every participant left with a working Linux environment and the confidence to use it daily.
 ```
 
 #### C Language Workshop
 ```
-A comprehensive session covering C from theory to practice. Attendees explored variables, data types, loops, conditionals, and functions — then wrote and compiled their first programs on the spot. The foundation for anyone stepping into low-level systems programming.
+A comprehensive session covering C from theory to practice. Attendees explored variables, data types, loops, conditionals, and functions - then wrote and compiled their first programs on the spot. The foundation for anyone stepping into low-level systems programming.
 ```
 
 #### Frontend Web Development Bootcamp
 ```
-Three days of intensive frontend work: semantic HTML structure, responsive CSS layouts, and interactive JavaScript. The bootcamp ended with a capstone project — every participant built and deployed a complete responsive website template from scratch.
+Three days of intensive frontend work: semantic HTML structure, responsive CSS layouts, and interactive JavaScript. The bootcamp ended with a capstone project - every participant built and deployed a complete responsive website template from scratch.
 ```
 
 #### Backend Bootcamp with Django
 ```
-Three days building with Django, Python's web framework. We walked through MVC architecture, built models and views, integrated templates, and created a functional to-do application — complete with database migrations, form handling, authentication, and deployment basics.
+Three days building with Django, Python's web framework. We walked through MVC architecture, built models and views, integrated templates, and created a functional to-do application - complete with database migrations, form handling, authentication, and deployment basics.
 ```
 
 ---
@@ -361,7 +361,7 @@ Three days building with Django, Python's web framework. We walked through MVC a
 ## 7. How to Join Section (NEW)
 
 > [!IMPORTANT]
-> **New section.** This is the missing "How It Works" step from the page structure framework. It appears after Events — the visitor has now seen the full argument (why → proof → what's next → what's been done) and needs to know *how to act*. Three steps neutralize commitment anxiety.
+> **New section.** This is the missing "How It Works" step from the page structure framework. It appears after Events - the visitor has now seen the full argument (why → proof → what's next → what's been done) and needs to know *how to act*. Three steps neutralize commitment anxiety.
 
 ### Headline
 ```
@@ -389,7 +389,7 @@ Three steps. Zero fees. No prerequisites.
 - Label: `Show Up`
 - Description: `Pick a workshop or bootcamp from the schedule and walk in. That's it.`
 
-> **Rationale for "That's it.":** Two words that do heavy lifting. They signal the process is genuinely simple — no hidden steps, no approval process, no gatekeeping. The period after "it" is a full stop on the reader's hesitation.
+> **Rationale for "That's it.":** Two words that do heavy lifting. They signal the process is genuinely simple - no hidden steps, no approval process, no gatekeeping. The period after "it" is a full stop on the reader's hesitation.
 
 ### CTA
 ```
@@ -403,7 +403,7 @@ Already a member? Jump to the upcoming workshop.
 
 ---
 
-## 8. Members Section — "The Core Team"
+## 8. Members Section - "The Core Team"
 
 ### Headline
 ```
@@ -454,7 +454,7 @@ Search by name, role, or interest...
 ## 9. Gallery Section
 
 > [!NOTE]
-> **Moved down from position 5 to position 8.** Gallery is atmosphere, not argument. In its old position it broke the persuasion flow between Events and Testimonials. Now it sits as a relaxed visual moment before Contact — the visitor has already decided how they feel about the club, and the photos reinforce that feeling without needing to carry persuasive weight.
+> **Moved down from position 5 to position 8.** Gallery is atmosphere, not argument. In its old position it broke the persuasion flow between Events and Testimonials. Now it sits as a relaxed visual moment before Contact - the visitor has already decided how they feel about the club, and the photos reinforce that feeling without needing to carry persuasive weight.
 
 ### Headline
 ```
@@ -491,7 +491,7 @@ Get In Touch
 Questions about upcoming workshops? Want to collaborate or sponsor a student hackathon? We'd like to hear from you.
 ```
 
-> **Rationale:** Provides three concrete reasons to reach out (questions, collaboration, sponsorship) — this reduces the "I don't know what to say" friction that kills contact form submissions.
+> **Rationale:** Provides three concrete reasons to reach out (questions, collaboration, sponsorship) - this reduces the "I don't know what to say" friction that kills contact form submissions.
 
 ### Direct email card
 - Label: `Official Club Email`
@@ -525,11 +525,11 @@ Follow Club Updates
 
 ### Brand
 - Name: `CSSC Saida`
-- Descriptor: `Faculty of MIT — University of Saida`
+- Descriptor: `Faculty of MIT - University of Saida`
 
 ### Copyright
 ```
-© [year] Computer Science Students Club — Faculty of MIT, University of Saida.
+© [year] Computer Science Students Club - Faculty of MIT, University of Saida.
 ```
 
 ### Tagline
@@ -543,7 +543,7 @@ Built with precision, powered by community.
 
 ### Page title
 ```
-CSSC — Computer Science Students Club | University of Saida
+CSSC - Computer Science Students Club | University of Saida
 ```
 
 ### Meta description
@@ -553,7 +553,7 @@ The Computer Science Students Club at the University of Saida. Hands-on workshop
 
 ### OG title
 ```
-CSSC — Where Students Become Engineers
+CSSC - Where Students Become Engineers
 ```
 
 ### OG description
@@ -580,7 +580,7 @@ Join the Computer Science Students Club at the University of Saida. Free worksho
 
 ---
 
-## Copywriting Annotations — Key Decisions
+## Copywriting Annotations - Key Decisions
 
 ### Page structure rationale
 The revised order follows the **Varied, Engaging Page** template adapted for a university club:
@@ -590,16 +590,16 @@ Promise (Hero) → Why (About) → Proof (Testimonials) → Urgency (Spotlight) 
 Archive (Events) → Path (How to Join) → People (Team) → Atmosphere (Gallery) → Action (Contact)
 ```
 
-Each section earns the right to the next. The visitor never has to take anything on faith — every claim is backed before the next one is made. The new "How to Join" section converts the accumulated interest into a clear, low-friction action before the page winds down.
+Each section earns the right to the next. The visitor never has to take anything on faith - every claim is backed before the next one is made. The new "How to Join" section converts the accumulated interest into a clear, low-friction action before the page winds down.
 
 ### Headline philosophy
-The site headline ("Building the Next Wave of Software Builders") uses the **outcome-focused** formula: `{Achieve desirable outcome}`. It positions the club as a builder of people, not just a host of events. The word "builders" is repeated intentionally — it's the identity students aspire to, and it echoes through the "learn by doing" positioning across every section.
+The site headline ("Building the Next Wave of Software Builders") uses the **outcome-focused** formula: `{Achieve desirable outcome}`. It positions the club as a builder of people, not just a host of events. The word "builders" is repeated intentionally - it's the identity students aspire to, and it echoes through the "learn by doing" positioning across every section.
 
 ### Tone calibration
-The copy sits exactly between "casual student club" and "serious technical organization." Sentences are short and direct (average 12–16 words). Technical terms (C, Django, Next.js, MVC, Linux) appear naturally because the audience uses them — but they're never gatekeeping. A first-year student should read every section and think "I want to be part of this," not "I'm not ready."
+The copy sits exactly between "casual student club" and "serious technical organization." Sentences are short and direct (average 12-16 words). Technical terms (C, Django, Next.js, MVC, Linux) appear naturally because the audience uses them - but they're never gatekeeping. A first-year student should read every section and think "I want to be part of this," not "I'm not ready."
 
 ### CTA strategy
-The site has one primary action: **Join CSSC** (links to Google Form). This CTA appears in four locations — navbar, hero, spotlight, and How to Join — but never more than one screen apart. The secondary CTA ("Explore Events") appears alongside it in the hero and spotlight as a lower-commitment alternative for visitors who aren't ready to commit.
+The site has one primary action: **Join CSSC** (links to Google Form). This CTA appears in four locations - navbar, hero, spotlight, and How to Join - but never more than one screen apart. The secondary CTA ("Explore Events") appears alongside it in the hero and spotlight as a lower-commitment alternative for visitors who aren't ready to commit.
 
 ### Zero-risk positioning
 Four elements reduce friction throughout:
@@ -608,4 +608,4 @@ Four elements reduce friction throughout:
 3. **"Three steps. Zero fees. No prerequisites."** in How to Join
 4. **Direct email** prominently displayed in the contact section (alternative to the form)
 
-Every barrier a university student might imagine — cost, commitment level, skill floor — is addressed before they can object.
+Every barrier a university student might imagine - cost, commitment level, skill floor - is addressed before they can object.

@@ -8,42 +8,42 @@ const galleryImages = [
   {
     id: 1,
     src: '/assets/welcome_day_2024_11_04/photo_2025-04-25_15-15-30.jpg',
-    alt: 'CSSC Welcome Day Launch in Lecture Hall',
+    alt: 'CSSC Welcome Day launch in the lecture hall',
     title: 'Welcome Day 2024',
     category: 'Community',
   },
   {
     id: 2,
     src: '/assets/c_workshop_2024_12_12/photo_2025-04-25_16-04-00.jpg',
-    alt: 'C Programming Hands-on Lab Session',
+    alt: 'C programming hands-on lab session',
     title: 'C Programming Lab',
     category: 'Workshops',
   },
   {
     id: 3,
     src: '/assets/c_workshop_2024_12_12/photo_2025-04-25_16-04-37.jpg',
-    alt: 'Mentoring and Live Code Review',
+    alt: 'Mentoring and live code review',
     title: 'Hands-on Mentoring',
     category: 'Learning',
   },
   {
     id: 4,
     src: '/assets/welcome_day_2024_11_04/photo_2025-04-25_15-16-11.jpg',
-    alt: 'Club Introduction and Tech Roadmap Session',
+    alt: 'Club introduction and tech roadmap session',
     title: 'CSSC Launch Session',
     category: 'Community',
   },
   {
     id: 5,
     src: '/assets/web_template_2025_01_21/photo_2025-04-25_15-57-38.jpg',
-    alt: 'Frontend Web Development Capstone Lab',
+    alt: 'Frontend web development capstone lab',
     title: 'Frontend Web Bootcamp',
     category: 'Bootcamps',
   },
   {
     id: 6,
     src: '/assets/django_bootcamp_2025_04_15/photo_2025-04-25_00-11-09.jpg',
-    alt: 'Django Full-stack Development Lab',
+    alt: 'Django full-stack development lab',
     title: 'Django Backend Bootcamp',
     category: 'Bootcamps',
   },
@@ -76,9 +76,9 @@ export default function Gallery() {
   }
 
   return (
-    <section id="gallery" className="py-20 md:py-28 bg-base relative border-t border-divider">
+    <section id="gallery" className="py-20 md:py-28 bg-white relative border-t border-divider">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Section Header: Pure vertical stack */}
+        {/* Section Header: Pure vertical stack, NO generic eyebrow */}
         <div className="text-center max-w-2xl mx-auto mb-14">
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold font-headline text-ink-heading tracking-tight mb-4">
             Campus Life &{' '}
@@ -88,7 +88,7 @@ export default function Gallery() {
             </span>
           </h2>
           <p className="text-base sm:text-lg text-ink-body leading-relaxed">
-            Snapshots from our hands-on workshops, bootcamps, and community events at the Faculty of MIT.
+            Snapshots from our workshops, bootcamps, and community events at the Faculty of MIT.
           </p>
         </div>
 
@@ -103,7 +103,7 @@ export default function Gallery() {
                 viewport={{ once: true }}
                 transition={{ delay: index * 0.06, duration: 0.4 }}
                 onClick={() => openModal(index)}
-                className="group relative overflow-hidden rounded-2xl bg-white border border-divider cursor-pointer shadow-sm hover:shadow-md hover:border-slate-300 transition-all duration-300 aspect-[4/3]"
+                className="group relative overflow-hidden rounded-2xl bg-base border border-divider cursor-pointer shadow-sm hover:shadow-md hover:border-slate-300 transition-all duration-300 aspect-[4/3]"
               >
                 <img
                   src={image.src}

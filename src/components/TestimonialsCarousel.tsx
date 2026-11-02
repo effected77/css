@@ -18,22 +18,22 @@ const testimonials: Testimonial[] = [
   },
   {
     id: 2,
-    quote: "I truly enjoyed spending time; it was so amazing. We are awaiting the next bootcamp session!",
+    quote: "I truly enjoyed the experience - it was incredible. We're already waiting for the next bootcamp.",
     role: 'CS Undergrad Attendee',
   },
   {
     id: 3,
-    quote: "It was literally the best thing I've ever joined. I gained so much practical knowledge.",
+    quote: "The best thing I've ever joined. I picked up more practical knowledge in three days than in a full semester.",
     role: 'Bootcamp Graduate',
   },
   {
     id: 4,
-    quote: "Awesome guidance and supportive peer mentors. Looking forward to the upcoming term.",
+    quote: 'The guidance was clear and the peer mentors were genuinely supportive. Already counting down to next term.',
     role: 'Frontend Lab Attendee',
   },
   {
     id: 5,
-    quote: 'A great hands-on coding experience that demystified Linux and system development.',
+    quote: 'A hands-on coding experience that finally demystified Linux and system-level development for me.',
     role: 'Linux Session Participant',
   },
 ]
@@ -66,31 +66,31 @@ export default function TestimonialsCarousel() {
 
   const slideVariants = {
     enter: (dir: number) => ({
-      x: dir > 0 ? 100 : -100,
+      x: dir > 0 ? 80 : -80,
       opacity: 0,
     }),
     center: {
       x: 0,
       opacity: 1,
       transition: {
-        duration: 0.4,
+        duration: 0.35,
         ease: [0.16, 1, 0.3, 1],
       },
     },
     exit: (dir: number) => ({
-      x: dir > 0 ? -100 : 100,
+      x: dir > 0 ? -80 : 80,
       opacity: 0,
       transition: {
-        duration: 0.3,
+        duration: 0.25,
         ease: 'easeInOut',
       },
     }),
   }
 
   return (
-    <section id="testimonials" className="py-20 md:py-24 bg-white relative border-t border-divider">
+    <section id="testimonials" className="py-20 md:py-24 bg-base relative border-t border-divider">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Section Header: Pure vertical stack */}
+        {/* Section Header: Pure vertical stack, NO generic eyebrow */}
         <div className="text-center max-w-2xl mx-auto mb-14">
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold font-headline text-ink-heading tracking-tight mb-4">
             Participant{' '}
@@ -100,7 +100,7 @@ export default function TestimonialsCarousel() {
             </span>
           </h2>
           <p className="text-base sm:text-lg text-ink-body leading-relaxed">
-            Direct feedback from students who attended our technical labs and bootcamps.
+            Direct feedback from students who showed up, wrote code, and walked away with new skills.
           </p>
         </div>
 
@@ -121,12 +121,12 @@ export default function TestimonialsCarousel() {
                 exit="exit"
                 className="w-full"
               >
-                <div className="rounded-2xl bg-base border border-divider p-8 sm:p-10 text-center relative shadow-sm">
-                  <div className="w-12 h-12 rounded-xl bg-white border border-divider flex items-center justify-center text-accent-dark mx-auto mb-6 shadow-xs">
+                <div className="rounded-2xl bg-white border border-divider p-8 sm:p-10 text-center relative shadow-sm">
+                  <div className="w-12 h-12 rounded-xl bg-base border border-divider flex items-center justify-center text-accent-dark mx-auto mb-6 shadow-xs">
                     <Quotes size={24} weight="duotone" />
                   </div>
 
-                  {/* Body quote clamped to max 3 lines per taste skill rule */}
+                  {/* Body quote clamped to max 3 lines per rule */}
                   <p className="text-lg sm:text-xl text-ink-heading font-medium leading-relaxed max-w-2xl mx-auto mb-5 italic">
                     "{testimonials[currentIndex].quote}"
                   </p>

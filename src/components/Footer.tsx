@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import Image from 'next/image'
 import {
   GithubLogo,
@@ -14,10 +13,12 @@ import logo from '@/assets/logo.png'
 const navLinks = [
   { href: '#home', label: 'Home' },
   { href: '#about', label: 'Why CSSC' },
+  { href: '#testimonials', label: 'Voices' },
   { href: '#upcoming-event', label: 'Spotlight' },
   { href: '#events', label: 'Workshops' },
-  { href: '#gallery', label: 'Gallery' },
+  { href: '#how-to-join', label: 'Join' },
   { href: '#members', label: 'Team' },
+  { href: '#gallery', label: 'Gallery' },
   { href: '#contact', label: 'Contact' },
 ]
 
@@ -118,7 +119,7 @@ export default function Footer() {
             © {new Date().getFullYear()} Computer Science Students Club - Faculty of MIT, University of Saida.
           </p>
           <p className="text-[11px]">
-            Designed with high-contrast tech precision and community spirit.
+            Built with precision, powered by community.
           </p>
         </div>
       </div>

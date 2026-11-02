@@ -1,10 +1,11 @@
 import Hero from '@/components/Hero'
 import About from '@/components/About'
+import TestimonialsCarousel from '@/components/TestimonialsCarousel'
 import UpcomingEvent from '@/components/UpcomingEvent'
 import Events from '@/components/Events'
-import Gallery from '@/components/Gallery'
-import TestimonialsCarousel from '@/components/TestimonialsCarousel'
+import HowToJoin from '@/components/HowToJoin'
 import Members from '@/components/Members'
+import Gallery from '@/components/Gallery'
 import Contact from '@/components/Contact'
 
 export default function Home() {
@@ -12,11 +13,12 @@ export default function Home() {
     <>
       <Hero />
       <About />
+      <TestimonialsCarousel />
       <UpcomingEvent />
       <Events />
-      <Gallery />
-      <TestimonialsCarousel />
+      <HowToJoin />
       <Members />
+      <Gallery />
       <Contact />
     </>
   )

@@ -28,8 +28,13 @@ export const viewport: Viewport = {
 }
 
 export const metadata: Metadata = {
-  title: 'CSSC - Computer Science Students Club',
-  description: 'Official website of the Computer Science Students Club at the Faculty of MIT, University of Saïda. Empowering future software engineers through workshops, bootcamps, and real tech community.',
+  title: 'CSSC - Computer Science Students Club | University of Saida',
+  description: 'The Computer Science Students Club at the University of Saida. Hands-on workshops, coding bootcamps, peer mentorship, and a community of builders at the Faculty of MIT.',
+  openGraph: {
+    title: 'CSSC - Where Students Become Engineers',
+    description: 'Join the Computer Science Students Club at the University of Saida. Free workshops, bootcamps, and a peer community dedicated to building real software skills.',
+    type: 'website',
+  },
 }
 
 export default function RootLayout({

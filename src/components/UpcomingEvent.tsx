@@ -1,9 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
 import { motion, useReducedMotion } from 'framer-motion'
-import { CalendarBlank, MapPin, ArrowUpRight, Sparkle, Clock } from '@phosphor-icons/react'
+import { CalendarBlank, MapPin, ArrowRight, Sparkle, Clock } from '@phosphor-icons/react'
 
 interface Event {
   id: string
@@ -25,7 +24,7 @@ export default function UpcomingEvent() {
       .then((data) => {
         if (!data.error) {
           if (data.description) {
-            data.description = data.description.replace(/[—–]/g, '-')
+            data.description = data.description.replace(/[--]/g, '-')
           }
           setUpcomingEvent(data)
         }
@@ -38,9 +37,9 @@ export default function UpcomingEvent() {
   }, [])
 
   return (
-    <section id="upcoming-event" className="py-20 md:py-24 bg-base relative border-t border-divider">
+    <section id="upcoming-event" className="py-20 md:py-24 bg-white relative border-t border-divider">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Section Header: Pure vertical stack */}
+        {/* Section Header: Pure vertical stack, NO generic eyebrow */}
         <div className="text-center max-w-2xl mx-auto mb-12">
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold font-headline text-ink-heading tracking-tight mb-3">
             Workshop{' '}
@@ -50,12 +49,12 @@ export default function UpcomingEvent() {
             </span>
           </h2>
           <p className="text-base sm:text-lg text-ink-body">
-            Reserve your seat for our upcoming in-person interactive session at the university.
+            Reserve your seat for the next in-person interactive session at the university. No sign-up fees. Ever.
           </p>
         </div>
 
         {loading ? (
-          <div className="rounded-2xl bg-white border border-divider p-12 text-center text-ink-muted shadow-sm">
+          <div className="rounded-2xl bg-base border border-divider p-12 text-center text-ink-muted shadow-sm">
             <div className="inline-block w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin mb-3" />
             <p className="text-sm">Fetching upcoming event schedule...</p>
           </div>
@@ -65,7 +64,7 @@ export default function UpcomingEvent() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5 }}
-            className="rounded-2xl bg-white border border-divider overflow-hidden shadow-[0_15px_40px_rgba(14,30,46,0.06)]"
+            className="rounded-2xl bg-base border border-divider overflow-hidden shadow-[0_15px_40px_rgba(14,30,46,0.06)]"
           >
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-0">
               {/* Media Asset Left */}
@@ -102,7 +101,7 @@ export default function UpcomingEvent() {
 
                   {/* Metadata Chips */}
                   <div className="flex flex-wrap gap-2.5 mb-6 text-xs font-medium">
-                    <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-base border border-divider text-ink-heading">
+                    <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white border border-divider text-ink-heading shadow-xs">
                       <CalendarBlank size={16} className="text-accent-dark" />
                       <span>
                         {new Date(upcomingEvent.date).toLocaleDateString('en-US', {
@@ -114,12 +113,12 @@ export default function UpcomingEvent() {
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-base border border-divider text-ink-heading">
+                    <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white border border-divider text-ink-heading shadow-xs">
                       <MapPin size={16} className="text-accent-dark" />
                       <span>{upcomingEvent.location}</span>
                     </div>
 
-                    <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-base border border-divider text-ink-heading">
+                    <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white border border-divider text-ink-heading shadow-xs">
                       <Clock size={16} className="text-accent-dark" />
                       <span>Free Entry</span>
                     </div>
@@ -135,15 +134,15 @@ export default function UpcomingEvent() {
                     href="https://docs.google.com/forms/d/e/1FAIpQLSd2JB1OztqhZwcmgAgoIq86eYSCr-njZRh2uiLf9UAF8qFKgA/viewform?usp=sharing&ouid=102924203214461623036"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="btn-primary-action"
+                    className="btn-primary-action text-xs font-bold uppercase tracking-wider px-5 py-2.5"
                   >
                     <span>Join CSSC</span>
-                    <ArrowUpRight size={16} weight="bold" />
+                    <ArrowRight size={15} weight="bold" />
                   </a>
 
                   <a
                     href="#events"
-                    className="btn-secondary-action"
+                    className="btn-secondary-action text-xs font-semibold px-4 py-2.5"
                   >
                     <span>Explore Events</span>
                   </a>
@@ -152,9 +151,9 @@ export default function UpcomingEvent() {
             </div>
           </motion.div>
         ) : (
-          <div className="rounded-2xl bg-white border border-divider p-10 text-center shadow-sm">
+          <div className="rounded-2xl bg-base border border-divider p-10 text-center shadow-sm">
             <p className="text-lg text-ink-body">
-              All currently scheduled workshops have completed. Check out our archive below or stay tuned for next term!
+              All currently scheduled workshops have wrapped up. Browse the archive below, or check back - next term's lineup drops soon.
             </p>
           </div>
         )}

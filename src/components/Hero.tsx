@@ -13,7 +13,7 @@ export default function Hero() {
       id="home"
       className="min-h-[100dvh] flex items-center pt-20 pb-12 bg-base relative overflow-hidden"
     >
-      {/* Subtle Cyan Mesh Backdrop (Light ambient tone) */}
+      {/* Subtle Cyan Mesh Backdrop */}
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-accent/15 blur-[130px] rounded-full pointer-events-none" />
       <div className="absolute top-12 right-12 w-64 h-64 bg-white/80 blur-[80px] rounded-full pointer-events-none" />
 
@@ -46,14 +46,14 @@ export default function Hero() {
               </span>
             </motion.h1>
 
-            {/* 3. Subtext (Max 20 words) */}
+            {/* 3. Subtext (18 words, max 20 words rule) */}
             <motion.p
               initial={shouldReduceMotion ? false : { opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.2 }}
               className="text-base sm:text-lg text-ink-body leading-relaxed max-w-[54ch] mb-8"
             >
-              Empowering university students with hands-on software workshops, practical bootcamps, and a supportive engineering community.
+              Hands-on workshops, practical bootcamps, and a community of builders - right here on campus at the University of Saida.
             </motion.p>
 
             {/* 4. CTAs */}

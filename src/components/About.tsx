@@ -9,7 +9,7 @@ export default function About() {
   return (
     <section id="about" className="py-20 md:py-28 bg-white relative border-t border-divider">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Section Header: Focused vertical stack */}
+        {/* Section Header: Focused vertical stack, NO generic eyebrow */}
         <div className="text-center max-w-2xl mx-auto mb-14">
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold font-headline text-ink-heading tracking-tight mb-4">
             Why Join{' '}
@@ -19,7 +19,7 @@ export default function About() {
             </span>
           </h2>
           <p className="text-base sm:text-lg text-ink-body leading-relaxed">
-            More than just a club: an active student collective dedicated to mastering software engineering through direct practice.
+            More than a club - a student-run engineering collective where you learn by doing, not just listening.
           </p>
         </div>
 
@@ -44,7 +44,7 @@ export default function About() {
                 Hands-on Labs, Not Pure Theory
               </h3>
               <p className="text-sm sm:text-base text-ink-body max-w-xl leading-relaxed mb-6">
-                From low-level C memory allocation to modern Next.js client-server architectures, our sessions put your hands directly on the keyboard.
+                From low-level C memory allocation to modern Next.js client-server architectures - our sessions put your hands directly on the keyboard. You write code, break things, debug, and ship. Every session ends with something that compiles and runs.
               </p>
             </div>
 
@@ -87,7 +87,7 @@ export default function About() {
                 Peer Community
               </h3>
               <p className="text-sm text-ink-body leading-relaxed mb-6">
-                Connect with passionate peers across all academic years, collaborate on side projects, and build lifelong friendships.
+                Connect with peers across every academic year. Collaborate on side projects, share resources, and build friendships that outlast university.
               </p>
             </div>
 
@@ -117,7 +117,7 @@ export default function About() {
                 Hackathons & Sprints
               </h3>
               <p className="text-sm text-ink-body leading-relaxed mb-6">
-                Test your algorithmic thinking and rapid prototyping abilities in campus hackathons and collegiate coding contests.
+                Put your algorithmic thinking and rapid prototyping skills to the test in campus hackathons and collegiate coding contests.
               </p>
             </div>
 
@@ -144,7 +144,7 @@ export default function About() {
                   Curated Roadmaps & Senior Mentorship
                 </h3>
                 <p className="text-sm sm:text-base text-ink-body max-w-xl leading-relaxed">
-                  Navigate software engineering without guesswork. Our senior members provide verified study paths, resume reviews, and open-source guidance.
+                  Skip the guesswork. Senior members share verified study paths, review your resume, and guide you through open-source contribution - step by step.
                 </p>
               </div>
 

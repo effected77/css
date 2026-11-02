@@ -47,7 +47,7 @@ export default function EventDetailPage() {
 
         const eventData = await response.json()
         if (eventData.description) {
-          eventData.description = eventData.description.replace(/[—–]/g, '-')
+          eventData.description = eventData.description.replace(/[--]/g, '-')
         }
         setEvent(eventData)
         setLoading(false)
@@ -72,7 +72,7 @@ export default function EventDetailPage() {
             .slice(0, 3)
             .map((ev: any) => ({
               ...ev,
-              description: ev.description ? ev.description.replace(/[—–]/g, '-') : '',
+              description: ev.description ? ev.description.replace(/[--]/g, '-') : '',
             }))
           setRelatedEvents(filtered)
         }

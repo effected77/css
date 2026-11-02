@@ -11,10 +11,12 @@ import logo from '@/assets/logo.png'
 const menuItems = [
   { href: '#home', label: 'Home' },
   { href: '#about', label: 'Why CSSC' },
+  { href: '#testimonials', label: 'Voices' },
   { href: '#upcoming-event', label: 'Spotlight' },
   { href: '#events', label: 'Workshops' },
-  { href: '#gallery', label: 'Gallery' },
+  { href: '#how-to-join', label: 'Join' },
   { href: '#members', label: 'Team' },
+  { href: '#gallery', label: 'Gallery' },
   { href: '#contact', label: 'Contact' },
 ]
 
@@ -29,7 +31,17 @@ export default function Navbar() {
       setScrolled(window.scrollY > 20)
 
       if (pathname === '/') {
-        const sections = ['contact', 'members', 'gallery', 'events', 'upcoming-event', 'about', 'home']
+        const sections = [
+          'contact',
+          'gallery',
+          'members',
+          'how-to-join',
+          'events',
+          'upcoming-event',
+          'testimonials',
+          'about',
+          'home',
+        ]
         const scrollPosition = window.scrollY + 140
 
         for (const section of sections) {
@@ -107,7 +119,7 @@ export default function Navbar() {
                 key={item.href}
                 href={destination}
                 onClick={(e) => handleNavClick(e, item.href)}
-                className={`text-xs font-semibold px-3.5 py-1.5 rounded-full transition-all duration-200 relative ${
+                className={`text-xs font-semibold px-3 py-1.5 rounded-full transition-all duration-200 relative ${
                   isActive
                     ? 'text-ink-heading bg-base border border-divider/80 shadow-xs'
                     : 'text-ink-body hover:text-ink-heading hover:bg-slate-100'

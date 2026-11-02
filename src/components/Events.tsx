@@ -38,7 +38,7 @@ export default function Events() {
         if (Array.isArray(data)) {
           const cleanEvents = data.map((ev: Event) => ({
             ...ev,
-            description: ev.description ? ev.description.replace(/[—–]/g, '-') : '',
+            description: ev.description ? ev.description.replace(/[--]/g, '-') : '',
           }))
           setEvents(cleanEvents)
         }
@@ -65,11 +65,11 @@ export default function Events() {
   }
 
   return (
-    <section id="events" className="py-20 md:py-28 bg-white relative border-t border-divider">
+    <section id="events" className="py-20 md:py-28 bg-base relative border-t border-divider">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Section Header with 2nd Eyebrow */}
+        {/* Section Header with Eyebrow */}
         <div className="text-center max-w-2xl mx-auto mb-12">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-base border border-divider text-ink-heading text-xs font-semibold tracking-wider uppercase mb-3">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-divider text-ink-heading text-xs font-semibold tracking-wider uppercase mb-3 shadow-xs">
             <Terminal size={14} weight="bold" className="text-accent-dark" />
             <span>Curriculum & Archive</span>
           </div>
@@ -81,7 +81,7 @@ export default function Events() {
             </span>
           </h2>
           <p className="text-base sm:text-lg text-ink-body leading-relaxed">
-            Hands-on technical courses delivered directly by senior developers and club mentors.
+            Technical courses built and delivered by senior developers and club mentors. Real code. Real projects. Real skills.
           </p>
 
           {/* Filter Pills */}
@@ -91,7 +91,7 @@ export default function Events() {
               className={`text-xs font-semibold px-4 py-2 rounded-full transition-all duration-200 ${
                 filter === 'all'
                   ? 'bg-navy text-white shadow-xs'
-                  : 'bg-base text-ink-body border border-divider hover:text-ink-heading hover:bg-slate-200/50'
+                  : 'bg-white text-ink-body border border-divider hover:text-ink-heading hover:bg-slate-50'
               }`}
             >
               All Events ({events.length})
@@ -101,7 +101,7 @@ export default function Events() {
               className={`text-xs font-semibold px-4 py-2 rounded-full transition-all duration-200 ${
                 filter === 'workshops'
                   ? 'bg-navy text-white shadow-xs'
-                  : 'bg-base text-ink-body border border-divider hover:text-ink-heading hover:bg-slate-200/50'
+                  : 'bg-white text-ink-body border border-divider hover:text-ink-heading hover:bg-slate-50'
               }`}
             >
               Workshops
@@ -111,7 +111,7 @@ export default function Events() {
               className={`text-xs font-semibold px-4 py-2 rounded-full transition-all duration-200 ${
                 filter === 'bootcamps'
                   ? 'bg-navy text-white shadow-xs'
-                  : 'bg-base text-ink-body border border-divider hover:text-ink-heading hover:bg-slate-200/50'
+                  : 'bg-white text-ink-body border border-divider hover:text-ink-heading hover:bg-slate-50'
               }`}
             >
               Bootcamps
@@ -134,11 +134,11 @@ export default function Events() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.4, delay: index * 0.05 }}
-                className="group rounded-2xl bg-base border border-divider overflow-hidden flex flex-col justify-between hover:border-slate-400 hover:shadow-[0_10px_30px_rgba(14,30,46,0.08)] transition-all duration-300"
+                className="group rounded-2xl bg-white border border-divider overflow-hidden flex flex-col justify-between hover:border-slate-400 hover:shadow-[0_10px_30px_rgba(14,30,46,0.08)] transition-all duration-300 shadow-xs"
               >
                 <div>
                   {/* Card Image Stage */}
-                  <div className="relative aspect-[16/10] overflow-hidden bg-slate-200 border-b border-divider">
+                  <div className="relative aspect-[16/10] overflow-hidden bg-slate-100 border-b border-divider">
                     {event.images && event.images.length > 0 ? (
                       <img
                         src={event.images[0]}
@@ -191,7 +191,7 @@ export default function Events() {
             ))}
           </div>
         ) : (
-          <div className="p-10 rounded-2xl bg-base border border-divider text-center text-ink-muted">
+          <div className="p-10 rounded-2xl bg-white border border-divider text-center text-ink-muted shadow-xs">
             <p>No events found for this filter category.</p>
           </div>
         )}

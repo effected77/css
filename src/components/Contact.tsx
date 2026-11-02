@@ -52,7 +52,7 @@ export default function Contact() {
     const timeSpent = Date.now() - formStartTime.current
     if (timeSpent < 2500) {
       setFormStatus('error')
-      setErrorMessage('Please take a moment to complete the form thoroughly.')
+      setErrorMessage('Please take a moment to complete the form.')
       return
     }
 
@@ -61,7 +61,7 @@ export default function Contact() {
       setSubmissionAttempts((prev) => prev + 1)
       if (submissionAttempts >= 2) {
         setFormStatus('error')
-        setErrorMessage('Too many rapid submissions. Please wait a minute.')
+        setErrorMessage('Too many submissions in a row. Please wait a moment and try again.')
         return
       }
     } else {
@@ -95,7 +95,7 @@ export default function Contact() {
       setTimeout(() => setFormStatus('idle'), 6000)
     } catch (err) {
       setFormStatus('error')
-      setErrorMessage((err as Error).message || 'Something went wrong. Please try again.')
+      setErrorMessage((err as Error).message || 'Something went wrong. Please try again or email us directly.')
       setTimeout(() => setFormStatus('idle'), 6000)
     }
   }
@@ -114,7 +114,7 @@ export default function Contact() {
               </span>
             </h2>
             <p className="text-base sm:text-lg text-ink-body leading-relaxed mb-8">
-              Have questions about upcoming workshops, want to collaborate with our club, or looking to sponsor our student hackathons? Reach out anytime.
+              Questions about upcoming workshops? Want to collaborate or sponsor a student hackathon? We'd like to hear from you.
             </p>
 
             {/* Direct Email Card */}
@@ -182,7 +182,7 @@ export default function Contact() {
                       className="p-4 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-sm flex items-center gap-2.5"
                     >
                       <CheckCircle size={18} weight="fill" className="text-emerald-600" />
-                      <span>Your message has been sent successfully. We will reply shortly!</span>
+                      <span>Your message has been sent. We'll get back to you shortly.</span>
                     </motion.div>
                   )}
 
@@ -244,7 +244,7 @@ export default function Contact() {
                     value={formData.message}
                     onChange={handleChange}
                     required
-                    placeholder="Tell us what workshop or collaboration you would like to discuss..."
+                    placeholder="Tell us about the workshop or collaboration you have in mind..."
                     disabled={formStatus === 'submitting'}
                     className="w-full px-4 py-2.5 rounded-xl bg-white border border-divider text-ink-heading placeholder:text-slate-400 focus:border-accent-dark focus:outline-none focus:ring-2 focus:ring-accent/20 transition-all text-sm shadow-xs"
                   />

@@ -24,7 +24,7 @@ export default function Members() {
   return (
     <section id="members" className="py-20 md:py-28 bg-base relative border-t border-divider">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Section Header: Pure vertical stack */}
+        {/* Section Header: Pure vertical stack, NO generic eyebrow */}
         <div className="text-center max-w-2xl mx-auto mb-12">
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold font-headline text-ink-heading tracking-tight mb-4">
             The Core{' '}
@@ -34,7 +34,7 @@ export default function Members() {
             </span>
           </h2>
           <p className="text-base sm:text-lg text-ink-body leading-relaxed">
-            The student organizers, mentors, and administrators running every workshop and community sprint.
+            The student organizers, mentors, and administrators behind every workshop, bootcamp, and community sprint.
           </p>
 
           {/* Quick Filter Input */}
@@ -90,12 +90,12 @@ export default function Members() {
                   {member.name}
                 </h3>
                 <span className="text-xs font-semibold text-accent-dark mb-3 block line-clamp-1">
-                  {member.position.replace(/[—–]/g, '-')}
+                  {member.position.replace(/[--]/g, '-')}
                 </span>
 
                 {/* Bio */}
                 <p className="text-xs text-ink-body leading-relaxed line-clamp-3 mb-4">
-                  {member.description.replace(/[—–]/g, '-')}
+                  {member.description.replace(/[--]/g, '-')}
                 </p>
               </div>
 

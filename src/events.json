@@ -5,7 +5,7 @@
       "date": "2024-11-04",
       "duration_days": 1,
       "location": "Faculty of MIT Rooms",
-      "description": "Welcome Day marked the official launch of the CSS Club. During this exciting event, we introduced our vision, mission, and the upcoming yearly program to new and returning students. Members had the chance to meet the organizing team, learn about different tech domains, and sign up for future workshops and bootcamps. It was a great day of interaction, energy, and enthusiasm that set the tone for an incredible academic year ahead.",
+      "description": "The official launch of the CSS Club. We introduced our vision, mission, and the year's program to new and returning students. Members met the organizing team, explored different tech domains, and signed up for workshops and bootcamps ahead. A day of energy and direction that set the pace for the academic year.",
       "folder": "welcome_day_2024_11_04"
     },
     {
@@ -13,7 +13,7 @@
       "date": "2024-12-05",
       "duration_days": 1,
       "location": "Faculty of MIT Rooms",
-      "description": "This session provided an in-depth introduction to the Linux operating system. Participants learned about the origins of Linux, its significance in the tech world, and why it's favored by developers and system administrators. The workshop covered essential terminal commands, file system navigation, user management, and practical use-cases to get participants comfortable using the Linux shell environment.",
+      "description": "A deep-dive introduction to the Linux operating system. Participants learned the origins of Linux, why developers and sysadmins swear by it, and how to navigate the file system, manage users, and run essential terminal commands - all in one session.",
       "folder": "linux_intro_2024_12_05"
     },
     {
@@ -21,7 +21,7 @@
       "date": "2024-11-07",
       "duration_days": 1,
       "location": "Faculty of MIT Rooms",
-      "description": "In this hands-on workshop, participants were guided through the full process of installing Linux on their personal machines or virtual environments. We walked through partitioning, choosing a distribution, setting up a dual-boot system or VM, and post-installation tips. The aim was to empower members with practical Linux experience right from setup to first launch.",
+      "description": "A guided, hands-on walkthrough of installing Linux - from partitioning and choosing a distribution to setting up a dual-boot system or VM. Every participant left with a working Linux environment and the confidence to use it daily.",
       "folder": "linux_install_2024_11_07"
     },
     {
@@ -29,7 +29,7 @@
       "date": "2024-12-12",
       "duration_days": 1,
       "location": "Faculty of MIT Rooms",
-      "description": "This event was a comprehensive introduction to the C programming language. The session started with a theoretical overview of C and its role in system-level programming, followed by a hands-on workshop where attendees wrote and compiled their first programs. We covered variables, data types, loops, conditionals, and basic functions. It was a foundational session for those stepping into the world of low-level programming.",
+      "description": "A comprehensive session covering C from theory to practice. Attendees explored variables, data types, loops, conditionals, and functions - then wrote and compiled their first programs on the spot. The foundation for anyone stepping into low-level systems programming.",
       "folder": "c_workshop_2024_12_12"
     },
     {
@@ -37,7 +37,7 @@
       "date": "2025-01-21",
       "duration_days": 3,
       "location": "Faculty of MIT Rooms",
-      "description": "This three-day intensive bootcamp focused on the core technologies of frontend development: HTML, CSS, and JavaScript. Participants learned to structure web pages using semantic HTML, style them with responsive CSS, and add interactivity using modern JavaScript techniques. The bootcamp concluded with a capstone project where students built a complete responsive website template from scratch.",
+      "description": "Three days of intensive frontend work: semantic HTML structure, responsive CSS layouts, and interactive JavaScript. The bootcamp ended with a capstone project - every participant built and deployed a complete responsive website template from scratch.",
       "folder": "web_template_2025_01_21"
     },
     {
@@ -45,7 +45,7 @@
       "date": "2025-04-15",
       "duration_days": 3,
       "location": "Faculty of MIT Rooms",
-      "description": "In this backend-focused bootcamp, attendees were introduced to Django: a high-level Python web framework. Over the course of three days, we explored Django's MVC architecture, built models and views, and integrated templates to create a functional To-Do list application. The bootcamp included database migrations, form handling, authentication, and deployment basics, giving participants a solid foundation in full-stack web development with Django.",
+      "description": "Three days building with Django, Python's web framework. We walked through MVC architecture, built models and views, integrated templates, and created a functional to-do application - complete with database migrations, form handling, authentication, and deployment basics.",
       "folder": "django_bootcamp_2025_04_15"
     }
   ]
