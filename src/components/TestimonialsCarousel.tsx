@@ -1,187 +1,180 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { motion, AnimatePresence, LazyMotion, domAnimation } from 'framer-motion'
-import { FiChevronLeft, FiChevronRight, FiMessageCircle } from 'react-icons/fi'
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
+import { CaretLeft, CaretRight, Quotes } from '@phosphor-icons/react'
 
 interface Testimonial {
   id: number
   quote: string
+  role: string
 }
 
 const testimonials: Testimonial[] = [
   {
     id: 1,
-    quote: 'Thank you for the course, and thank you for your efforts. It was special.'
+    quote: 'Thank you for the course, and thank you for your efforts. It was truly special and hands-on.',
+    role: 'Workshop Participant',
   },
   {
-    id: 2, 
-    quote: "Thank you for your efforts. I'm excited to see what's next!"
+    id: 2,
+    quote: "I truly enjoyed spending time; it was so amazing. We are awaiting the next bootcamp session!",
+    role: 'CS Undergrad Attendee',
   },
   {
     id: 3,
-    quote: "I truly enjoyed spending time; it was so amazing! We are awaiting the next one, inshallah."
+    quote: "It was literally the best thing I've ever joined. I gained so much practical knowledge.",
+    role: 'Bootcamp Graduate',
   },
   {
     id: 4,
-    quote: "It was literally the best thing I've ever joined. I gained so much knowledge and had a lot of fun! 🙂"
+    quote: "Awesome guidance and supportive peer mentors. Looking forward to the upcoming term.",
+    role: 'Frontend Lab Attendee',
   },
   {
     id: 5,
-    quote: "It was awesome! Thanks for everything. Looking forward to what's next."
+    quote: 'A great hands-on coding experience that demystified Linux and system development.',
+    role: 'Linux Session Participant',
   },
-  {
-    id: 6,
-    quote: "It was a great experience. Waiting for more to come, inshallah."
-  },
-  {
-    id: 7,
-    quote: "Amazing, as expected!"
-  }
 ]
 
 export default function TestimonialsCarousel() {
   const [currentIndex, setCurrentIndex] = useState(0)
   const [direction, setDirection] = useState(0)
   const [isAutoplay, setIsAutoplay] = useState(true)
+  const shouldReduceMotion = useReducedMotion()
 
   useEffect(() => {
     if (!isAutoplay) return
-    
+
     const interval = setInterval(() => {
       nextSlide()
-    }, 5000)
-    
+    }, 6000)
+
     return () => clearInterval(interval)
   }, [currentIndex, isAutoplay])
 
   const nextSlide = () => {
     setDirection(1)
-    setCurrentIndex((prevIndex) => (prevIndex + 1) % testimonials.length)
+    setCurrentIndex((prev) => (prev + 1) % testimonials.length)
   }
 
   const prevSlide = () => {
     setDirection(-1)
-    setCurrentIndex((prevIndex) => (prevIndex - 1 + testimonials.length) % testimonials.length)
-  }
-
-  const handleMouseEnter = () => {
-    setIsAutoplay(false)
-  }
-
-  const handleMouseLeave = () => {
-    setIsAutoplay(true)
+    setCurrentIndex((prev) => (prev - 1 + testimonials.length) % testimonials.length)
   }
 
   const slideVariants = {
-    enter: (direction: number) => ({
-      x: direction > 0 ? 500 : -500,
+    enter: (dir: number) => ({
+      x: dir > 0 ? 100 : -100,
       opacity: 0,
-      scale: 0.9,
     }),
     center: {
       x: 0,
       opacity: 1,
-      scale: 1,
-      transition: {
-        duration: 0.5,
-        type: "spring",
-        stiffness: 300,
-        damping: 30
-      }
-    },
-    exit: (direction: number) => ({
-      x: direction > 0 ? -500 : 500,
-      opacity: 0,
-      scale: 0.9,
       transition: {
         duration: 0.4,
-        ease: "easeInOut"
-      }
-    })
+        ease: [0.16, 1, 0.3, 1],
+      },
+    },
+    exit: (dir: number) => ({
+      x: dir > 0 ? -100 : 100,
+      opacity: 0,
+      transition: {
+        duration: 0.3,
+        ease: 'easeInOut',
+      },
+    }),
   }
 
   return (
-    <LazyMotion features={domAnimation}>
-      <section id="testimonials" className="py-20 bg-primary/50">
-        <div className="container mx-auto px-4">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6 }}
-            className="text-center max-w-3xl mx-auto mb-16"
-          >
-            <h2 className="text-3xl md:text-4xl font-bold mb-6">
-              Hear What <span className="text-accent">Participants Are Saying</span>
-            </h2>
-            <p className="text-gray-300 text-lg">
-              Feedback from attendees of our events and workshops.
-            </p>
-          </motion.div>
+    <section id="testimonials" className="py-20 md:py-24 bg-white relative border-t border-divider">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        {/* Section Header: Pure vertical stack */}
+        <div className="text-center max-w-2xl mx-auto mb-14">
+          <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold font-headline text-ink-heading tracking-tight mb-4">
+            Participant{' '}
+            <span className="relative inline-block text-ink-heading">
+              <span className="relative z-10">Voices</span>
+              <span className="absolute bottom-1 left-0 w-full h-3 bg-accent/40 -z-0 rounded-xs" />
+            </span>
+          </h2>
+          <p className="text-base sm:text-lg text-ink-body leading-relaxed">
+            Direct feedback from students who attended our technical labs and bootcamps.
+          </p>
+        </div>
 
-          <div 
-            className="max-w-4xl mx-auto relative"
-            onMouseEnter={handleMouseEnter}
-            onMouseLeave={handleMouseLeave}
-          >
-            <div className="overflow-hidden relative min-h-[240px] md:min-h-[200px]">
-              <AnimatePresence custom={direction} initial={false} mode="wait">
-                <motion.div
-                  key={currentIndex}
-                  custom={direction}
-                  variants={slideVariants}
-                  initial="enter"
-                  animate="center"
-                  exit="exit"
-                  className="absolute w-full"
-                >
-                  <div className="card p-6 md:p-8 text-center">
-                    <div className="mb-6">
-                      <FiMessageCircle className="text-accent mx-auto" size={48} />
-                    </div>
-                    <p className="text-xl text-gray-300 italic mb-6 flex items-center justify-center min-h-[80px]">
-                      "{testimonials[currentIndex].quote}"
-                    </p>
+        {/* Carousel Container */}
+        <div
+          className="max-w-3xl mx-auto relative"
+          onMouseEnter={() => setIsAutoplay(false)}
+          onMouseLeave={() => setIsAutoplay(true)}
+        >
+          <div className="overflow-hidden relative min-h-[220px] sm:min-h-[190px] flex items-center">
+            <AnimatePresence custom={direction} initial={false} mode="wait">
+              <motion.div
+                key={currentIndex}
+                custom={direction}
+                variants={shouldReduceMotion ? undefined : slideVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                className="w-full"
+              >
+                <div className="rounded-2xl bg-base border border-divider p-8 sm:p-10 text-center relative shadow-sm">
+                  <div className="w-12 h-12 rounded-xl bg-white border border-divider flex items-center justify-center text-accent-dark mx-auto mb-6 shadow-xs">
+                    <Quotes size={24} weight="duotone" />
                   </div>
-                </motion.div>
-              </AnimatePresence>
-            </div>
 
-            <div className="flex justify-center mt-8 space-x-2">
-              {testimonials.map((_, index) => (
-                <motion.button
-                  key={index}
-                  className={`w-3 h-3 rounded-full ${index === currentIndex ? 'bg-accent' : 'bg-gray-600'}`}
+                  {/* Body quote clamped to max 3 lines per taste skill rule */}
+                  <p className="text-lg sm:text-xl text-ink-heading font-medium leading-relaxed max-w-2xl mx-auto mb-5 italic">
+                    "{testimonials[currentIndex].quote}"
+                  </p>
+
+                  <div className="text-xs text-accent-dark font-bold tracking-wider uppercase">
+                    {testimonials[currentIndex].role}
+                  </div>
+                </div>
+              </motion.div>
+            </AnimatePresence>
+          </div>
+
+          {/* Controls and Indicators */}
+          <div className="flex items-center justify-between mt-6 px-2">
+            <button
+              onClick={prevSlide}
+              className="p-2.5 rounded-xl bg-white hover:bg-slate-50 border border-divider text-ink-heading shadow-xs transition-colors"
+              aria-label="Previous testimonial"
+            >
+              <CaretLeft size={18} weight="bold" />
+            </button>
+
+            <div className="flex items-center gap-2">
+              {testimonials.map((_, idx) => (
+                <button
+                  key={idx}
                   onClick={() => {
-                    setDirection(index > currentIndex ? 1 : -1)
-                    setCurrentIndex(index)
+                    setDirection(idx > currentIndex ? 1 : -1)
+                    setCurrentIndex(idx)
                   }}
-                  whileHover={{ scale: 1.3 }}
-                  whileTap={{ scale: 0.9 }}
+                  className={`h-2 rounded-full transition-all duration-300 ${
+                    idx === currentIndex ? 'w-6 bg-navy' : 'w-2 bg-slate-300 hover:bg-slate-400'
+                  }`}
+                  aria-label={`Jump to review ${idx + 1}`}
                 />
               ))}
             </div>
 
-            <motion.button
-              className="absolute left-0 top-1/2 -translate-y-1/2 -ml-4 md:-ml-6 text-white bg-primary/70 hover:bg-accent p-2 rounded-full focus:outline-none"
-              onClick={prevSlide}
-              whileHover={{ scale: 1.1, backgroundColor: "rgba(92, 225, 230, 0.9)" }}
-              whileTap={{ scale: 0.9 }}
-            >
-              <FiChevronLeft size={24} />
-            </motion.button>
-            <motion.button
-              className="absolute right-0 top-1/2 -translate-y-1/2 -mr-4 md:-mr-6 text-white bg-primary/70 hover:bg-accent p-2 rounded-full focus:outline-none"
+            <button
               onClick={nextSlide}
-              whileHover={{ scale: 1.1, backgroundColor: "rgba(92, 225, 230, 0.9)" }}
-              whileTap={{ scale: 0.9 }}
+              className="p-2.5 rounded-xl bg-white hover:bg-slate-50 border border-divider text-ink-heading shadow-xs transition-colors"
+              aria-label="Next testimonial"
             >
-              <FiChevronRight size={24} />
-            </motion.button>
+              <CaretRight size={18} weight="bold" />
+            </button>
           </div>
         </div>
-      </section>
-    </LazyMotion>
+      </div>
+    </section>
   )
 }

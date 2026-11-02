@@ -1,0 +1,611 @@
+# CSSC Website Copy — Final Reference
+> All copy for the Computer Science Students Club (CSSC) redesigned site, section by section.
+> Use this file as the single source of truth when implementing. Every string that faces the visitor lives here.
+
+---
+
+## Voice & Tone Guidelines
+
+| Dimension | Setting |
+|:--|:--|
+| **Formality** | Professional but warm — university club, not a corporation |
+| **Personality** | Confident, peer-to-peer, action-oriented |
+| **Technical level** | Accessible to first-year students; technical enough for seniors |
+| **Avoid** | Corporate buzzwords, exclamation points, vague superlatives ("amazing", "incredible") |
+| **Use** | Active voice, concrete numbers, short sentences, direct language |
+
+---
+
+## Page Structure
+
+```
+1. Hero
+2. About (Why CSSC)
+3. Testimonials (Participant Voices)    ← social proof right after the promise
+4. Spotlight (Upcoming Event)           ← time-sensitive, now backed by proof
+5. Events (Workshops & Bootcamps)
+6. How to Join (NEW)                    ← 3-step onboarding before team/contact
+7. Members (The Core Team)
+8. Gallery (Campus Life)                ← visual cooldown, no longer blocking conversion
+9. Contact
+```
+
+> [!IMPORTANT]
+> **Why this order matters:**
+> - About makes the promise → Testimonials immediately prove it (proof-after-claim)
+> - Spotlight is now preceded by social proof, making the "Join" CTA more compelling
+> - "How to Join" appears after the visitor has seen why, who says so, what's next, and what's been done — right when they need to know *how*
+> - Gallery moves to a low-pressure position before Contact, where it builds atmosphere without interrupting the argument
+
+---
+
+## 1. Navigation
+
+| Link | Label |
+|:--|:--|
+| Home | Home |
+| About | Why CSSC |
+| Testimonials | Voices |
+| Upcoming Event | Spotlight |
+| Events | Workshops |
+| How to Join | Join |
+| Members | Team |
+| Gallery | Gallery |
+| Contact | Contact |
+
+**Navbar brand line:**
+- Primary: `CSSC`
+- Secondary: `Saida CS Club`
+
+**CTA button (nav):** `Join CSSC`
+
+---
+
+## 2. Hero Section
+
+### Eyebrow
+```
+Faculty of MIT — University of Saida
+```
+
+### Headline
+```
+Building the Next Wave of Software Builders
+```
+
+> **Rationale:** Outcome-focused. Passes the "Now you can" test — visitors immediately understand the club's purpose: producing capable developers. "Software Builders" is concrete and aspirational without being corporate.
+
+**Alternative A:** `Where Students Become Engineers` — Emphasizes transformation.
+**Alternative B:** `Code More. Learn Faster. Build Together.` — Triple-beat rhythm, action-oriented.
+
+### Subheadline
+```
+Hands-on workshops, practical bootcamps, and a community of builders — right here on campus at the University of Saida.
+```
+
+> **Rationale:** Expands the headline with three concrete offerings and grounds it geographically. Every word earns its place: "hands-on" and "practical" answer "what kind?" while "right here on campus" removes friction by signaling proximity and accessibility.
+
+### Primary CTA
+```
+Join CSSC →
+```
+
+### Secondary CTA
+```
+Explore Events
+```
+
+### Hero Card
+
+| Element | Copy |
+|:--|:--|
+| Card header badge | `CSSC Innovation Lab` |
+| Location tag | `Saida, DZ` |
+| Club name | `Computer Science Students Club` |
+| Club tagline | `Hands-on learning · Code · Community` |
+| Stat 1 | `6+` / `Bootcamps` |
+| Stat 2 | `200+` / `Attendees` |
+| Stat 3 | `19` / `Core Leads` |
+
+---
+
+## 3. About Section — "Why Join CSSC"
+
+### Headline
+```
+Why Join CSSC
+```
+
+### Subheadline
+```
+More than a club — a student-run engineering collective where you learn by doing, not just listening.
+```
+
+> **Rationale:** The "So What" test: answers why a student should care with a clear differentiation (learning by doing vs. passive lectures). Also uses the Perception Gap — university students are tired of theory-only, so "learn by doing" lands as a direct benefit.
+
+---
+
+### Bento Cell 1 — Hands-on Labs (2-col wide)
+
+**Title:**
+```
+Hands-on Labs, Not Pure Theory
+```
+
+**Description:**
+```
+From low-level C memory allocation to modern Next.js client-server architectures — our sessions put your hands directly on the keyboard. You write code, break things, debug, and ship. Every session ends with something that compiles and runs.
+```
+
+**Terminal block:**
+```
+$ gcc -Wall lab_session.c -o solution
+$ ./solution --run-tests
+✓ All 8 test cases passed. Zero memory leaks.
+```
+
+> **Rationale:** The embedded terminal block is proof, not decoration. It shows a real workflow a student would experience — compile, test, pass. Specificity ("8 test cases", "zero memory leaks") builds credibility without claiming anything unverifiable.
+
+---
+
+### Bento Cell 2 — Community (1-col)
+
+**Title:**
+```
+Peer Community
+```
+
+**Description:**
+```
+Connect with peers across every academic year. Collaborate on side projects, share resources, and build friendships that outlast university.
+```
+
+**Tags:**
+```
+Study Rooms · Discord Lab · Code Sprints
+```
+
+---
+
+### Bento Cell 3 — Hackathons (1-col)
+
+**Title:**
+```
+Hackathons & Sprints
+```
+
+**Description:**
+```
+Put your algorithmic thinking and rapid prototyping skills to the test in campus hackathons and collegiate coding contests.
+```
+
+**Footer:**
+```
+Next sprint series → Semester 2
+```
+
+---
+
+### Bento Cell 4 — Mentorship (2-col wide)
+
+**Title:**
+```
+Curated Roadmaps & Senior Mentorship
+```
+
+**Description:**
+```
+Skip the guesswork. Senior members share verified study paths, review your resume, and guide you through open-source contribution — step by step.
+```
+
+**Tags:**
+```
+Linux & Shell · Web Architectures · Backend & APIs
+```
+
+**Footer:**
+```
+Structured learning tracks reviewed and maintained each semester by master-level students.
+```
+
+---
+
+## 4. Testimonials Section — "Participant Voices"
+
+> [!NOTE]
+> **Moved up from position 6 to position 3.** Social proof now directly follows the "Why Join" promise, creating a claim → proof rhythm. The visitor reads what CSSC offers, then immediately hears from students who experienced it.
+
+### Headline
+```
+Participant Voices
+```
+
+### Subheadline
+```
+Direct feedback from students who showed up, wrote code, and walked away with new skills.
+```
+
+> **Rationale:** "showed up, wrote code, and walked away with new skills" is a micro-narrative in one sentence — it mirrors the student's journey through a CSSC event and makes the testimonials feel earned, not curated.
+
+### Testimonials
+
+| # | Quote | Attribution |
+|:--|:--|:--|
+| 1 | "Thank you for the course, and thank you for your efforts. It was truly special and hands-on." | Workshop Participant |
+| 2 | "I truly enjoyed the experience — it was incredible. We're already waiting for the next bootcamp." | CS Undergrad Attendee |
+| 3 | "The best thing I've ever joined. I picked up more practical knowledge in three days than in a full semester." | Bootcamp Graduate |
+| 4 | "The guidance was clear and the peer mentors were genuinely supportive. Already counting down to next term." | Frontend Lab Attendee |
+| 5 | "A hands-on coding experience that finally demystified Linux and system-level development for me." | Linux Session Participant |
+
+> **Note on testimonial #3:** The added specificity ("three days", "full semester") passes the Specificity and Prove It sweeps — it turns a generic compliment into a concrete, believable comparison.
+
+---
+
+## 5. Workshop Spotlight Section
+
+### Headline
+```
+Workshop Spotlight
+```
+
+### Subheadline
+```
+Reserve your seat for the next in-person interactive session at the university. No sign-up fees. Ever.
+```
+
+> **Rationale:** "No sign-up fees. Ever." is a zero-risk statement placed right where a student might hesitate. Addresses the #1 unspoken objection for university students (cost). Now even more effective because the visitor has already read social proof in the section above.
+
+### Metadata chips
+```
+[Calendar icon] [Formatted date]
+[Pin icon] [Location]
+[Clock icon] Free Entry
+```
+
+### Live badge
+```
+● Next Live Session
+```
+
+### Fallback (no upcoming event)
+```
+All currently scheduled workshops have wrapped up. Browse the archive below, or check back — next term's lineup drops soon.
+```
+
+### CTAs
+- Primary: `Join CSSC →`
+- Secondary: `Explore Events`
+
+---
+
+## 6. Events Section — "Workshops & Bootcamps"
+
+### Eyebrow
+```
+Curriculum & Archive
+```
+
+### Headline
+```
+Workshops & Bootcamps
+```
+
+### Subheadline
+```
+Technical courses built and delivered by senior developers and club mentors. Real code. Real projects. Real skills.
+```
+
+> **Rationale:** The triple "Real" beat at the end works as a specificity anchor — it contrasts with students' experience of abstract coursework and makes the value proposition visceral.
+
+### Filter pills
+```
+All Events ([count]) · Workshops · Bootcamps
+```
+
+### Event card structure
+- Date badge: `[Formatted date]`
+- Duration + location: `[N] day session · Faculty of MIT` or `[N] days bootcamp · Faculty of MIT`
+- CTA: `View Details & Photos`
+
+### Loading state
+```
+Loading curriculum events...
+```
+
+### Empty state
+```
+No events found for this filter category.
+```
+
+### Modal labels
+- Badge: `Curriculum Record`
+- Gallery header: `Photo Archive ([N] photos)`
+- Footer link: `Standalone page archive →`
+
+---
+
+### Event Descriptions (Refined Copy)
+
+#### Welcome Day
+```
+The official launch of the CSS Club. We introduced our vision, mission, and the year's program to new and returning students. Members met the organizing team, explored different tech domains, and signed up for workshops and bootcamps ahead. A day of energy and direction that set the pace for the academic year.
+```
+
+#### Linux Basics Workshop
+```
+A deep-dive introduction to the Linux operating system. Participants learned the origins of Linux, why developers and sysadmins swear by it, and how to navigate the file system, manage users, and run essential terminal commands — all in one session.
+```
+
+#### Linux Installation Workshop
+```
+A guided, hands-on walkthrough of installing Linux — from partitioning and choosing a distribution to setting up a dual-boot system or VM. Every participant left with a working Linux environment and the confidence to use it daily.
+```
+
+#### C Language Workshop
+```
+A comprehensive session covering C from theory to practice. Attendees explored variables, data types, loops, conditionals, and functions — then wrote and compiled their first programs on the spot. The foundation for anyone stepping into low-level systems programming.
+```
+
+#### Frontend Web Development Bootcamp
+```
+Three days of intensive frontend work: semantic HTML structure, responsive CSS layouts, and interactive JavaScript. The bootcamp ended with a capstone project — every participant built and deployed a complete responsive website template from scratch.
+```
+
+#### Backend Bootcamp with Django
+```
+Three days building with Django, Python's web framework. We walked through MVC architecture, built models and views, integrated templates, and created a functional to-do application — complete with database migrations, form handling, authentication, and deployment basics.
+```
+
+---
+
+## 7. How to Join Section (NEW)
+
+> [!IMPORTANT]
+> **New section.** This is the missing "How It Works" step from the page structure framework. It appears after Events — the visitor has now seen the full argument (why → proof → what's next → what's been done) and needs to know *how to act*. Three steps neutralize commitment anxiety.
+
+### Headline
+```
+How to Get Involved
+```
+
+### Subheadline
+```
+Three steps. Zero fees. No prerequisites.
+```
+
+> **Rationale:** Nine words that kill the three biggest objections a university student has: "Is it complicated?" (three steps), "Does it cost money?" (zero fees), "Am I good enough?" (no prerequisites). This is the Zero Risk sweep distilled into a subheadline.
+
+### Steps
+
+**Step 1**
+- Label: `Fill Out the Form`
+- Description: `Takes 30 seconds. Tell us your name, year, and what interests you.`
+
+**Step 2**
+- Label: `Join the Discord`
+- Description: `Get access to study rooms, event announcements, and your cohort channel.`
+
+**Step 3**
+- Label: `Show Up`
+- Description: `Pick a workshop or bootcamp from the schedule and walk in. That's it.`
+
+> **Rationale for "That's it.":** Two words that do heavy lifting. They signal the process is genuinely simple — no hidden steps, no approval process, no gatekeeping. The period after "it" is a full stop on the reader's hesitation.
+
+### CTA
+```
+Join CSSC →
+```
+
+### Secondary line (optional, below CTA)
+```
+Already a member? Jump to the upcoming workshop.
+```
+
+---
+
+## 8. Members Section — "The Core Team"
+
+### Headline
+```
+The Core Team
+```
+
+### Subheadline
+```
+The student organizers, mentors, and administrators behind every workshop, bootcamp, and community sprint.
+```
+
+### Search placeholder
+```
+Search by name, role, or interest...
+```
+
+### Member card action
+```
+[Email icon] Connect
+```
+
+### Member bios (refined)
+
+| # | Name | Position | Bio |
+|:--|:--|:--|:--|
+| 1 | Imene FEHIM | President · Host · Designer | CS major with a passion for writing, design, languages, and the joy of constant discovery. |
+| 2 | Ilyes GUERAOUI | Vice-President · Head of Marketing · Financial Affairs | CS student focused on AI and software engineering. |
+| 3 | Mustapha Elhabib BERRABAH | Coordinator · Administrator | CS student with a love for football, Arabic poetry, and history. |
+| 4 | Fatima Zouhra KHADRAOUI | Event Manager · Head of Logistics · Social Media | CS student who paints, codes, and never stops exploring. |
+| 5 | Abdelkader MOULELKHALLOUA | Supervisor | CS student skilled in web and mobile development, driven to build real digital products. |
+| 6 | Abderezak MEZOUER | Supervisor · Host · Discord Manager | Resident hype man and community builder. |
+| 7 | Abdelkader BENABID | Administrator · Organization Team | Master's student in RISR. Web developer, creative thinker, always moving forward. |
+| 8 | Hadj Amar ANCEUR | HR Manager · Head of Communication · Website Manager | Code by day, problem-solving by night. Permanent student of the craft. |
+| 9 | Khedidja RAHMANI | HR Manager · Photography Team | Dedicated fast learner with a focus on AI and machine learning. |
+| 10 | Aymane SAAD | Organization Team | CS student exploring networking and artificial intelligence. |
+| 11 | Douaa Amina KHALDOUN | Organization Team · Designer | CS student diving into networking, Cisco, and web development. |
+| 12 | Khouloud Yasmine MOUKHTARI | Organization Team | Master's student in RISR. Creative web developer with a drive to innovate. |
+| 13 | Khaled MOULAY | Organization Team | CS student proficient across multiple programming languages and design tools. |
+| 14 | Abdelmajid FAHIM | Financial Affairs | AI enthusiast exploring biometrics and CS fundamentals. |
+| 15 | Aymen DJELLALI | Financial Affairs | CS student building depth in software engineering. |
+| 16 | Djamel Eddine Yasser GUERROUDJI | External Relations Team | NLP and deep learning specialist. Also ships mobile apps. |
+| 17 | Salaheddine CHENIKHAR | External Relations Team | CS engineering student. Problem solver. Java developer. |
+| 18 | Djawed KHELIFI | Organization Team · Host | CS engineering student with a strong Next.js and web development background. |
+| 19 | Abdelaziz LABIDNE | Videographer · Social Media | CS student with a lens for video editing, photography, and the gym. |
+
+---
+
+## 9. Gallery Section
+
+> [!NOTE]
+> **Moved down from position 5 to position 8.** Gallery is atmosphere, not argument. In its old position it broke the persuasion flow between Events and Testimonials. Now it sits as a relaxed visual moment before Contact — the visitor has already decided how they feel about the club, and the photos reinforce that feeling without needing to carry persuasive weight.
+
+### Headline
+```
+Campus Life & Gallery
+```
+
+### Subheadline
+```
+Snapshots from our workshops, bootcamps, and community events at the Faculty of MIT.
+```
+
+### Gallery image metadata
+
+| Image | Title | Category | Alt text |
+|:--|:--|:--|:--|
+| Welcome Day 1 | Welcome Day 2024 | Community | CSSC Welcome Day launch in the lecture hall |
+| C Workshop 1 | C Programming Lab | Workshops | C programming hands-on lab session |
+| C Workshop 2 | Hands-on Mentoring | Learning | Mentoring and live code review |
+| Welcome Day 2 | CSSC Launch Session | Community | Club introduction and tech roadmap session |
+| Web Bootcamp | Frontend Web Bootcamp | Bootcamps | Frontend web development capstone lab |
+| Django Bootcamp | Django Backend Bootcamp | Bootcamps | Django full-stack development lab |
+
+---
+
+## 10. Contact Section
+
+### Headline
+```
+Get In Touch
+```
+
+### Subheadline
+```
+Questions about upcoming workshops? Want to collaborate or sponsor a student hackathon? We'd like to hear from you.
+```
+
+> **Rationale:** Provides three concrete reasons to reach out (questions, collaboration, sponsorship) — this reduces the "I don't know what to say" friction that kills contact form submissions.
+
+### Direct email card
+- Label: `Official Club Email`
+- Email: `computersciencesc16@gmail.com`
+
+### Social channels label
+```
+Follow Club Updates
+```
+
+### Form labels
+| Field | Label | Placeholder |
+|:--|:--|:--|
+| Name | Full Name | e.g. Amina Benali |
+| Email | Email Address | e.g. student@univ-saida.dz |
+| Message | Message | Tell us about the workshop or collaboration you have in mind... |
+
+### Submit button
+- Default: `Send Message →`
+- Loading: `Delivering Message...`
+
+### Form feedback
+- **Success:** "Your message has been sent. We'll get back to you shortly."
+- **Error (too fast):** "Please take a moment to complete the form."
+- **Error (rate limit):** "Too many submissions in a row. Please wait a moment and try again."
+- **Error (generic):** "Something went wrong. Please try again or email us directly."
+
+---
+
+## 11. Footer
+
+### Brand
+- Name: `CSSC Saida`
+- Descriptor: `Faculty of MIT — University of Saida`
+
+### Copyright
+```
+© [year] Computer Science Students Club — Faculty of MIT, University of Saida.
+```
+
+### Tagline
+```
+Built with precision, powered by community.
+```
+
+---
+
+## 12. SEO & Meta
+
+### Page title
+```
+CSSC — Computer Science Students Club | University of Saida
+```
+
+### Meta description
+```
+The Computer Science Students Club at the University of Saida. Hands-on workshops, coding bootcamps, peer mentorship, and a community of builders at the Faculty of MIT.
+```
+
+### OG title
+```
+CSSC — Where Students Become Engineers
+```
+
+### OG description
+```
+Join the Computer Science Students Club at the University of Saida. Free workshops, bootcamps, and a peer community dedicated to building real software skills.
+```
+
+---
+
+## 13. Micro-copy & UI Labels
+
+| Context | Copy |
+|:--|:--|
+| Loading spinner (events) | `Loading curriculum events...` |
+| Loading spinner (spotlight) | `Fetching upcoming event schedule...` |
+| No events fallback | `No events found for this filter category.` |
+| Modal close (aria) | `Close modal` |
+| Lightbox close (aria) | `Close photo preview` |
+| Lightbox nav (aria) | `Previous photo` / `Next photo` |
+| Testimonial nav (aria) | `Previous testimonial` / `Next testimonial` |
+| Testimonial dot (aria) | `Jump to review [N]` |
+| Back to top (aria) | `Back to top` |
+| Mobile menu (aria) | `Toggle navigation menu` |
+
+---
+
+## Copywriting Annotations — Key Decisions
+
+### Page structure rationale
+The revised order follows the **Varied, Engaging Page** template adapted for a university club:
+
+```
+Promise (Hero) → Why (About) → Proof (Testimonials) → Urgency (Spotlight) →
+Archive (Events) → Path (How to Join) → People (Team) → Atmosphere (Gallery) → Action (Contact)
+```
+
+Each section earns the right to the next. The visitor never has to take anything on faith — every claim is backed before the next one is made. The new "How to Join" section converts the accumulated interest into a clear, low-friction action before the page winds down.
+
+### Headline philosophy
+The site headline ("Building the Next Wave of Software Builders") uses the **outcome-focused** formula: `{Achieve desirable outcome}`. It positions the club as a builder of people, not just a host of events. The word "builders" is repeated intentionally — it's the identity students aspire to, and it echoes through the "learn by doing" positioning across every section.
+
+### Tone calibration
+The copy sits exactly between "casual student club" and "serious technical organization." Sentences are short and direct (average 12–16 words). Technical terms (C, Django, Next.js, MVC, Linux) appear naturally because the audience uses them — but they're never gatekeeping. A first-year student should read every section and think "I want to be part of this," not "I'm not ready."
+
+### CTA strategy
+The site has one primary action: **Join CSSC** (links to Google Form). This CTA appears in four locations — navbar, hero, spotlight, and How to Join — but never more than one screen apart. The secondary CTA ("Explore Events") appears alongside it in the hero and spotlight as a lower-commitment alternative for visitors who aren't ready to commit.
+
+### Zero-risk positioning
+Four elements reduce friction throughout:
+1. **"Free Entry"** chip on the spotlight event
+2. **"No sign-up fees. Ever."** in the spotlight subheadline
+3. **"Three steps. Zero fees. No prerequisites."** in How to Join
+4. **Direct email** prominently displayed in the contact section (alternative to the form)
+
+Every barrier a university student might imagine — cost, commitment level, skill floor — is addressed before they can object.

@@ -4,8 +4,8 @@ import Events from '@/components/Events'
 
 export default function EventsPage() {
   return (
-    <main className="pt-32">
+    <div className="pt-8">
       <Events />
-    </main>
+    </div>
   )
 }

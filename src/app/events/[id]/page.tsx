@@ -1,13 +1,20 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useParams, useRouter } from 'next/navigation'
+import { useParams } from 'next/navigation'
 import Link from 'next/link'
-import { motion } from 'framer-motion'
-import { FiCalendar, FiMapPin, FiArrowLeft, FiLoader } from 'react-icons/fi'
+import { motion, useReducedMotion } from 'framer-motion'
+import {
+  CalendarBlank,
+  MapPin,
+  Clock,
+  ArrowLeft,
+  CircleNotch,
+  ArrowRight,
+  FolderOpen,
+} from '@phosphor-icons/react'
 import ImageCarousel from '@/components/ImageCarousel'
 
-// Define Event interface
 interface Event {
   id: string
   title: string
@@ -20,54 +27,57 @@ interface Event {
 }
 
 export default function EventDetailPage() {
-  const router = useRouter()
   const { id } = useParams()
   const eventId = Array.isArray(id) ? id[0] : id
-  
+
   const [event, setEvent] = useState<Event | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [relatedEvents, setRelatedEvents] = useState<Event[]>([])
+  const shouldReduceMotion = useReducedMotion()
 
   useEffect(() => {
-    // Fetch the individual event data
     const fetchEventDetails = async () => {
       try {
         const response = await fetch(`/api/events/${eventId}`)
-        
+
         if (!response.ok) {
           throw new Error('Event not found')
         }
-        
+
         const eventData = await response.json()
+        if (eventData.description) {
+          eventData.description = eventData.description.replace(/[—–]/g, '-')
+        }
         setEvent(eventData)
         setLoading(false)
-      } catch (error) {
-        console.error('Error fetching event:', error)
+      } catch (err) {
+        console.error('Error fetching event:', err)
         setError('Failed to load event details')
         setLoading(false)
       }
     }
 
-    // Fetch other events for the "Other Events" section
     const fetchOtherEvents = async () => {
       try {
         const response = await fetch('/api/events')
         if (!response.ok) {
           throw new Error('Failed to load events')
         }
-        
+
         const data = await response.json()
-        
-        // Filter out current event and get up to 3 other events
-        const filteredEvents = data.events
-          .map((event: any, index: number) => ({ ...event, id: String(index) }))
-          .filter((event: any, index: number) => String(index) !== eventId)
-          .slice(0, 3)
-        
-        setRelatedEvents(filteredEvents)
-      } catch (error) {
-        console.error('Error fetching related events:', error)
+        if (Array.isArray(data)) {
+          const filtered = data
+            .filter((ev: any) => String(ev.id) !== eventId)
+            .slice(0, 3)
+            .map((ev: any) => ({
+              ...ev,
+              description: ev.description ? ev.description.replace(/[—–]/g, '-') : '',
+            }))
+          setRelatedEvents(filtered)
+        }
+      } catch (err) {
+        console.error('Error fetching related events:', err)
       }
     }
 
@@ -77,224 +87,162 @@ export default function EventDetailPage() {
     }
   }, [eventId])
 
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    })
+  }
+
   if (loading) {
     return (
-      <main className="pt-32 min-h-screen">
-        <div className="container mx-auto px-4 py-8 flex flex-col items-center justify-center">
-          <FiLoader size={40} className="animate-spin text-accent mb-4" />
-          <p className="text-xl text-gray-300">Loading event details...</p>
-        </div>
+      <main className="pt-28 pb-20 min-h-screen bg-base flex flex-col items-center justify-center">
+        <CircleNotch size={36} className="animate-spin text-accent-dark mb-3" />
+        <p className="text-sm text-ink-muted">Loading curriculum session...</p>
       </main>
     )
   }
 
   if (error || !event) {
     return (
-      <main className="pt-32 min-h-screen">
-        <div className="container mx-auto px-4 py-8">
-          <h1 className="text-3xl font-bold text-center text-white">Event not found</h1>
-          <p className="text-center text-gray-300 mt-4">{error || 'The requested event could not be found.'}</p>
-          <div className="text-center mt-8">
-            <Link href="/events" className="btn btn-primary">
-              <FiArrowLeft className="mr-2" /> Back to Events
-            </Link>
-          </div>
+      <main className="pt-28 pb-20 min-h-screen bg-base">
+        <div className="max-w-3xl mx-auto px-4 py-12 text-center">
+          <h1 className="text-3xl font-bold font-headline text-ink-heading mb-4">
+            Event Not Found
+          </h1>
+          <p className="text-ink-body mb-8">
+            {error || 'The requested event record does not exist in the curriculum database.'}
+          </p>
+          <Link href="/#events" className="btn-primary-action">
+            <ArrowLeft size={16} weight="bold" />
+            <span>Return to Curriculum</span>
+          </Link>
         </div>
       </main>
     )
   }
 
-  // Format date for display
-  const formatDate = (dateString: string) => {
-    const options: Intl.DateTimeFormatOptions = {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric'
-    }
-    return new Date(dateString).toLocaleDateString('en-US', options)
-  }
-
   return (
-    <main className="pt-24 md:pt-32 min-h-screen bg-gradient-to-b from-primary to-primary/60">
-      <div className="container mx-auto px-4 py-8">
-        {/* Floating back button with improved design */}
-        <Link 
-          href="/events" 
-          className="inline-flex items-center bg-primary/70 hover:bg-primary text-white py-1.5 px-3 md:py-2 md:px-4 rounded-lg mb-4 md:mb-8 shadow-lg hover:shadow-accent/10 transition-all duration-300 group fixed top-20 left-4 md:relative md:top-0 md:left-0 z-10 text-sm md:text-base"
-        >
-          <FiArrowLeft className="mr-2 group-hover:-translate-x-1 transition-transform duration-300" /> 
-          <span>Back to Events</span>
-        </Link>
+    <main className="pt-24 pb-20 min-h-screen bg-base">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        {/* Breadcrumb / Back Link */}
+        <div className="mb-8">
+          <Link
+            href="/#events"
+            className="inline-flex items-center gap-2 text-xs font-semibold text-ink-heading hover:text-accent-dark bg-white border border-divider px-3.5 py-2 rounded-lg transition-colors shadow-xs"
+          >
+            <ArrowLeft size={14} weight="bold" />
+            <span>Back to All Events</span>
+          </Link>
+        </div>
 
-        {/* Event Hero Section */}
+        {/* Hero Section */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={shouldReduceMotion ? false : { opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="relative rounded-xl overflow-hidden shadow-xl mb-8 md:mb-12 bg-gradient-to-br from-primary/80 to-primary/50"
+          transition={{ duration: 0.4 }}
+          className="rounded-2xl bg-white border border-divider p-6 sm:p-10 mb-10 shadow-[0_15px_40px_rgba(14,30,46,0.06)]"
         >
-          {/* Header with background image */}
-          <div className="relative">
-            {event.images && event.images.length > 0 && (
-              <div className="absolute inset-0 opacity-30">
-                <img 
-                  src={event.images[0]} 
-                  alt={event.title} 
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-primary/90 to-primary/30"></div>
+          <div className="inline-block bg-accent/20 border border-accent/40 text-ink-heading font-semibold text-xs rounded-full py-1 px-3 mb-4">
+            Curriculum Record
+          </div>
+
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold font-headline text-ink-heading tracking-tight mb-6">
+            {event.title}
+          </h1>
+
+          {/* Metadata Cards */}
+          <div className="flex flex-wrap gap-3 mb-8">
+            <div className="flex items-center gap-2.5 bg-base border border-divider px-4 py-2.5 rounded-xl font-medium">
+              <CalendarBlank size={18} className="text-accent-dark" />
+              <div>
+                <span className="text-[10px] uppercase text-ink-muted block leading-none font-semibold">Date</span>
+                <span className="text-xs font-semibold text-ink-heading leading-tight">
+                  {formatDate(event.date)}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5 bg-base border border-divider px-4 py-2.5 rounded-xl font-medium">
+              <Clock size={18} className="text-accent-dark" />
+              <div>
+                <span className="text-[10px] uppercase text-ink-muted block leading-none font-semibold">Duration</span>
+                <span className="text-xs font-semibold text-ink-heading leading-tight">
+                  {event.duration_days} {event.duration_days === 1 ? 'day session' : 'days bootcamp'}
+                </span>
+              </div>
+            </div>
+
+            {event.location && (
+              <div className="flex items-center gap-2.5 bg-base border border-divider px-4 py-2.5 rounded-xl font-medium">
+                <MapPin size={18} className="text-accent-dark" />
+                <div>
+                  <span className="text-[10px] uppercase text-ink-muted block leading-none font-semibold">Location</span>
+                  <span className="text-xs font-semibold text-ink-heading leading-tight">
+                    {event.location}
+                  </span>
+                </div>
               </div>
             )}
-            
-            <div className="relative p-4 sm:p-6 md:p-12 pt-8 md:pt-16">
-              {/* Event badge */}
-              <div className="inline-block bg-accent text-black font-medium text-sm rounded-full py-1 px-4 mb-4 shadow-lg">
-                Past Event
-              </div>
-              
-              <h1 className="text-2xl sm:text-3xl md:text-5xl font-bold text-white mb-4 md:mb-6 leading-tight">
-                {event.title}
-              </h1>
-              
-              {/* Event metadata in modern card format */}
-              <div className="flex flex-wrap gap-3 md:gap-4 mb-6 md:mb-8">
-                <div className="flex items-center bg-white/5 backdrop-blur-sm rounded-lg p-2 sm:p-3 pr-3 sm:pr-5 shadow-inner w-full sm:w-auto">
-                  <div className="bg-accent/20 rounded-lg p-1.5 sm:p-2 mr-2 sm:mr-3 flex-shrink-0">
-                    <FiCalendar className="text-accent" size={20} />
-                  </div>
-                  <div>
-                    <div className="text-xs sm:text-sm text-gray-300">Date</div>
-                    <div className="font-medium text-white text-sm sm:text-base">{formatDate(event.date)}</div>
-                  </div>
-                </div>
-                
-                {/* Duration card - always show, even for 1-day events */}
-                <div className="flex items-center bg-white/5 backdrop-blur-sm rounded-lg p-2 sm:p-3 pr-3 sm:pr-5 shadow-inner w-full sm:w-auto">
-                  <div className="bg-accent/20 rounded-lg p-1.5 sm:p-2 mr-2 sm:mr-3 flex-shrink-0">
-                    <svg xmlns="http://www.w3.org/2000/svg" className="text-accent" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M10 2v2M14 2v2M12 14v-4M12 14l3 2"></path>
-                      <rect width="16" height="16" x="4" y="4" rx="2"></rect>
-                    </svg>
-                  </div>
-                  <div>
-                    <div className="text-xs sm:text-sm text-gray-300">Duration</div>
-                    <div className="font-medium text-white text-sm sm:text-base">
-                      {event.duration_days} {event.duration_days === 1 ? 'day' : 'days'}
-                    </div>
-                  </div>
-                </div>
-                
-                {event.location && (
-                  <div className="flex items-center bg-white/5 backdrop-blur-sm rounded-lg p-2 sm:p-3 pr-3 sm:pr-5 shadow-inner w-full sm:w-auto">
-                    <div className="bg-accent/20 rounded-lg p-1.5 sm:p-2 mr-2 sm:mr-3 flex-shrink-0">
-                      <FiMapPin className="text-accent" size={20} />
-                    </div>
-                    <div>
-                      <div className="text-xs sm:text-sm text-gray-300">Location</div>
-                      <div className="font-medium text-white text-sm sm:text-base">{event.location}</div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
           </div>
-          
-          {/* Event description with improved layout */}
-          <div className="p-4 sm:p-6 md:px-12 md:pb-12 pt-0 md:pt-0">
-            <div className="bg-white/5 backdrop-blur-sm rounded-xl p-4 sm:p-6 shadow-inner">
-              <h2 className="text-xl sm:text-2xl font-bold mb-4 text-white flex items-center">
-                <span className="bg-accent/20 rounded-lg p-1.5 sm:p-2 mr-2 sm:mr-3 inline-flex flex-shrink-0">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="text-accent" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="12" cy="12" r="10"></circle>
-                    <path d="M12 16v-4"></path>
-                    <path d="M12 8h.01"></path>
-                  </svg>
-                </span>
-                About this event
-              </h2>
-              <div className="text-gray-200 whitespace-pre-line leading-relaxed text-sm sm:text-base">
-                {event.description && 
-                  <div className="space-y-4">
-                    {event.description.split('\n\n').map((paragraph, idx) => (
-                      <p key={idx}>{paragraph}</p>
-                    ))}
-                  </div>
-                }
-              </div>
-            </div>
-          </div>
-        </motion.div>
 
-        {/* Photo Gallery Section */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.2 }}
-          className="mb-8 md:mb-12 bg-primary/30 rounded-xl p-0 sm:p-6 md:p-8 shadow-lg"
-        >
-          <h2 className="text-2xl font-bold mb-6 text-white flex items-center">
-            <span className="bg-accent/20 rounded-lg p-2 mr-3 inline-flex">
-              <svg xmlns="http://www.w3.org/2000/svg" className="text-accent" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M15 2v5h5"></path>
-                <path d="M15 10v12H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h11z"></path>
-                <path d="M20 7v12a2 2 0 0 1-2 2h-9"></path>
-                <circle cx="7" cy="13" r="2"></circle>
-              </svg>
-            </span>
-            Event Gallery
-          </h2>
-          <div className="bg-primary/20 rounded-none sm:rounded-lg p-0 sm:p-4 md:p-6 mx-0 sm:mx-0 sm:mt-0">
-            <ImageCarousel images={event.images || []} />
-          </div>
-        </motion.div>
-
-        {/* Other Events Section */}
-        {relatedEvents.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.4 }}
-            className="bg-primary/30 rounded-xl p-4 sm:p-6 md:p-8 shadow-lg"
-          >
-            <h2 className="text-2xl font-bold mb-6 text-white flex items-center">
-              <span className="bg-accent/20 rounded-lg p-2 mr-3 inline-flex">
-                <svg xmlns="http://www.w3.org/2000/svg" className="text-accent" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <rect width="18" height="18" x="3" y="3" rx="2"></rect>
-                  <path d="M3 9h18"></path>
-                  <path d="M9 3v18"></path>
-                </svg>
-              </span>
-              Related Events
+          {/* Description */}
+          <div className="bg-base rounded-xl border border-divider p-6 text-ink-body leading-relaxed text-sm sm:text-base whitespace-pre-line mb-8">
+            <h2 className="text-xs uppercase tracking-wider text-ink-heading font-bold mb-3">
+              About This Session
             </h2>
-            
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-              {relatedEvents.map((relatedEvent) => (
-                <Link 
-                  key={relatedEvent.id} 
-                  href={`/events/${relatedEvent.id}`}
-                  className="group bg-primary/50 hover:bg-primary/70 transition-all duration-300 rounded-lg p-3 sm:p-5 flex flex-col shadow-md hover:shadow-accent/10 hover:-translate-y-1"
+            <div className="space-y-4">
+              {event.description.split('\n\n').map((paragraph, idx) => (
+                <p key={idx}>{paragraph}</p>
+              ))}
+            </div>
+          </div>
+
+          {/* Gallery */}
+          {event.images && event.images.length > 0 && (
+            <div>
+              <h2 className="text-xs uppercase tracking-wider text-ink-heading font-bold mb-4 flex items-center gap-2">
+                <FolderOpen size={16} />
+                <span>Session Photos ({event.images.length})</span>
+              </h2>
+              <ImageCarousel images={event.images} />
+            </div>
+          )}
+        </motion.div>
+
+        {/* Related Events Section */}
+        {relatedEvents.length > 0 && (
+          <div>
+            <h2 className="text-xl sm:text-2xl font-bold font-headline text-ink-heading mb-6">
+              Other Curriculum Events
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {relatedEvents.map((item) => (
+                <Link
+                  key={item.id}
+                  href={`/events/${item.id}`}
+                  className="rounded-xl bg-white border border-divider p-5 flex flex-col justify-between hover:border-slate-400 hover:shadow-md transition-all group shadow-xs"
                 >
-                  {/* Date badge */}
-                  <div className="inline-block self-start bg-accent/90 text-black text-sm font-medium py-0.5 px-2 rounded mb-3 transform transition-transform group-hover:scale-105">
-                    {formatDate(relatedEvent.date)}
+                  <div>
+                    <div className="text-[11px] font-semibold text-accent-dark mb-2">
+                      {formatDate(item.date)}
+                    </div>
+                    <h3 className="text-base font-bold font-headline text-ink-heading group-hover:text-accent-dark transition-colors mb-2 line-clamp-1">
+                      {item.title}
+                    </h3>
+                    <p className="text-xs text-ink-body line-clamp-2 leading-relaxed mb-4">
+                      {item.description}
+                    </p>
                   </div>
-                  
-                  <h3 className="text-base sm:text-lg font-semibold mb-2 sm:mb-3 text-white group-hover:text-accent transition-colors">
-                    {relatedEvent.title}
-                  </h3>
-                  
-                  <p className="text-gray-300 text-sm sm:text-base line-clamp-2 mb-3 sm:mb-4 flex-grow">{relatedEvent.description}</p>
-                  
-                  <div className="flex justify-end text-accent group-hover:translate-x-1 transition-transform duration-300">
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M5 12h14"></path>
-                      <path d="M12 5l7 7-7 7"></path>
-                    </svg>
+                  <div className="flex items-center text-xs text-ink-heading font-semibold gap-1 group-hover:translate-x-1 transition-transform">
+                    <span>View Record</span>
+                    <ArrowRight size={13} weight="bold" />
                   </div>
                 </Link>
               ))}
             </div>
-          </motion.div>
+          </div>
         )}
       </div>
     </main>

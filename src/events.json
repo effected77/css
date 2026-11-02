@@ -45,7 +45,7 @@
       "date": "2025-04-15",
       "duration_days": 3,
       "location": "Faculty of MIT Rooms",
-      "description": "In this backend-focused bootcamp, attendees were introduced to Django — a high-level Python web framework. Over the course of three days, we explored Django's MVC architecture, built models and views, and integrated templates to create a functional To-Do list application. The bootcamp included database migrations, form handling, authentication, and deployment basics, giving participants a solid foundation in full-stack web development with Django.",
+      "description": "In this backend-focused bootcamp, attendees were introduced to Django: a high-level Python web framework. Over the course of three days, we explored Django's MVC architecture, built models and views, and integrated templates to create a functional To-Do list application. The bootcamp included database migrations, form handling, authentication, and deployment basics, giving participants a solid foundation in full-stack web development with Django.",
       "folder": "django_bootcamp_2025_04_15"
     }
   ]

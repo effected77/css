@@ -4,8 +4,8 @@ import Contact from '@/components/Contact'
 
 export default function ContactPage() {
   return (
-    <main className="pt-32">
+    <div className="pt-8">
       <Contact />
-    </main>
+    </div>
   )
 }

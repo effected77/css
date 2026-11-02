@@ -4,8 +4,8 @@ import Gallery from '@/components/Gallery'
 
 export default function GalleryPage() {
   return (
-    <main className="pt-32">
+    <div className="pt-8">
       <Gallery />
-    </main>
+    </div>
   )
 }

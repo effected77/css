@@ -1,22 +1,35 @@
 import './globals.css'
-import type { Metadata } from 'next'
-import { Inter } from 'next/font/google'
+import type { Metadata, Viewport } from 'next'
+import { Space_Grotesk, DM_Sans } from 'next/font/google'
 import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
 import PageTransition from '@/components/PageTransition'
 import AnimationPreloader from '@/components/AnimationPreloader'
 
-const inter = Inter({ 
+const spaceGrotesk = Space_Grotesk({
   subsets: ['latin'],
-  display: 'swap', // Optimize font loading
-  preload: true
+  variable: '--font-space-grotesk',
+  display: 'swap',
+  weight: ['500', '600', '700'],
 })
 
+const dmSans = DM_Sans({
+  subsets: ['latin'],
+  variable: '--font-dm-sans',
+  display: 'swap',
+  weight: ['400', '500', '700'],
+})
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 5,
+  themeColor: '#f4f8fb',
+}
+
 export const metadata: Metadata = {
-  title: 'Computer Science Students Club',
-  description: 'Official website of the Computer Science Students Club - Building the future of tech, one student at a time.',
-  viewport: 'width=device-width, initial-scale=1, maximum-scale=5',
-  themeColor: '#0a0a16',
+  title: 'CSSC - Computer Science Students Club',
+  description: 'Official website of the Computer Science Students Club at the Faculty of MIT, University of Saïda. Empowering future software engineers through workshops, bootcamps, and real tech community.',
 }
 
 export default function RootLayout({
@@ -25,12 +38,12 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en">
-      <body className={`${inter.className} bg-primary text-white`}>
+    <html lang="en" className={`${spaceGrotesk.variable} ${dmSans.variable} scroll-smooth`}>
+      <body className="bg-base font-body text-ink-body antialiased selection:bg-accent/30 selection:text-ink-heading min-h-screen flex flex-col">
         <AnimationPreloader />
         <Navbar />
         <PageTransition>
-          <main>{children}</main>
+          <main className="flex-grow">{children}</main>
         </PageTransition>
         <Footer />
       </body>

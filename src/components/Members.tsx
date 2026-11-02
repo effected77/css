@@ -1,64 +1,113 @@
 'use client'
 
-import { motion } from 'framer-motion'
-import { FiMail } from 'react-icons/fi'
-import membresData from '../membres.json'
+import { useState } from 'react'
 import Image from 'next/image'
+import { motion, useReducedMotion } from 'framer-motion'
+import { EnvelopeSimple, MagnifyingGlass } from '@phosphor-icons/react'
+import membresData from '../membres.json'
 
-// Filter out members with empty names
-const validMembers = membresData.filter(member => member.name.trim() !== '')
+const validMembers = membresData.filter((member) => member.name.trim() !== '')
 
 export default function Members() {
-  return (
-    <section id="members" className="py-20 bg-primary">
-      <div className="container mx-auto px-4">
-        <motion.h2
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="section-title"
-        >
-          Meet Our Team
-        </motion.h2>
+  const [searchQuery, setSearchQuery] = useState('')
+  const shouldReduceMotion = useReducedMotion()
 
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
-          {validMembers.map((member, index) => (
+  const filteredMembers = validMembers.filter((m) => {
+    const query = searchQuery.toLowerCase()
+    return (
+      m.name.toLowerCase().includes(query) ||
+      m.position.toLowerCase().includes(query) ||
+      m.description.toLowerCase().includes(query)
+    )
+  })
+
+  return (
+    <section id="members" className="py-20 md:py-28 bg-base relative border-t border-divider">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        {/* Section Header: Pure vertical stack */}
+        <div className="text-center max-w-2xl mx-auto mb-12">
+          <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold font-headline text-ink-heading tracking-tight mb-4">
+            The Core{' '}
+            <span className="relative inline-block text-ink-heading">
+              <span className="relative z-10">Team</span>
+              <span className="absolute bottom-1 left-0 w-full h-3 bg-accent/40 -z-0 rounded-xs" />
+            </span>
+          </h2>
+          <p className="text-base sm:text-lg text-ink-body leading-relaxed">
+            The student organizers, mentors, and administrators running every workshop and community sprint.
+          </p>
+
+          {/* Quick Filter Input */}
+          <div className="mt-8 max-w-md mx-auto relative">
+            <MagnifyingGlass
+              size={18}
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted"
+            />
+            <input
+              type="text"
+              placeholder="Search by name, role, or interest..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-divider text-sm text-ink-heading placeholder:text-ink-muted focus:border-accent-dark focus:outline-none focus:ring-1 focus:ring-accent-dark transition-colors shadow-xs"
+            />
+          </div>
+        </div>
+
+        {/* Member Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+          {filteredMembers.map((member, index) => (
             <motion.div
               key={member.id}
-              initial={{ opacity: 0, y: 20 }}
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 15 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              transition={{ delay: index * 0.1 }}
-              className="card text-center group"
+              transition={{ delay: (index % 8) * 0.04, duration: 0.3 }}
+              className="rounded-2xl bg-white border border-divider p-6 flex flex-col items-center text-center justify-between hover:border-slate-400 hover:shadow-md transition-all duration-300 group shadow-xs"
             >
-              <div className="w-32 h-32 mx-auto mb-4 rounded-full overflow-hidden bg-accent/10">
-                <Image 
-                  src={`/images/members/${member.id}.jpg`} 
-                  alt={member.name}
-                  width={128}
-                  height={128}
-                  className="w-full h-full object-cover"
-                  onError={(e) => {
-                    // Fallback to initial if image fails to load
-                    const target = e.target as HTMLImageElement;
-                    target.style.display = 'none';
-                    target.parentElement!.innerHTML = `<div class="w-full h-full flex items-center justify-center bg-accent/20 text-white font-bold text-xl">${member.name.charAt(0)}</div>`;
-                  }}
-                />
+              <div className="w-full flex flex-col items-center">
+                {/* Avatar Stage */}
+                <div className="w-24 h-24 rounded-full overflow-hidden bg-base border-2 border-divider group-hover:border-accent transition-colors mb-4 relative flex items-center justify-center">
+                  <Image
+                    src={`/images/members/${member.id}.jpg`}
+                    alt={member.name}
+                    width={96}
+                    height={96}
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      const target = e.target as HTMLImageElement
+                      target.style.display = 'none'
+                      if (target.parentElement) {
+                        target.parentElement.innerHTML = `<div class="w-full h-full flex items-center justify-center bg-base text-ink-heading font-headline font-bold text-xl">${member.name.charAt(
+                          0
+                        )}</div>`
+                      }
+                    }}
+                  />
+                </div>
+
+                {/* Name & Role */}
+                <h3 className="text-base font-bold font-headline text-ink-heading group-hover:text-accent-dark transition-colors mb-1 line-clamp-1">
+                  {member.name}
+                </h3>
+                <span className="text-xs font-semibold text-accent-dark mb-3 block line-clamp-1">
+                  {member.position.replace(/[—–]/g, '-')}
+                </span>
+
+                {/* Bio */}
+                <p className="text-xs text-ink-body leading-relaxed line-clamp-3 mb-4">
+                  {member.description.replace(/[—–]/g, '-')}
+                </p>
               </div>
-              <h3 className="text-xl font-semibold mb-1 group-hover:text-accent transition-colors">
-                {member.name}
-              </h3>
-              <div className="text-accent mb-2">{member.position}</div>
-              <p className="text-gray-300 mb-4">{member.description}</p>
-              <div className="flex justify-center space-x-4">
+
+              {/* Action Contact */}
+              <div className="pt-3 border-t border-divider w-full flex justify-center">
                 <a
                   href={`mailto:${member.email}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-gray-300 hover:text-accent transition-colors"
+                  className="inline-flex items-center gap-1.5 text-xs text-ink-muted hover:text-ink-heading font-medium transition-colors"
+                  title={`Email ${member.name}`}
                 >
-                  <FiMail size={20} />
+                  <EnvelopeSimple size={15} weight="bold" />
+                  <span>Connect</span>
                 </a>
               </div>
             </motion.div>

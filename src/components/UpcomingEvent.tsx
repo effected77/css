@@ -1,10 +1,9 @@
 'use client'
 
-import { motion, LazyMotion, domAnimation } from 'framer-motion'
-import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { staggerContainer, staggerItem } from '@/utils/animations'
-import ScrollAnimationWrapper from './ScrollAnimationWrapper'
+import Link from 'next/link'
+import { motion, useReducedMotion } from 'framer-motion'
+import { CalendarBlank, MapPin, ArrowUpRight, Sparkle, Clock } from '@phosphor-icons/react'
 
 interface Event {
   id: string
@@ -17,141 +16,149 @@ interface Event {
 
 export default function UpcomingEvent() {
   const [upcomingEvent, setUpcomingEvent] = useState<Event | null>(null)
-  
+  const [loading, setLoading] = useState(true)
+  const shouldReduceMotion = useReducedMotion()
+
   useEffect(() => {
-    // Fetch the upcoming event data directly from the dedicated API
     fetch('/api/upcoming-event')
-      .then(res => res.json())
-      .then(data => {
+      .then((res) => res.json())
+      .then((data) => {
         if (!data.error) {
+          if (data.description) {
+            data.description = data.description.replace(/[—–]/g, '-')
+          }
           setUpcomingEvent(data)
         }
+        setLoading(false)
       })
-      .catch(err => console.error('Error loading upcoming event:', err))
+      .catch((err) => {
+        console.error('Error loading upcoming event:', err)
+        setLoading(false)
+      })
   }, [])
 
   return (
-    <LazyMotion features={domAnimation}>
-      <section id="upcoming-event" className="py-12 md:py-20 bg-primary/50">
-        <div className="container mx-auto px-4">
-          <ScrollAnimationWrapper
-            animation="fadeUp"
-            className="text-center max-w-3xl mx-auto mb-16"
-            threshold={0.2}
-          >
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold mb-4 md:mb-6">
-              Upcoming <span className="text-accent">Event</span>
-            </h2>
-            <p className="text-gray-300 text-base sm:text-lg px-3 sm:px-0">
-              Don't miss our next exciting event! Mark your calendar and join us.
-            </p>
-          </ScrollAnimationWrapper>
+    <section id="upcoming-event" className="py-20 md:py-24 bg-base relative border-t border-divider">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        {/* Section Header: Pure vertical stack */}
+        <div className="text-center max-w-2xl mx-auto mb-12">
+          <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold font-headline text-ink-heading tracking-tight mb-3">
+            Workshop{' '}
+            <span className="relative inline-block text-ink-heading">
+              <span className="relative z-10">Spotlight</span>
+              <span className="absolute bottom-1 left-0 w-full h-3 bg-accent/40 -z-0 rounded-xs" />
+            </span>
+          </h2>
+          <p className="text-base sm:text-lg text-ink-body">
+            Reserve your seat for our upcoming in-person interactive session at the university.
+          </p>
+        </div>
 
-          {upcomingEvent ? (
-            <ScrollAnimationWrapper
-              animation="scale"
-              className="card p-0 overflow-hidden max-w-5xl mx-auto"
-              threshold={0.1}
-              delay={0.2}
-            >
-              <div className="grid md:grid-cols-2 gap-0 flex-col-reverse md:flex-row">
-                <div className="aspect-auto bg-accent/10 flex items-center justify-center min-h-[200px] md:min-h-[300px]">
-                  {upcomingEvent.images && upcomingEvent.images.length > 0 ? (
-                    <motion.img 
-                      src={upcomingEvent.images[0]} 
-                      alt={upcomingEvent.title} 
-                      className="w-full h-full object-cover"
-                      whileHover={{ scale: 1.05 }}
-                      transition={{ duration: 0.3, type: "spring", stiffness: 300 }}
-                      loading="lazy"
-                    />
-                  ) : (
-                    <motion.div 
-                      className="text-accent text-2xl font-bold"
-                      animate={{ 
-                        opacity: [0.7, 1, 0.7],
-                        scale: [1, 1.03, 1] 
-                      }}
-                      transition={{ 
-                        duration: 2,
-                        repeat: Infinity,
-                        ease: "easeInOut",
-                        repeatType: "reverse"
-                      }}
-                    >Event Image</motion.div>
-                  )}
-                </div>
-                <div className="p-4 sm:p-6 md:p-8 flex flex-col justify-between">
-                  <div>
-                    <motion.h3 
-                      className="text-xl sm:text-2xl font-semibold mb-2"
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: 0.2 }}
-                    >
-                      {upcomingEvent.title}
-                    </motion.h3>
-                    <motion.div 
-                      className="text-accent mb-4"
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: 0.3 }}
-                    >
-                      {new Date(upcomingEvent.date).toLocaleDateString('en-US', {
-                        weekday: 'long',
-                        year: 'numeric',
-                        month: 'long',
-                        day: 'numeric'
-                      })} 
-                    </motion.div>
-                    <p className="text-gray-300 mb-4"><strong>Location:</strong> {upcomingEvent.location}</p>
-                    <p className="text-gray-300 mb-6">{upcomingEvent.description}</p>
+        {loading ? (
+          <div className="rounded-2xl bg-white border border-divider p-12 text-center text-ink-muted shadow-sm">
+            <div className="inline-block w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin mb-3" />
+            <p className="text-sm">Fetching upcoming event schedule...</p>
+          </div>
+        ) : upcomingEvent ? (
+          <motion.div
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.5 }}
+            className="rounded-2xl bg-white border border-divider overflow-hidden shadow-[0_15px_40px_rgba(14,30,46,0.06)]"
+          >
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-0">
+              {/* Media Asset Left */}
+              <div className="lg:col-span-5 relative bg-slate-100 min-h-[260px] lg:min-h-full flex items-center justify-center overflow-hidden border-b lg:border-b-0 lg:border-r border-divider">
+                {upcomingEvent.images && upcomingEvent.images.length > 0 ? (
+                  <img
+                    src={upcomingEvent.images[0]}
+                    alt={upcomingEvent.title}
+                    className="w-full h-full object-cover min-h-[280px]"
+                    loading="lazy"
+                  />
+                ) : (
+                  <div className="p-8 text-center">
+                    <div className="w-16 h-16 rounded-2xl bg-white border border-divider flex items-center justify-center text-accent-dark mx-auto mb-3 shadow-xs">
+                      <Sparkle size={32} weight="duotone" />
+                    </div>
+                    <span className="font-headline font-bold text-lg text-ink-heading">
+                      Hands-on Session
+                    </span>
                   </div>
-                  <motion.div 
-                    className="flex flex-col sm:flex-row gap-2 sm:gap-4"
-                    variants={staggerContainer}
-                    initial="hidden"
-                    whileInView="visible"
-                  >
-                    <motion.a 
-                      href="https://docs.google.com/forms/d/e/1FAIpQLSd2JB1OztqhZwcmgAgoIq86eYSCr-njZRh2uiLf9UAF8qFKgA/viewform?usp=sharing&ouid=102924203214461623036" 
-                      target="_blank" 
-                      rel="noopener noreferrer" 
-                      className="btn btn-accent text-sm md:text-base py-2 md:py-3"
-                      variants={staggerItem}
-                      whileHover={{ 
-                        scale: 1.05,
-                        boxShadow: "0px 5px 15px rgba(0,0,0,0.2)",
-                      }}
-                      whileTap={{ scale: 0.95 }}
-                    >
-                      Join Us
-                    </motion.a>
-                    <motion.div variants={staggerItem}>
-                      <Link href="/events" className="btn btn-outline text-sm md:text-base py-2 md:py-3 inline-block w-full"
-                        passHref
-                      >
-                            <span className="inline-block w-full">
-                          More Events
-                        </span>
-                      </Link>
-                    </motion.div>
-                  </motion.div>
+                )}
+                <div className="absolute top-4 left-4 bg-white/95 backdrop-blur-md border border-divider px-3 py-1 rounded-full text-xs font-semibold text-ink-heading flex items-center gap-2 shadow-xs">
+                  <span className="w-2 h-2 rounded-full bg-accent animate-pulse" />
+                  <span>Next Live Session</span>
                 </div>
               </div>
-            </ScrollAnimationWrapper>
-          ) : (
-            <motion.div 
-              className="text-center py-10"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.5 }}
-            >
-              <p className="text-xl text-gray-300">No upcoming events at this time. Check back soon!</p>
-            </motion.div>
-          )}
-        </div>
-      </section>
-    </LazyMotion>
+
+              {/* Event Content Right */}
+              <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-between">
+                <div>
+                  <h3 className="text-2xl sm:text-3xl font-bold font-headline text-ink-heading mb-4">
+                    {upcomingEvent.title}
+                  </h3>
+
+                  {/* Metadata Chips */}
+                  <div className="flex flex-wrap gap-2.5 mb-6 text-xs font-medium">
+                    <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-base border border-divider text-ink-heading">
+                      <CalendarBlank size={16} className="text-accent-dark" />
+                      <span>
+                        {new Date(upcomingEvent.date).toLocaleDateString('en-US', {
+                          weekday: 'short',
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric',
+                        })}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-base border border-divider text-ink-heading">
+                      <MapPin size={16} className="text-accent-dark" />
+                      <span>{upcomingEvent.location}</span>
+                    </div>
+
+                    <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-base border border-divider text-ink-heading">
+                      <Clock size={16} className="text-accent-dark" />
+                      <span>Free Entry</span>
+                    </div>
+                  </div>
+
+                  <p className="text-sm sm:text-base text-ink-body leading-relaxed mb-8 max-w-2xl whitespace-pre-line">
+                    {upcomingEvent.description}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-4 pt-6 border-t border-divider">
+                  <a
+                    href="https://docs.google.com/forms/d/e/1FAIpQLSd2JB1OztqhZwcmgAgoIq86eYSCr-njZRh2uiLf9UAF8qFKgA/viewform?usp=sharing&ouid=102924203214461623036"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-primary-action"
+                  >
+                    <span>Join CSSC</span>
+                    <ArrowUpRight size={16} weight="bold" />
+                  </a>
+
+                  <a
+                    href="#events"
+                    className="btn-secondary-action"
+                  >
+                    <span>Explore Events</span>
+                  </a>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        ) : (
+          <div className="rounded-2xl bg-white border border-divider p-10 text-center shadow-sm">
+            <p className="text-lg text-ink-body">
+              All currently scheduled workshops have completed. Check out our archive below or stay tuned for next term!
+            </p>
+          </div>
+        )}
+      </div>
+    </section>
   )
 }
