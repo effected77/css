@@ -42,68 +42,66 @@
 
 | Link | Label |
 |:--|:--|
-| Home | Home |
-| About | Why CSSC |
-| Testimonials | Voices |
-| Events | Workshops |
-| How to Join | Join |
-| Members | Team |
-| Gallery | Gallery |
-| Contact | Contact |
+| Home | HOME |
+| About | ABOUT |
+| Testimonials | VOICES |
+| Events | WORKSHOPS |
+| How to Join | JOIN |
+| Members | TEAM |
+| Gallery | GALLERY |
+| Contact | CONTACT |
 
-**Navbar brand line:**
-- Primary: `CSSC`
-- Secondary: `Saida CS Club`
-
-**CTA button (nav):** `Join CSSC`
+**Navbar brand:**
+- Primary: `CSSC` (clean emblem + bold wordmark)
+- Container: Prominent `h-24` bar, center box with crisp `bg-white/95` surface, slate-200 border, and soft drop shadow.
+- Secondary button: `▸ LOGIN ◂` with arrow-glide hover.
+- Primary CTA: `▸ SIGN UP` with 3D keycap bottom shadow (`shadow-[0_4px_0_0_#000000]`), arrow-glide, and electric cyan `#5ce1e6` text hover.
 
 ---
 
 ## 2. Hero Section
 
-### Eyebrow
+### Eyebrow Pill
 ```
-Faculty of MIT - University of Saida
+▸ FACULTY OF MIT • UNIVERSITY OF SAIDA ◂
 ```
 
 ### Headline
 ```
-Building the Next Wave of Software Builders
+BUILDING THE NEXT WAVE OF SOFTWARE BUILDERS
 ```
-
-> **Rationale:** Outcome-focused. Passes the "Now you can" test - visitors immediately understand the club's purpose: producing capable developers. "Software Builders" is concrete and aspirational without being corporate.
-
-**Alternative A:** `Where Students Become Engineers` - Emphasizes transformation.
-**Alternative B:** `Code More. Learn Faster. Build Together.` - Triple-beat rhythm, action-oriented.
+> Underline style on "BUILDERS" matching the organic club brush motif.
 
 ### Subheadline
 ```
-Hands-on workshops, practical bootcamps, and a community of builders - right here on campus at the University of Saida.
+Hands-on workshops, practical bootcamps, and a community of builders — right here on campus at the University of Saida.
 ```
-
-> **Rationale:** Expands the headline with three concrete offerings and grounds it geographically. Every word earns its place: "hands-on" and "practical" answer "what kind?" while "right here on campus" removes friction by signaling proximity and accessibility.
 
 ### Primary CTA
 ```
-Join CSSC →
+▸ JOIN CSSC ◂
 ```
 
 ### Secondary CTA
 ```
-Explore Events
+▸ EXPLORE WORKSHOPS ◂
 ```
 
-### Hero Card
+### Hero Background Illustration & Texture
+- Background Texture: Koyeb-style micro-stippled organic paper grain noise texture (`bg-noise` and `bg-noise-overlay` using SVG turbulence filter `/images/noise-light.svg`).
+- Wireframe: 3D wireframe Earth sphere remains statically grounded and calm (no distracting spinning meridians behind text).
+- Animation: Luminous electric cyan data signal beams (`#5ce1e6` / `#0e7490`) glide along the equator and upper orbital latitude rings, accompanied by subtle pulsing network intersection nodes and silky interactive mouse parallax.
 
-| Element | Copy |
-|:--|:--|
-| Card header badge | `CSSC Innovation Lab` |
-| Location tag | `Saida, DZ` |
-| Club name | `Computer Science Students Club` |
-| Club tagline | `Hands-on learning · Code · Community` |
-| Stat 1 | `6+` / `Bootcamps` |
-| Stat 2 | `200+` / `Attendees` |
-| Stat 3 | `19` / `Core Leads` |
+### Bottom Card: Club Metrics
+- Docked card with rounded top corners across the bottom of the hero section.
+
+| Metric | Stat | Label |
+|:--|:--|:--|
+| Header | `PROVEN CLUB IMPACT` | `BY THE NUMBERS` |
+| Stat 1 | `7+` | `Workshops & Bootcamps` |
+| Stat 2 | `200+` | `Active Student Learners` |
+| Stat 3 | `19` | `Core Team Leads` |
+| Stat 4 | `100%` | `Student-Run & Free` |
 
 ---
 

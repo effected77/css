@@ -45,6 +45,7 @@ module.exports = {
       fontFamily: {
         headline: ['var(--font-space-grotesk)', 'sans-serif'],
         body: ['var(--font-dm-sans)', 'sans-serif'],
+        mono: ['var(--font-mono)', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
         sans: ['var(--font-dm-sans)', 'system-ui', 'sans-serif'],
       },
     },

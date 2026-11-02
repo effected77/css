@@ -5,18 +5,45 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
-import { List, X, ArrowUpRight } from '@phosphor-icons/react'
+import { List, X } from '@phosphor-icons/react'
 import logo from '@/assets/logo.png'
 
+// Vector triangle chevrons matching Koyeb's technical typography (scaled up for high clarity)
+export const TriRight = ({ className = '' }: { className?: string }) => (
+  <svg
+    width="6"
+    height="8"
+    viewBox="0 0 6 8"
+    fill="currentColor"
+    className={`inline-block shrink-0 transition-transform duration-200 ease-out ${className}`}
+    aria-hidden="true"
+  >
+    <path d="M0 0.5L6 4L0 7.5Z" />
+  </svg>
+)
+
+export const TriLeft = ({ className = '' }: { className?: string }) => (
+  <svg
+    width="6"
+    height="8"
+    viewBox="0 0 6 8"
+    fill="currentColor"
+    className={`inline-block shrink-0 transition-transform duration-200 ease-out ${className}`}
+    aria-hidden="true"
+  >
+    <path d="M6 0.5L0 4L6 7.5Z" />
+  </svg>
+)
+
 const menuItems = [
-  { href: '#home', label: 'Home' },
-  { href: '#about', label: 'Why CSSC' },
-  { href: '#testimonials', label: 'Voices' },
-  { href: '#events', label: 'Workshops' },
-  { href: '#how-to-join', label: 'Join' },
-  { href: '#members', label: 'Team' },
-  { href: '#gallery', label: 'Gallery' },
-  { href: '#contact', label: 'Contact' },
+  { href: '#home', label: 'HOME' },
+  { href: '#about', label: 'ABOUT' },
+  { href: '#testimonials', label: 'VOICES' },
+  { href: '#events', label: 'WORKSHOPS' },
+  { href: '#how-to-join', label: 'JOIN' },
+  { href: '#members', label: 'TEAM' },
+  { href: '#gallery', label: 'GALLERY' },
+  { href: '#contact', label: 'CONTACT' },
 ]
 
 export default function Navbar() {
@@ -40,7 +67,7 @@ export default function Navbar() {
           'about',
           'home',
         ]
-        const scrollPosition = window.scrollY + 140
+        const scrollPosition = window.scrollY + 180
 
         for (const section of sections) {
           const el = document.getElementById(section)
@@ -73,10 +100,10 @@ export default function Navbar() {
 
   return (
     <header
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 h-16 flex items-center ${
+      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 h-24 flex items-center ${
         scrolled
-          ? 'bg-white/95 backdrop-blur-md border-b border-divider shadow-[0_4px_20px_rgba(14,30,46,0.06)]'
-          : 'bg-base/80 backdrop-blur-sm border-b border-divider/40'
+          ? 'bg-[#f8fafc]/95 backdrop-blur-md border-b border-divider shadow-[0_4px_20px_rgba(14,30,46,0.05)]'
+          : 'bg-transparent'
       }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full flex items-center justify-between">
@@ -84,9 +111,9 @@ export default function Navbar() {
         <Link
           href="/#home"
           onClick={(e) => handleNavClick(e, '#home')}
-          className="flex items-center gap-3 group focus:outline-none"
+          className="flex items-center gap-3 group focus:outline-none shrink-0"
         >
-          <div className="relative w-9 h-9 rounded-lg overflow-hidden bg-white border border-divider p-1 flex items-center justify-center shadow-xs transition-transform group-hover:scale-105">
+          <div className="relative w-10 h-10 rounded-xl overflow-hidden bg-white border border-slate-200/90 p-1 flex items-center justify-center shadow-xs transition-transform group-hover:scale-105">
             <Image
               src={logo}
               alt="CSSC Club Emblem"
@@ -96,18 +123,13 @@ export default function Navbar() {
               priority
             />
           </div>
-          <div className="flex flex-col">
-            <span className="font-headline font-bold text-base tracking-tight text-ink-heading group-hover:text-accent-dark transition-colors leading-none">
-              CSSC
-            </span>
-            <span className="text-[10px] uppercase tracking-wider text-ink-muted leading-tight font-medium">
-              Saida CS Club
-            </span>
-          </div>
+          <span className="font-headline font-extrabold text-2xl tracking-tight text-ink-heading group-hover:text-accent-dark transition-colors leading-none">
+            CSSC
+          </span>
         </Link>
 
-        {/* Desktop Navigation Links */}
-        <nav className="hidden lg:flex items-center gap-1 bg-white/90 p-1 rounded-full border border-divider shadow-xs">
+        {/* Center Nav Bar: Bigger, Crisp White Surface, Site Colors (NO cement grey) */}
+        <nav className="hidden lg:flex items-center bg-white/95 backdrop-blur-md border border-slate-200 shadow-[0_4px_18px_rgba(14,30,46,0.06)] px-6 py-2.5 rounded-xl gap-2 xl:gap-3">
           {menuItems.map((item) => {
             const isActive = activeItem === item.href
             const destination = pathname === '/' ? item.href : `/${item.href}`
@@ -117,10 +139,10 @@ export default function Navbar() {
                 key={item.href}
                 href={destination}
                 onClick={(e) => handleNavClick(e, item.href)}
-                className={`text-xs font-semibold px-3 py-1.5 rounded-full transition-all duration-200 relative ${
+                className={`font-mono text-xs sm:text-[13px] tracking-wider uppercase px-3 py-1.5 rounded-lg transition-all duration-150 relative ${
                   isActive
-                    ? 'text-ink-heading bg-base border border-divider/80 shadow-xs'
-                    : 'text-ink-body hover:text-ink-heading hover:bg-slate-100'
+                    ? 'text-[#0e7490] bg-[#ecfeff] font-bold border border-[#5ce1e6]/40 shadow-2xs'
+                    : 'text-[#334155] font-semibold hover:text-[#0e7490] hover:bg-slate-50'
                 }`}
               >
                 {item.label}
@@ -129,26 +151,38 @@ export default function Navbar() {
           })}
         </nav>
 
-        {/* Action Button */}
-        <div className="hidden sm:flex items-center gap-3">
+        {/* Right Actions: Bigger Koyeb Buttons with Arrow-Slide & Color-Shift Hover */}
+        <div className="hidden sm:flex items-center gap-6 shrink-0">
+          {/* Secondary CTA: ▸ LOGIN ◂ */}
+          <a
+            href="#events"
+            onClick={(e) => handleNavClick(e, '#events')}
+            className="group inline-flex items-center gap-2 font-mono text-xs sm:text-[13px] font-bold tracking-wider uppercase text-[#0e1e2e] hover:text-[#0e7490] transition-colors py-2.5 px-2 focus:outline-none"
+          >
+            <TriRight className="group-hover:translate-x-1.5 text-current" />
+            <span>LOGIN</span>
+            <TriLeft className="group-hover:-translate-x-1.5 text-current" />
+          </a>
+
+          {/* Primary CTA: ▸ SIGN UP with 3D Keycap Lip and Arrow-Slide Hover */}
           <a
             href="https://docs.google.com/forms/d/e/1FAIpQLSd2JB1OztqhZwcmgAgoIq86eYSCr-njZRh2uiLf9UAF8qFKgA/viewform?usp=sharing&ouid=102924203214461623036"
             target="_blank"
             rel="noopener noreferrer"
-            className="btn-primary-action text-xs font-bold uppercase tracking-wider px-4 py-2"
+            className="group inline-flex items-center gap-2.5 bg-[#1c1c1e] text-[#f4f4f5] hover:text-[#5ce1e6] font-mono text-xs sm:text-[13px] font-bold tracking-wider uppercase px-6 py-3 rounded-xl border-t border-white/20 border-x border-white/10 shadow-[0_4px_0_0_#000000] active:translate-y-[2px] active:shadow-[0_2px_0_0_#000000] transition-all focus:outline-none"
           >
-            <span>Join CSSC</span>
-            <ArrowUpRight size={14} weight="bold" />
+            <TriRight className="group-hover:translate-x-1.5 text-current" />
+            <span>SIGN UP</span>
           </a>
         </div>
 
         {/* Mobile Hamburger Button */}
         <button
           onClick={() => setIsOpen(!isOpen)}
-          className="lg:hidden p-2 rounded-lg bg-white border border-divider text-ink-heading hover:bg-slate-50 transition-colors focus:outline-none"
+          className="lg:hidden p-2.5 rounded-xl bg-white border border-divider text-ink-heading hover:bg-slate-50 transition-colors focus:outline-none shadow-xs"
           aria-label="Toggle navigation menu"
         >
-          {isOpen ? <X size={20} weight="bold" /> : <List size={20} weight="bold" />}
+          {isOpen ? <X size={22} weight="bold" /> : <List size={22} weight="bold" />}
         </button>
       </div>
 
@@ -160,7 +194,7 @@ export default function Navbar() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.2 }}
-            className="lg:hidden absolute top-16 left-0 right-0 bg-white border-b border-divider shadow-2xl px-5 py-6 space-y-2"
+            className="lg:hidden absolute top-24 left-0 right-0 bg-white border-b border-divider shadow-2xl px-6 py-6 space-y-2 z-50"
           >
             {menuItems.map((item) => {
               const isActive = activeItem === item.href
@@ -171,26 +205,36 @@ export default function Navbar() {
                   key={item.href}
                   href={destination}
                   onClick={(e) => handleNavClick(e, item.href)}
-                  className={`block px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors ${
+                  className={`block px-4 py-2.5 rounded-lg font-mono text-xs sm:text-sm font-bold tracking-wider uppercase transition-colors ${
                     isActive
-                      ? 'text-ink-heading bg-base border border-divider'
-                      : 'text-ink-body hover:text-ink-heading hover:bg-slate-50'
+                      ? 'text-[#0e7490] bg-[#ecfeff] border border-[#5ce1e6]/40'
+                      : 'text-slate-700 hover:text-ink-heading hover:bg-slate-50'
                   }`}
                 >
                   {item.label}
                 </Link>
               )
             })}
-            <div className="pt-3 border-t border-divider">
+            <div className="pt-4 border-t border-divider flex flex-col gap-3">
+              <a
+                href="#events"
+                onClick={(e) => handleNavClick(e, '#events')}
+                className="group w-full inline-flex items-center justify-center gap-2 py-3 font-mono text-xs sm:text-sm font-bold tracking-wider uppercase text-ink-heading hover:text-accent-dark border border-divider rounded-xl hover:bg-slate-50 transition-colors"
+              >
+                <TriRight className="group-hover:translate-x-1.5 text-current" />
+                <span>LOGIN</span>
+                <TriLeft className="group-hover:-translate-x-1.5 text-current" />
+              </a>
+
               <a
                 href="https://docs.google.com/forms/d/e/1FAIpQLSd2JB1OztqhZwcmgAgoIq86eYSCr-njZRh2uiLf9UAF8qFKgA/viewform?usp=sharing&ouid=102924203214461623036"
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => setIsOpen(false)}
-                className="w-full btn-primary-action text-xs font-bold uppercase tracking-wider py-2.5 flex items-center justify-center gap-2"
+                className="group w-full inline-flex items-center justify-center gap-2.5 bg-[#1c1c1e] text-[#f4f4f5] hover:text-[#5ce1e6] font-mono text-xs sm:text-sm font-bold tracking-wider uppercase py-3.5 rounded-xl shadow-[0_4px_0_0_#000000] active:translate-y-[2px] active:shadow-[0_2px_0_0_#000000] transition-all"
               >
-                <span>Join CSSC</span>
-                <ArrowUpRight size={14} weight="bold" />
+                <TriRight className="group-hover:translate-x-1.5 text-current" />
+                <span>SIGN UP</span>
               </a>
             </div>
           </motion.div>
