@@ -401,21 +401,50 @@ Getting started is easy! Three steps. Zero fees. No prerequisites. Follow our si
 ```
 The Core Team
 ```
+> Organic hand-drawn brush curve underline on "Team" in site blue (`#0e7490`).
 
 ### Subheadline
 ```
 The student organizers, mentors, and administrators behind every workshop, bootcamp, and community sprint.
 ```
 
-### Search placeholder
-```
-Search by name, role, or interest...
-```
+### Architecture: 2-Part Division
+The team is divided into two distinct, purposeful tiers (no search bar):
 
-### Member card action
-```
-[Email icon] Connect
-```
+1. **Part 1: Main Members (Executive Board - 4 members)**
+   - **Style Inspiration**: Editorial portrait card grid (Reference Pic 1).
+   - **Layout**: 4-column responsive grid (`grid-cols-1 sm:grid-cols-2 lg:grid-cols-4`).
+   - **Card Anatomy**:
+     - Light studio background (`bg-slate-100/90 rounded-3xl overflow-hidden aspect-[4/5]`).
+     - Large portrait photo filling the card with smooth hover zoom.
+     - Floating white capsule pill docked at the bottom center:
+       - Crisp outline border (`border-2 border-slate-900`) matching reference image.
+       - Name in bold dark ink (`#0e1e2e`).
+       - Formatted role in muted slate subtext.
+       - Click-to-email trigger with hover shadow elevation.
+   - **Members Included**:
+     - Imene FEHIM (President · Host · Designer)
+     - Ilyes GUERAOUI (Vice-President · Head of Marketing · Financial Affairs)
+     - Mustapha Elhabib BERRABAH (Coordinator · Administrator)
+     - Fatima Zouhra KHADRAOUI (Event Manager · Head of Logistics · Social Media)
+
+2. **Part 2: Other Members (Club Leads & Coordinators - 15 members)**
+   - **Style Inspiration**: Unified container grid with border dividers & blue accent shelf (Reference Pic 2).
+   - **Subheader**:
+     - Headline: `Club Leads & Coordinators`
+     - Subheadline: `Work with dedicated student organizers, developers, and designers across the university.`
+   - **Unified Card Container**:
+     - Rounded corners (`rounded-[2rem] sm:rounded-[2.5rem]`).
+     - Vibrant border in site blue (`border-2 border-[#0e7490]`).
+     - Crisp interior grid divider lines between cells (responsive horizontal and vertical borders).
+   - **Cell Anatomy**:
+     - Circular photo avatar (`w-20 h-20 rounded-full border-2 border-slate-200/90`).
+     - Member name in bold font-headline.
+     - Formatted club role.
+     - 4 Phosphor connect icons in a row: `EnvelopeSimple` (mailto), `LinkedinLogo`, `GithubLogo`, `DiscordLogo`.
+   - **Docked Bottom Shelf**:
+     - Full-width blue bar (`bg-[#0e7490] text-white py-3.5 px-6 rounded-b-[1.85rem]`).
+     - Copy: `We're always looking for passionate creators ready to shape the future.`
 
 ### Member bios (refined)
 
