@@ -35,7 +35,10 @@ export default function HowToJoin() {
   ]
 
   return (
-    <section id="how-to-join" className="py-20 md:py-28 bg-white relative border-t border-divider overflow-hidden">
+    <section
+      id="how-to-join"
+      className="py-20 md:py-28 bg-white relative border-t border-divider overflow-hidden overflow-x-clip scroll-mt-20 md:scroll-mt-24"
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header: 2-Column Split Layout matching reference */}
         <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6 lg:gap-12 mb-14 sm:mb-16">

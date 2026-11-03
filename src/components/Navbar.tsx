@@ -111,12 +111,12 @@ export default function Navbar() {
           onClick={(e) => handleNavClick(e, '#home')}
           className="flex items-center gap-3 group focus:outline-none shrink-0"
         >
-          <div className="relative w-10 h-10 rounded-xl overflow-hidden bg-white border border-slate-200/90 p-1 flex items-center justify-center shadow-xs transition-transform group-hover:scale-105">
+          <div className="relative w-10 h-10 rounded-xl overflow-hidden bg-[#0e1e2e] border border-slate-700/80 p-1.5 flex items-center justify-center shadow-xs transition-transform group-hover:scale-105">
             <Image
               src={logo}
               alt="CSSC Club Emblem"
-              width={36}
-              height={36}
+              width={30}
+              height={30}
               className="object-contain"
               priority
             />

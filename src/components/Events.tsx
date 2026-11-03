@@ -70,12 +70,15 @@ export default function Events() {
       })
   }, [])
 
-  // Auto-scroll timeline to active item on mobile/small screens
+  // Auto-scroll timeline to active item on mobile/small screens without bubbling scroll to ancestors
   useEffect(() => {
     if (timelineRef.current) {
       const activeEl = timelineRef.current.querySelector('[data-active="true"]') as HTMLElement
       if (activeEl) {
-        activeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' })
+        const container = timelineRef.current
+        const scrollLeft =
+          activeEl.offsetLeft - container.offsetWidth / 2 + activeEl.offsetWidth / 2
+        container.scrollTo({ left: scrollLeft, behavior: 'smooth' })
       }
     }
   }, [activeIndex])
@@ -283,7 +286,10 @@ export default function Events() {
   }
 
   return (
-    <section id="events" className="py-20 md:py-28 bg-white relative border-t border-divider overflow-hidden">
+    <section
+      id="events"
+      className="py-20 md:py-28 bg-white relative border-t border-divider overflow-hidden overflow-x-clip scroll-mt-20 md:scroll-mt-24"
+    >
       {/* Blueprint grid pattern with subtle site-blue lines */}
       <div
         className="absolute inset-0 pointer-events-none opacity-40 -z-0"
@@ -295,7 +301,7 @@ export default function Events() {
       />
 
       {/* Soft ambient site-blue cyan glow behind center stage */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[450px] bg-accent/15 rounded-full blur-3xl pointer-events-none -z-0" />
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[340px] sm:w-[700px] h-[340px] sm:h-[450px] bg-accent/15 rounded-full blur-3xl pointer-events-none -z-0" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         {/* Section Header with Ref Visual Accents */}
@@ -587,7 +593,8 @@ export default function Events() {
               {/* Timeline Markers Flex Bar */}
               <div
                 ref={timelineRef}
-                className="relative z-10 flex items-center justify-between gap-2 sm:gap-4 overflow-x-auto no-scrollbar py-4 px-2"
+                className="relative z-10 flex items-center justify-start sm:justify-between gap-3 sm:gap-4 overflow-x-auto no-scrollbar py-4 px-4 sm:px-2 scroll-smooth"
+                style={{ scrollPadding: '0 1rem' }}
               >
                 {currentEvents.map((event, index) => {
                   const isCurrent = index === safeActiveIndex

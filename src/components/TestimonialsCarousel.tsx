@@ -103,7 +103,10 @@ export default function TestimonialsCarousel() {
   }
 
   return (
-    <section id="testimonials" className="py-20 md:py-28 bg-white relative border-t border-slate-200/80">
+    <section
+      id="testimonials"
+      className="py-20 md:py-28 bg-white relative border-t border-slate-200/80 scroll-mt-20 md:scroll-mt-24 overflow-x-clip"
+    >
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header: Participant Voices (copy.md) */}
         <div className="text-center max-w-3xl mx-auto mb-14 md:mb-18">

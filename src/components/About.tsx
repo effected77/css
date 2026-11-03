@@ -25,7 +25,7 @@ export default function About() {
   const shouldReduceMotion = useReducedMotion()
 
   return (
-    <section id="about" className="py-20 md:py-24 bg-white relative">
+    <section id="about" className="py-20 md:py-24 bg-white relative scroll-mt-20 md:scroll-mt-24 overflow-x-clip">
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header: Original Site Copy */}
         <div className="text-center max-w-3xl mx-auto mb-12 md:mb-14">
