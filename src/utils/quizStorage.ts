@@ -87,9 +87,12 @@ export function computeScores(quiz: Quiz, resolveTies = false): QuizParticipant[
         groups.set(participant.score, group);
       }
 
-      const tiedGroup = [...groups.values()]
-        .filter((group) => group.length > 1)
-        .sort((a, b) => b[0].score - a[0].score)[0];
+      let tiedGroup: QuizParticipant[] | undefined;
+      groups.forEach((group) => {
+        if (group.length > 1 && (!tiedGroup || group[0].score > tiedGroup[0].score)) {
+          tiedGroup = group;
+        }
+      });
       if (!tiedGroup) break;
 
       const promoted = tiedGroup[Math.floor(Math.random() * tiedGroup.length)];
