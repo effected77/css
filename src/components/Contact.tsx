@@ -6,10 +6,11 @@ import {
   InstagramLogo,
   LinkedinLogo,
   GithubLogo,
-  DiscordLogo,
   CheckCircle,
   WarningCircle,
 } from '@phosphor-icons/react'
+import FacebookIcon from '@/components/icons/FacebookIcon'
+import { useLanguage } from '@/context/LanguageContext'
 
 // Vector triangle chevrons matching the site's primary keycap buttons
 const TriRight = ({ className = '' }: { className?: string }) => (
@@ -51,6 +52,7 @@ export default function Contact() {
   const lastSubmissionTime = useRef(0)
   const [submissionAttempts, setSubmissionAttempts] = useState(0)
   const shouldReduceMotion = useReducedMotion()
+  const { t } = useLanguage()
 
   useEffect(() => {
     formStartTime.current = Date.now()
@@ -144,9 +146,9 @@ export default function Contact() {
                 transition={{ duration: 0.4 }}
                 className="text-3xl sm:text-4xl md:text-5xl font-bold font-headline text-ink-heading tracking-tight mb-3"
               >
-                Get in{' '}
+                {t('contact.title_part1', 'Get in')}{' '}
                 <span className="relative inline-block text-ink-heading">
-                  <span>touch</span>
+                  <span>{t('contact.title_part2', 'touch')}</span>
                   {/* Organic brush curve in site blue */}
                   <svg
                     className="absolute -bottom-1.5 sm:-bottom-2 left-0 w-full h-3 sm:h-3.5 text-accent-dark overflow-visible"
@@ -172,7 +174,7 @@ export default function Contact() {
                 transition={{ duration: 0.4, delay: 0.05 }}
                 className="text-base sm:text-lg text-ink-body leading-relaxed mb-8 sm:mb-10"
               >
-                Have a question or need help? We&apos;re here for you.
+                {t('contact.subtitle', "Have a question or need help? We're here for you.")}
               </motion.p>
 
               {/* Form matching reference layout */}
@@ -185,7 +187,7 @@ export default function Contact() {
                       htmlFor="name"
                       className="block text-sm font-semibold text-ink-heading mb-2"
                     >
-                      Your Name <span className="text-accent-dark font-bold">*</span>
+                      {t('contact.your_name', 'Your Name')} <span className="text-accent-dark font-bold">*</span>
                     </label>
                     <input
                       type="text"
@@ -193,7 +195,7 @@ export default function Contact() {
                       value={formData.name}
                       onChange={handleChange}
                       required
-                      placeholder="Name"
+                      placeholder={t('contact.name_placeholder', 'Your Full Name')}
                       disabled={formStatus === 'submitting'}
                       className="w-full px-4 py-3 rounded-xl sm:rounded-2xl bg-white border border-slate-200 text-ink-heading placeholder:text-slate-400 focus:border-accent-dark focus:outline-none focus:ring-2 focus:ring-accent/20 transition-all text-sm shadow-xs"
                     />
@@ -205,7 +207,7 @@ export default function Contact() {
                       htmlFor="email"
                       className="block text-sm font-semibold text-ink-heading mb-2"
                     >
-                      Email <span className="text-accent-dark font-bold">*</span>
+                      {t('contact.email', 'Email')} <span className="text-accent-dark font-bold">*</span>
                     </label>
                     <input
                       type="email"
@@ -213,7 +215,7 @@ export default function Contact() {
                       value={formData.email}
                       onChange={handleChange}
                       required
-                      placeholder="Email"
+                      placeholder={t('contact.email_placeholder', 'Your Academic or Personal Email')}
                       disabled={formStatus === 'submitting'}
                       className="w-full px-4 py-3 rounded-xl sm:rounded-2xl bg-white border border-slate-200 text-ink-heading placeholder:text-slate-400 focus:border-accent-dark focus:outline-none focus:ring-2 focus:ring-accent/20 transition-all text-sm shadow-xs"
                     />
@@ -226,7 +228,7 @@ export default function Contact() {
                     htmlFor="message"
                     className="block text-sm font-semibold text-ink-heading mb-2"
                   >
-                    Your Message <span className="text-accent-dark font-bold">*</span>
+                    {t('contact.message', 'Your Message')} <span className="text-accent-dark font-bold">*</span>
                   </label>
                   <textarea
                     id="message"
@@ -234,7 +236,7 @@ export default function Contact() {
                     value={formData.message}
                     onChange={handleChange}
                     required
-                    placeholder="Enter Here"
+                    placeholder={t('contact.message_placeholder', 'Write your message here...')}
                     disabled={formStatus === 'submitting'}
                     className="w-full px-4 py-3.5 rounded-xl sm:rounded-2xl bg-white border border-slate-200 text-ink-heading placeholder:text-slate-400 focus:border-accent-dark focus:outline-none focus:ring-2 focus:ring-accent/20 transition-all text-sm shadow-xs resize-none"
                   />
@@ -263,7 +265,7 @@ export default function Contact() {
                       className="p-4 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-sm flex items-center gap-2.5 shadow-xs"
                     >
                       <CheckCircle size={20} weight="fill" className="text-emerald-600 shrink-0" />
-                      <span>Your message has been sent. We&apos;ll get back to you shortly.</span>
+                      <span>{t('contact.success', 'Your message has been sent. We\'ll get back to you shortly.')}</span>
                     </motion.div>
                   )}
 
@@ -290,12 +292,12 @@ export default function Contact() {
                     {formStatus === 'submitting' ? (
                       <>
                         <div className="w-4 h-4 border-2 border-[#5ce1e6] border-t-transparent rounded-full animate-spin" />
-                        <span>DELIVERING MESSAGE...</span>
+                        <span>{t('contact.sending', 'DELIVERING MESSAGE...')}</span>
                       </>
                     ) : (
                       <>
                         <TriRight className="group-hover:translate-x-1.5 text-current" />
-                        <span>SUBMIT MESSAGE</span>
+                        <span>{t('contact.send_message')}</span>
                       </>
                     )}
                   </button>
@@ -314,19 +316,55 @@ export default function Contact() {
               <h3 className="text-xl sm:text-2xl font-bold font-headline text-white tracking-tight mb-2.5">
                 Address
               </h3>
-              <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
-                Faculty of MIT, University of Saida
+              <p className="text-slate-300 text-sm sm:text-base leading-relaxed mb-4">
+                Faculty of MIT, University of Saida Dr. Moulay Tahar
                 <br />
-                Saida, Algeria
+                Saïda, Algeria
               </p>
+
+              {/* University & Faculty (MIT) Official Logos */}
+              <div className="pt-2 flex flex-wrap items-center gap-3">
+                <a
+                  href="https://www.univ-saida.dz"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="bg-white/95 hover:bg-white p-2 rounded-xl border border-slate-700/60 transition-all duration-200 hover:scale-105 shadow-sm inline-flex items-center"
+                  title="University of Saïda Dr. Moulay Tahar"
+                >
+                  <img
+                    src="/images/univ-saida-logo.png"
+                    alt="University of Saïda Dr. Moulay Tahar Logo"
+                    className="h-10 sm:h-12 w-auto object-contain"
+                  />
+                </a>
+                <div
+                  className="bg-white/95 hover:bg-white p-2 rounded-xl border border-slate-700/60 transition-all duration-200 hover:scale-105 shadow-sm inline-flex items-center"
+                  title="Faculty of Mathematics, Computer Science & Telecommunications (MIT)"
+                >
+                  <img
+                    src="/images/mit-saida-logo.jpg"
+                    alt="Faculty of MIT Saida Logo"
+                    className="h-10 sm:h-12 w-auto object-contain rounded-lg"
+                  />
+                </div>
+              </div>
             </div>
 
             {/* Section 2: Follow */}
-            <div className="relative z-10 pt-10 sm:pt-14">
+            <div className="relative z-10 pt-8 sm:pt-10">
               <h3 className="text-xl sm:text-2xl font-bold font-headline text-white tracking-tight mb-4">
                 Follow
               </h3>
               <div className="flex items-center gap-3">
+                <a
+                  href="https://www.facebook.com/profile.php?id=61567373587804"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="CSSC on Facebook"
+                  className="w-10 h-10 rounded-full bg-white text-[#0e1e2e] flex items-center justify-center transition-all duration-200 hover:bg-[#5ce1e6] hover:scale-105 active:scale-95 shadow-sm"
+                >
+                  <FacebookIcon size={18} />
+                </a>
                 <a
                   href="https://www.instagram.com/css_club_saida?igsh=NndwdnplZDRmbzJ1"
                   target="_blank"
@@ -353,15 +391,6 @@ export default function Contact() {
                   className="w-10 h-10 rounded-full bg-white text-[#0e1e2e] flex items-center justify-center transition-all duration-200 hover:bg-[#5ce1e6] hover:scale-105 active:scale-95 shadow-sm"
                 >
                   <GithubLogo size={20} weight="bold" />
-                </a>
-                <a
-                  href="https://discord.gg/cssc"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="CSSC on Discord"
-                  className="w-10 h-10 rounded-full bg-white text-[#0e1e2e] flex items-center justify-center transition-all duration-200 hover:bg-[#5ce1e6] hover:scale-105 active:scale-95 shadow-sm"
-                >
-                  <DiscordLogo size={20} weight="bold" />
                 </a>
               </div>
             </div>

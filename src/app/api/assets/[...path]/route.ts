@@ -4,11 +4,16 @@ import path from 'path';
 
 export async function GET(
   request: Request,
-  { params }: { params: { path: string[] } }
+  { params }: { params: Promise<{ path: string[] }> }
 ) {
   try {
-    // Get the file path from the URL params
-    const filePath = path.join(process.cwd(), 'src', 'assets', ...params.path);
+    const { path: assetSegments } = await params;
+    const assetsRoot = path.resolve(process.cwd(), 'src', 'assets');
+    const filePath = path.resolve(assetsRoot, ...assetSegments);
+    const relativePath = path.relative(assetsRoot, filePath);
+    if (!relativePath || relativePath.startsWith('..') || path.isAbsolute(relativePath)) {
+      return new NextResponse('Invalid asset path', { status: 403 });
+    }
     
     // Check if the file exists
     if (!fs.existsSync(filePath)) {
@@ -20,7 +25,7 @@ export async function GET(
     
     // Determine content type based on file extension
     const ext = path.extname(filePath).toLowerCase();
-    let contentType = 'application/octet-stream'; // Default
+    let contentType: string;
 
     switch (ext) {
       case '.jpg':
@@ -33,12 +38,8 @@ export async function GET(
       case '.webp':
         contentType = 'image/webp';
         break;
-      case '.txt':
-        contentType = 'text/plain';
-        break;
-      case '.json':
-        contentType = 'application/json';
-        break;
+      default:
+        return new NextResponse('Unsupported asset type', { status: 415 });
     }
 
     // Return the file with appropriate headers

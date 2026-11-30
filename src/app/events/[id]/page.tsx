@@ -164,15 +164,17 @@ export default function EventDetailPage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5 bg-base border border-divider px-4 py-2.5 rounded-xl font-medium">
-              <Clock size={18} className="text-accent-dark" />
-              <div>
-                <span className="text-[10px] uppercase text-ink-muted block leading-none font-semibold">Duration</span>
-                <span className="text-xs font-semibold text-ink-heading leading-tight">
-                  {event.duration_days} {event.duration_days === 1 ? 'day session' : 'days bootcamp'}
-                </span>
+            {Boolean(event.duration_days && event.duration_days > 0) && (
+              <div className="flex items-center gap-2.5 bg-base border border-divider px-4 py-2.5 rounded-xl font-medium">
+                <Clock size={18} className="text-accent-dark" />
+                <div>
+                  <span className="text-[10px] uppercase text-ink-muted block leading-none font-semibold">Duration</span>
+                  <span className="text-xs font-semibold text-ink-heading leading-tight">
+                    {event.duration_days} {event.duration_days === 1 ? 'day session' : 'days bootcamp'}
+                  </span>
+                </div>
               </div>
-            </div>
+            )}
 
             {event.location && (
               <div className="flex items-center gap-2.5 bg-base border border-divider px-4 py-2.5 rounded-xl font-medium">

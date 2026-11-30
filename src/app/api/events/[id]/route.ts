@@ -1,57 +1,172 @@
 import { NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
+import { calculateEventStatus } from '@/utils/algiersTime';
+import { isAdminRequest } from '@/utils/adminAuth';
+
+interface EventItem {
+  title: string;
+  date: string;
+  duration_days: number;
+  location: string;
+  description: string;
+  folder?: string;
+  status?: 'upcoming' | 'completed';
+  [key: string]: any;
+}
 
 export async function GET(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await params;
   try {
-    // Read events from events.json
     const eventsFilePath = path.join(process.cwd(), 'src', 'events.json');
+    if (!fs.existsSync(eventsFilePath)) {
+      return NextResponse.json({ error: 'Events file not found' }, { status: 404 });
+    }
     const eventsContent = fs.readFileSync(eventsFilePath, 'utf8');
     const eventsData = JSON.parse(eventsContent);
-    
-    // Convert the id param to a number and validate
-    const eventIndex = parseInt(params.id);
+
+    const eventIndex = parseInt(id);
     if (isNaN(eventIndex) || eventIndex < 0 || eventIndex >= eventsData.events.length) {
       return NextResponse.json({ error: 'Event not found' }, { status: 404 });
     }
-    
-    // Get the event from the events.json data
+
     const event = eventsData.events[eventIndex];
-    const folder = event.folder;
-    
-    // Path to assets folder for this event
+    const folder = event.folder || '';
+
     const assetsDir = path.join(process.cwd(), 'src', 'assets');
-    const folderPath = path.join(assetsDir, folder);
-    
-    // Get images from the event's folder
     let images: string[] = [];
-    try {
-      if (fs.existsSync(folderPath)) {
-        const files = fs.readdirSync(folderPath);
-        images = files
-          .filter(file => /\.(jpg|jpeg|png|webp)$/i.test(file))
-          .map(file => `/assets/${folder}/${file}`);
+
+    if (folder) {
+      try {
+        const folderPath = path.join(assetsDir, folder);
+        if (fs.existsSync(folderPath)) {
+          const files = fs.readdirSync(folderPath);
+          images = files
+            .filter(file => /\.(jpg|jpeg|png|webp)$/i.test(file))
+            .map(file => `/assets/${folder}/${file}`);
+        }
+      } catch (error) {
+        console.error('Error reading event images:', error);
       }
-    } catch (error) {
-      console.error('Error reading event images:', error);
     }
-    
-    // Return event data with images and description from events.json
+
+    // Automatically calculate status based on Africa/Algiers timezone
+    const status = calculateEventStatus(
+      event.date,
+      event.start_time,
+      event.duration_days || 1,
+      event.status
+    );
+
     return NextResponse.json({
-      id: params.id,
+      id,
       title: event.title,
       date: event.date,
-      duration_days: event.duration_days || 1, // Use the duration from events.json
+      type: event.type || 'unclassified',
+      start_time: event.start_time || '',
+      duration_days: event.duration_days !== undefined ? Number(event.duration_days) : 0,
       location: event.location,
-      description: event.description, // Use the description from events.json
+      description: event.description,
       folder: event.folder,
-      images
+      status,
+      images,
+      registration_enabled: Boolean(event.registration_enabled),
+      registered_participant_count: (event.registered_participants || []).length,
     });
   } catch (error) {
-    console.error('Error fetching event data:', error);
+    console.error('Error fetching event:', error);
     return NextResponse.json({ error: 'Failed to load event' }, { status: 500 });
+  }
+}
+
+export async function PUT(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+  if (!isAdminRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  try {
+    const body = await request.json();
+    const eventIndex = parseInt(id);
+
+    const eventsFilePath = path.join(process.cwd(), 'src', 'events.json');
+    if (!fs.existsSync(eventsFilePath)) {
+      return NextResponse.json({ error: 'Events file not found' }, { status: 404 });
+    }
+
+    const content = fs.readFileSync(eventsFilePath, 'utf8');
+    const eventsData = JSON.parse(content);
+
+    if (isNaN(eventIndex) || eventIndex < 0 || eventIndex >= eventsData.events.length) {
+      return NextResponse.json({ error: 'Event not found' }, { status: 404 });
+    }
+
+    const current = eventsData.events[eventIndex];
+    eventsData.events[eventIndex] = {
+      ...current,
+      title: body.title !== undefined ? body.title : current.title,
+      date: body.date !== undefined ? body.date : current.date,
+      type: body.type !== undefined ? body.type : (current.type || 'unclassified'),
+      start_time: body.start_time !== undefined ? (typeof body.start_time === 'string' ? body.start_time.trim() : '') : (current.start_time || ''),
+      duration_days: body.duration_days !== undefined ? (body.duration_days === '' ? 0 : Math.max(0, Number(body.duration_days))) : (current.duration_days || 0),
+      location: body.location !== undefined ? body.location : current.location,
+      description: body.description !== undefined ? body.description : current.description,
+      folder: body.folder !== undefined ? body.folder : current.folder,
+      status: body.status !== undefined ? body.status : current.status,
+      registration_enabled: body.registration_enabled !== undefined ? Boolean(body.registration_enabled) : (current.registration_enabled || false),
+      registered_participants: current.registered_participants || [],
+    };
+
+    fs.writeFileSync(eventsFilePath, JSON.stringify(eventsData, null, 2), 'utf8');
+
+    return NextResponse.json({
+      success: true,
+      event: {
+        ...eventsData.events[eventIndex],
+        id,
+      },
+    });
+  } catch (error) {
+    console.error('Error updating event:', error);
+    return NextResponse.json({ error: 'Failed to update event' }, { status: 500 });
+  }
+}
+
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+  if (!isAdminRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  try {
+    const eventIndex = parseInt(id);
+
+    const eventsFilePath = path.join(process.cwd(), 'src', 'events.json');
+    if (!fs.existsSync(eventsFilePath)) {
+      return NextResponse.json({ error: 'Events file not found' }, { status: 404 });
+    }
+
+    const content = fs.readFileSync(eventsFilePath, 'utf8');
+    const eventsData = JSON.parse(content);
+
+    if (isNaN(eventIndex) || eventIndex < 0 || eventIndex >= eventsData.events.length) {
+      return NextResponse.json({ error: 'Event not found' }, { status: 404 });
+    }
+
+    const removed = eventsData.events.splice(eventIndex, 1);
+
+    fs.writeFileSync(eventsFilePath, JSON.stringify(eventsData, null, 2), 'utf8');
+
+    return NextResponse.json({
+      success: true,
+      message: 'Event deleted successfully',
+      event: removed[0],
+    });
+  } catch (error) {
+    console.error('Error deleting event:', error);
+    return NextResponse.json({ error: 'Failed to delete event' }, { status: 500 });
   }
 }

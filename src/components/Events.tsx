@@ -18,15 +18,19 @@ import {
   BookOpen,
 } from '@phosphor-icons/react'
 import ImageCarousel from './ImageCarousel'
+import { useLanguage } from '@/context/LanguageContext'
 
 interface Event {
   id: string
   title: string
   date: string
+  start_time?: string
   duration_days?: number
   location: string
   description: string
   images: string[]
+  status?: 'upcoming' | 'started' | 'completed'
+  type?: 'workshop' | 'bootcamp' | 'news' | 'unclassified'
 }
 
 export default function Events() {
@@ -34,10 +38,11 @@ export default function Events() {
   const [activeIndex, setActiveIndex] = useState<number>(0)
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null)
   const [loading, setLoading] = useState(true)
-  const [filter, setFilter] = useState<'all' | 'workshops' | 'bootcamps'>('all')
+  const [filter, setFilter] = useState<'all' | 'workshops' | 'bootcamps' | 'news' | 'unclassified'>('all')
   const [windowWidth, setWindowWidth] = useState<number>(1200)
   const timelineRef = useRef<HTMLDivElement>(null)
   const shouldReduceMotion = useReducedMotion()
+  const { t, language } = useLanguage()
 
   useEffect(() => {
     // Track window width for fluid responsive carousel geometry
@@ -83,23 +88,38 @@ export default function Events() {
     }
   }, [activeIndex])
 
+  const getEventType = (ev: Event): 'workshop' | 'bootcamp' | 'news' | 'unclassified' => {
+    if (ev.type) return ev.type
+    const lower = ev.title.toLowerCase()
+    if (lower.includes('bootcamp')) return 'bootcamp'
+    if (lower.includes('workshop') || lower.includes('session') || lower.includes('day') || lower.includes('installation') || lower.includes('c language')) return 'workshop'
+    return 'unclassified'
+  }
+
   // Filter events
   const filteredEvents = events.filter((ev) => {
-    if (filter === 'workshops') return ev.title.toLowerCase().includes('workshop') || ev.title.toLowerCase().includes('session')
-    if (filter === 'bootcamps') return ev.title.toLowerCase().includes('bootcamp')
+    if (filter === 'all') return true
+    const evType = getEventType(ev)
+    if (filter === 'workshops') return evType === 'workshop'
+    if (filter === 'bootcamps') return evType === 'bootcamp'
+    if (filter === 'news') return evType === 'news'
+    if (filter === 'unclassified') return evType === 'unclassified'
     return true
   })
 
   // Keep active index within bounds of filtered list
-  const currentEvents = filteredEvents.length > 0 ? filteredEvents : events
-  const safeActiveIndex = Math.min(Math.max(0, activeIndex), Math.max(0, currentEvents.length - 1))
-  const currentEvent = currentEvents[safeActiveIndex]
+  const currentEvents = filteredEvents
+  const safeActiveIndex =
+    currentEvents.length > 0 ? Math.min(Math.max(0, activeIndex), currentEvents.length - 1) : 0
+  const currentEvent = currentEvents.length > 0 ? currentEvents[safeActiveIndex] : null
 
   const nextEvent = () => {
+    if (currentEvents.length <= 1) return
     setActiveIndex((prev) => (prev < currentEvents.length - 1 ? prev + 1 : 0))
   }
 
   const prevEvent = () => {
+    if (currentEvents.length <= 1) return
     setActiveIndex((prev) => (prev > 0 ? prev - 1 : currentEvents.length - 1))
   }
 
@@ -325,38 +345,20 @@ export default function Events() {
           {/* Eyebrow */}
           <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white border border-slate-200/90 text-ink-heading text-xs font-semibold tracking-wider uppercase mb-3 shadow-xs">
             <Terminal size={14} weight="bold" className="text-accent-dark" />
-            <span>Curriculum & Archive</span>
+            <span>{t('events.eyebrow')}</span>
           </div>
 
           {/* Headline with Site Blue Hand-Drawn Brush Underline */}
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold font-headline text-ink-heading tracking-tight mb-4">
-            Workshops &{' '}
-            <span className="relative inline-block text-ink-heading">
-              <span>Bootcamps</span>
-              {/* Organic brush curve in site blue */}
-              <svg
-                className="absolute -bottom-2.5 left-0 w-full h-3.5 text-accent-dark overflow-visible"
-                viewBox="0 0 220 14"
-                fill="none"
-                preserveAspectRatio="none"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <path
-                  d="M4 9.5C50 4 110 3.5 216 8.5"
-                  stroke="currentColor"
-                  strokeWidth="5"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </span>
+            {t('events.title')}
           </h2>
 
           <p className="text-base sm:text-lg text-ink-body leading-relaxed max-w-2xl mx-auto">
-            Technical courses built and delivered by senior developers and club mentors. Real code. Real projects. Real skills.
+            {t('events.subheading')}
           </p>
 
           {/* Filter Pills */}
-          <div className="flex items-center justify-center gap-2 mt-6">
+          <div className="flex items-center justify-center gap-2 mt-6 flex-wrap">
             <button
               onClick={() => {
                 setFilter('all')
@@ -368,7 +370,7 @@ export default function Events() {
                   : 'bg-white text-ink-body border border-slate-200 hover:text-ink-heading hover:bg-slate-50'
               }`}
             >
-              All Events ({events.length})
+              {t('events.filter_all')} ({events.length})
             </button>
             <button
               onClick={() => {
@@ -381,7 +383,7 @@ export default function Events() {
                   : 'bg-white text-ink-body border border-slate-200 hover:text-ink-heading hover:bg-slate-50'
               }`}
             >
-              Workshops
+              {t('events.filter_workshops')}
             </button>
             <button
               onClick={() => {
@@ -394,7 +396,33 @@ export default function Events() {
                   : 'bg-white text-ink-body border border-slate-200 hover:text-ink-heading hover:bg-slate-50'
               }`}
             >
-              Bootcamps
+              {t('events.filter_bootcamps')}
+            </button>
+            <button
+              onClick={() => {
+                setFilter('news')
+                setActiveIndex(0)
+              }}
+              className={`text-xs font-semibold px-4 py-1.5 rounded-full transition-all duration-200 cursor-pointer ${
+                filter === 'news'
+                  ? 'bg-[#0e7490] text-white shadow-xs'
+                  : 'bg-white text-ink-body border border-slate-200 hover:text-ink-heading hover:bg-slate-50'
+              }`}
+            >
+              {t('events.filter_news', 'News')}
+            </button>
+            <button
+              onClick={() => {
+                setFilter('unclassified')
+                setActiveIndex(0)
+              }}
+              className={`text-xs font-semibold px-4 py-1.5 rounded-full transition-all duration-200 cursor-pointer ${
+                filter === 'unclassified'
+                  ? 'bg-[#0e7490] text-white shadow-xs'
+                  : 'bg-white text-ink-body border border-slate-200 hover:text-ink-heading hover:bg-slate-50'
+              }`}
+            >
+              {t('events.filter_unclassified', 'Unclassified')}
             </button>
           </div>
         </div>
@@ -403,7 +431,7 @@ export default function Events() {
         {loading ? (
           <div className="py-20 text-center text-ink-muted">
             <div className="inline-block w-8 h-8 border-2 border-accent-dark border-t-transparent rounded-full animate-spin mb-3" />
-            <p className="text-sm">Loading curriculum events...</p>
+            <p className="text-sm">{t('events.loading')}</p>
           </div>
         ) : currentEvents.length > 0 ? (
           <div>
@@ -430,6 +458,7 @@ export default function Events() {
                 {currentEvents.map((event, index) => {
                   const style = getCardStyle(index)
                   const isCurrent = index === safeActiveIndex
+                  const evType = getEventType(event)
                   const coverImage =
                     event.images && event.images.length > 0
                       ? event.images[0]
@@ -491,10 +520,23 @@ export default function Events() {
                         {/* Subtle dark gradient overlay at the bottom */}
                         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent pointer-events-none" />
 
-                        {/* Top Chip on Card */}
-                        <div className="absolute top-4 left-4 bg-white/90 backdrop-blur-md border border-white/60 px-3 py-1 rounded-full text-xs font-semibold text-ink-heading shadow-xs flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-accent" />
-                          <span>{formatFullDate(event.date)}</span>
+                        {/* Top Chips on Card */}
+                        <div className="absolute top-4 left-4 flex items-center gap-1.5 flex-wrap z-10">
+                          <div className="bg-white/95 backdrop-blur-md border border-white/60 px-3 py-1 rounded-full text-xs font-mono font-semibold text-ink-heading shadow-xs flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-full bg-accent" />
+                            <span>{event.date}</span>
+                          </div>
+                          <div className={`px-2.5 py-1 rounded-full text-[11px] font-mono font-bold shadow-xs backdrop-blur-md border ${
+                            evType === 'bootcamp'
+                              ? 'bg-purple-950/85 text-purple-200 border-purple-400/50'
+                              : evType === 'news'
+                              ? 'bg-emerald-950/85 text-emerald-200 border-emerald-400/50'
+                              : evType === 'workshop'
+                              ? 'bg-cyan-950/85 text-cyan-200 border-cyan-400/50'
+                              : 'bg-slate-900/85 text-slate-200 border-slate-400/50'
+                          }`}>
+                            <span>{t(`events.type_${evType}`, evType)}</span>
+                          </div>
                         </div>
 
                         {/* Bottom Info Card Container */}
@@ -518,15 +560,37 @@ export default function Events() {
                               <MapPin size={16} weight="bold" className="text-accent-dark" />
                               <span>{event.location || 'Faculty of MIT'}</span>
                             </div>
-                            <div className="flex items-center gap-1.5">
-                              <Clock size={16} weight="bold" className="text-accent-dark" />
-                              <span>
-                                {event.duration_days
-                                  ? event.duration_days === 1
-                                    ? '1 Day Session'
-                                    : `${event.duration_days} Days Bootcamp`
-                                  : 'Interactive Lab'}
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-bold border uppercase tracking-wider ${
+                                evType === 'bootcamp'
+                                  ? 'bg-purple-50 text-purple-700 border-purple-200'
+                                  : evType === 'news'
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : evType === 'workshop'
+                                  ? 'bg-cyan-50 text-cyan-700 border-cyan-200'
+                                  : 'bg-slate-100 text-slate-600 border-slate-200'
+                              }`}>
+                                {t(`events.type_${evType}`, evType)}
                               </span>
+                              {event.status === 'started' && (
+                                <span className="inline-flex items-center gap-1 text-amber-900 font-mono text-[10px] bg-amber-100 px-2 py-0.5 rounded-full border border-amber-300 font-bold animate-pulse">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                                  <span>{t('spotlight.started', 'Started')}</span>
+                                </span>
+                              )}
+                              {event.status === 'upcoming' && event.start_time && (
+                                <span className="inline-flex items-center gap-1 text-[#0e7490] font-mono text-[11px] bg-cyan-50 px-2 py-0.5 rounded-md border border-cyan-200/60 font-semibold">
+                                  <Clock size={12} weight="bold" />
+                                  <span>{t('spotlight.starts', 'Starts')} {event.start_time}</span>
+                                </span>
+                              )}
+                              {Boolean(event.duration_days && event.duration_days > 0) && (
+                                <span className="text-slate-500 font-mono text-[11px]">
+                                  {event.duration_days === 1
+                                    ? `· 1 ${t('events.days', 'Day')}`
+                                    : `· ${event.duration_days} ${t('events.days', 'Days')}`}
+                                </span>
+                              )}
                             </div>
                           </div>
 
@@ -543,7 +607,7 @@ export default function Events() {
                             }}
                             className="w-full py-2 px-3 rounded-xl bg-slate-50 hover:bg-[#0e7490] text-[#0e1e2e] hover:text-white border border-slate-200 hover:border-[#0e7490] text-xs font-semibold flex items-center justify-center gap-2 transition-all group/btn shadow-xs cursor-pointer"
                           >
-                            <span>View Details & Photo Archive</span>
+                            <span>{t('events.view_details')}</span>
                             <ArrowRight
                               size={14}
                               weight="bold"
@@ -653,8 +717,26 @@ export default function Events() {
             </div>
           </div>
         ) : (
-          <div className="p-10 rounded-2xl bg-white border border-slate-200 text-center text-ink-muted shadow-xs">
-            <p>No events found for this filter category.</p>
+          <div className="py-16 px-6 max-w-xl mx-auto rounded-3xl bg-slate-50/80 border border-slate-200 text-center shadow-xs">
+            <div className="w-14 h-14 rounded-2xl bg-white border border-slate-200 flex items-center justify-center text-accent-dark mx-auto mb-4 shadow-2xs">
+              <Sparkle size={26} weight="duotone" />
+            </div>
+            <p className="font-headline font-bold text-lg text-slate-800 mb-2">
+              {filter === 'news'
+                ? t('events.no_news', 'No news yet to display here')
+                : filter === 'workshops'
+                ? t('events.no_workshops', 'No workshops found yet.')
+                : filter === 'bootcamps'
+                ? t('events.no_bootcamps', 'No bootcamps found yet.')
+                : filter === 'unclassified'
+                ? t('events.no_unclassified', 'No unclassified events found.')
+                : t('events.no_results', 'No matching sessions found')}
+            </p>
+            <p className="text-xs text-slate-500 font-mono">
+              {filter === 'news'
+                ? t('events.no_news_sub', 'Check back soon for new club announcements and curriculum updates.')
+                : t('events.try_adjusting', 'Try adjusting your search query or filter selection.')}
+            </p>
           </div>
         )}
       </div>
@@ -688,24 +770,54 @@ export default function Events() {
 
               {/* Modal Header */}
               <div className="mb-6 pr-10">
-                <span className="inline-block bg-accent/20 border border-accent/40 text-accent-dark font-semibold text-xs rounded-full py-0.5 px-3 mb-2">
-                  Curriculum Record
-                </span>
+                <div className="flex items-center gap-2 mb-2 flex-wrap">
+                  <span className="inline-block bg-accent/20 border border-accent/40 text-accent-dark font-semibold text-xs rounded-full py-0.5 px-3">
+                    {t('events.badge_record', 'Curriculum Record')}
+                  </span>
+                  <span className={`inline-block font-semibold text-xs rounded-full py-0.5 px-3 border ${
+                    getEventType(selectedEvent) === 'bootcamp'
+                      ? 'bg-purple-100 text-purple-800 border-purple-200'
+                      : getEventType(selectedEvent) === 'news'
+                      ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                      : getEventType(selectedEvent) === 'workshop'
+                      ? 'bg-cyan-100 text-cyan-800 border-cyan-200'
+                      : 'bg-slate-100 text-slate-700 border-slate-200'
+                  }`}>
+                    {t(`events.type_${getEventType(selectedEvent)}`, getEventType(selectedEvent))}
+                  </span>
+                </div>
+
                 <h3 className="text-2xl sm:text-3xl font-bold font-headline text-ink-heading mb-3">
                   {selectedEvent.title}
                 </h3>
 
                 <div className="flex flex-wrap gap-2 text-xs">
+                  {selectedEvent.status === 'started' && (
+                    <div className="flex items-center gap-1.5 bg-amber-100 border border-amber-300 px-3 py-1.5 rounded-lg text-amber-900 font-bold font-mono shadow-2xs">
+                      <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                      <span>{t('spotlight.started', 'Started · In Progress')}</span>
+                    </div>
+                  )}
+
                   <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg text-ink-heading font-medium">
                     <CalendarBlank size={15} className="text-accent-dark" />
                     <span>{formatFullDate(selectedEvent.date)}</span>
                   </div>
 
-                  {selectedEvent.duration_days && (
+                  {selectedEvent.status === 'upcoming' && selectedEvent.start_time && (
+                    <div className="flex items-center gap-1.5 bg-cyan-50 border border-cyan-200 px-3 py-1.5 rounded-lg text-[#0e7490] font-semibold font-mono">
+                      <Clock size={15} className="text-[#0e7490]" />
+                      <span>{t('spotlight.starts', 'Starts')} {selectedEvent.start_time}</span>
+                    </div>
+                  )}
+
+                  {Boolean(selectedEvent.duration_days && selectedEvent.duration_days > 0) && (
                     <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg text-ink-heading font-medium">
-                      <Clock size={15} className="text-accent-dark" />
                       <span>
-                        {selectedEvent.duration_days} {selectedEvent.duration_days === 1 ? 'day session' : 'days bootcamp'}
+                        {selectedEvent.duration_days}{' '}
+                        {selectedEvent.duration_days === 1
+                          ? t('events.day_session', 'Day Session')
+                          : t('events.days_bootcamp', 'Days Bootcamp')}
                       </span>
                     </div>
                   )}
@@ -722,7 +834,7 @@ export default function Events() {
               {/* Event Description */}
               <div className="bg-slate-50 rounded-xl border border-slate-200 p-5 mb-6 text-sm text-slate-700 leading-relaxed whitespace-pre-line shadow-xs">
                 <h2 className="text-xs uppercase tracking-wider text-ink-heading font-bold mb-3">
-                  About This Session
+                  {t('events.about_session')}
                 </h2>
                 <div className="space-y-4">
                   {selectedEvent.description.split('\n\n').map((paragraph, idx) => (
@@ -737,7 +849,7 @@ export default function Events() {
               {selectedEvent.images && selectedEvent.images.length > 0 && (
                 <div className="mb-6">
                   <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-heading mb-3">
-                    Photo Archive ({selectedEvent.images.length} photos)
+                    {t('events.photo_archive')} ({selectedEvent.images.length})
                   </h4>
                   <div className="rounded-xl overflow-hidden bg-slate-50 border border-slate-200 p-2">
                     <ImageCarousel images={selectedEvent.images} />
@@ -751,7 +863,7 @@ export default function Events() {
                   href={`/events/${selectedEvent.id}`}
                   className="text-accent-dark hover:underline text-xs inline-flex items-center gap-1 font-semibold"
                 >
-                  <span>Standalone page archive</span>
+                  <span>{t('events.standalone_page')}</span>
                   <ArrowSquareOut size={14} />
                 </Link>
 
@@ -759,7 +871,7 @@ export default function Events() {
                   onClick={() => setSelectedEvent(null)}
                   className="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-ink-heading text-xs font-semibold transition-colors cursor-pointer"
                 >
-                  Close
+                  {t('events.close_modal')}
                 </button>
               </div>
             </motion.div>

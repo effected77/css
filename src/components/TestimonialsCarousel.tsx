@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowLeft, ArrowRight } from '@phosphor-icons/react'
+import { useLanguage } from '@/context/LanguageContext'
 
 interface Testimonial {
   id: number
@@ -13,51 +14,51 @@ interface Testimonial {
   gradient: string
 }
 
-// Exactly the testimonials from copy.md with participant identities
-const testimonials: Testimonial[] = [
-  {
-    id: 1,
-    name: 'Mohamed A.',
-    role: 'Workshop Participant',
-    quote: 'Thank you for the course, and thank you for your efforts. It was truly special and hands-on.',
-    initials: 'MA',
-    gradient: 'from-blue-600 to-indigo-700',
-  },
-  {
-    id: 2,
-    name: 'Amina K.',
-    role: 'CS Undergrad Attendee',
-    quote: "I truly enjoyed the experience - it was incredible. We're already waiting for the next bootcamp.",
-    initials: 'AK',
-    gradient: 'from-teal-600 to-emerald-700',
-  },
-  {
-    id: 3,
-    name: 'Yacine B.',
-    role: 'Bootcamp Graduate',
-    quote: "The best thing I've ever joined. I picked up more practical knowledge in three days than in a full semester.",
-    initials: 'YB',
-    gradient: 'from-amber-600 to-orange-700',
-  },
-  {
-    id: 4,
-    name: 'Sarah M.',
-    role: 'Frontend Lab Attendee',
-    quote: 'The guidance was clear and the peer mentors were genuinely supportive. Already counting down to next term.',
-    initials: 'SM',
-    gradient: 'from-cyan-600 to-blue-700',
-  },
-  {
-    id: 5,
-    name: 'Walid T.',
-    role: 'Linux Session Participant',
-    quote: 'A hands-on coding experience that finally demystified Linux and system-level development for me.',
-    initials: 'WT',
-    gradient: 'from-purple-600 to-violet-800',
-  },
-]
-
 export default function TestimonialsCarousel() {
+  const { t } = useLanguage()
+
+  const testimonials: Testimonial[] = [
+    {
+      id: 1,
+      name: 'Mohamed A.',
+      role: t('testimonials.item1_role', 'Workshop Participant'),
+      quote: t('testimonials.item1_quote', 'Thank you for the course, and thank you for your efforts. It was truly special and hands-on.'),
+      initials: 'MA',
+      gradient: 'from-blue-600 to-indigo-700',
+    },
+    {
+      id: 2,
+      name: 'Amina K.',
+      role: t('testimonials.item2_role', 'CS Undergrad Attendee'),
+      quote: t('testimonials.item2_quote', "I truly enjoyed the experience - it was incredible. We're already waiting for the next bootcamp."),
+      initials: 'AK',
+      gradient: 'from-teal-600 to-emerald-700',
+    },
+    {
+      id: 3,
+      name: 'Yacine B.',
+      role: t('testimonials.item3_role', 'Bootcamp Graduate'),
+      quote: t('testimonials.item3_quote', "The best thing I've ever joined. I picked up more practical knowledge in three days than in a full semester."),
+      initials: 'YB',
+      gradient: 'from-amber-600 to-orange-700',
+    },
+    {
+      id: 4,
+      name: 'Sarah M.',
+      role: t('testimonials.item4_role', 'Frontend Lab Attendee'),
+      quote: t('testimonials.item4_quote', 'The guidance was clear and the peer mentors were genuinely supportive. Already counting down to next term.'),
+      initials: 'SM',
+      gradient: 'from-cyan-600 to-blue-700',
+    },
+    {
+      id: 5,
+      name: 'Walid T.',
+      role: t('testimonials.item5_role', 'Linux Session Participant'),
+      quote: t('testimonials.item5_quote', 'A hands-on coding experience that finally demystified Linux and system-level development for me.'),
+      initials: 'WT',
+      gradient: 'from-purple-600 to-violet-800',
+    },
+  ]
   const trackRef = useRef<HTMLDivElement>(null)
   const [canScrollLeft, setCanScrollLeft] = useState(false)
   const [canScrollRight, setCanScrollRight] = useState(true)
@@ -118,9 +119,9 @@ export default function TestimonialsCarousel() {
             className="text-3xl sm:text-4xl md:text-5xl font-bold font-headline tracking-tight mb-4"
             style={{ color: '#0e1e2e' }}
           >
-            Participant{' '}
+            {t('testimonials.title_part1', 'Participant')}{' '}
             <span className="relative inline-block" style={{ color: '#0e1e2e' }}>
-              <span>Voices</span>
+              <span>{t('testimonials.title_part2', 'Voices')}</span>
               {/* Organic brush curve in site blue */}
               <svg
                 className="absolute -bottom-2.5 left-0 w-full h-3.5 text-accent-dark overflow-visible"
@@ -145,7 +146,7 @@ export default function TestimonialsCarousel() {
             transition={{ duration: 0.5, delay: 0.1 }}
             className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl mx-auto"
           >
-            Direct feedback from students who showed up, wrote code, and walked away with new skills.
+            {t('testimonials.subtitle', 'Direct feedback from students who showed up, wrote code, and walked away with new skills.')}
           </motion.p>
         </div>
 

@@ -1,14 +1,14 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import { List, X } from '@phosphor-icons/react'
 import logo from '@/assets/logo.png'
+import { useLanguage } from '@/context/LanguageContext'
 
-// Vector triangle chevrons matching Koyeb's technical typography (scaled up for high clarity)
 export const TriRight = ({ className = '' }: { className?: string }) => (
   <svg
     width="6"
@@ -35,21 +35,42 @@ export const TriLeft = ({ className = '' }: { className?: string }) => (
   </svg>
 )
 
-const menuItems = [
-  { href: '#home', label: 'HOME' },
-  { href: '#about', label: 'ABOUT' },
-  { href: '#testimonials', label: 'VOICES' },
-  { href: '#events', label: 'WORKSHOPS' },
-  { href: '#how-to-join', label: 'JOIN' },
-  { href: '#members', label: 'TEAM' },
-  { href: '#contact', label: 'CONTACT' },
-]
-
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const [activeItem, setActiveItem] = useState('#home')
   const pathname = usePathname()
+  const router = useRouter()
+  const { t, language, setLanguage } = useLanguage()
+
+  // Track logo clicks: 5 clicks in less than 3 seconds opens /admin
+  const logoClicksRef = useRef<number[]>([])
+
+  const handleLogoClick = (e: React.MouseEvent) => {
+    const now = Date.now()
+    // Keep only clicks from the last 3 seconds (3000ms)
+    logoClicksRef.current = logoClicksRef.current.filter((time) => now - time < 3000)
+    logoClicksRef.current.push(now)
+
+    if (logoClicksRef.current.length >= 5) {
+      e.preventDefault()
+      logoClicksRef.current = []
+      router.push('/admin')
+      return
+    }
+
+    handleNavClick(e as any, '#home')
+  }
+
+  const menuItems = [
+    { href: '#home', label: t('nav.home') },
+    { href: '#about', label: t('nav.about') },
+    { href: '#testimonials', label: t('nav.voices') },
+    { href: '#events', label: t('nav.workshops') },
+    { href: '#how-to-join', label: t('nav.join') },
+    { href: '#members', label: t('nav.team') },
+    { href: '#contact', label: t('nav.contact') },
+  ]
 
   useEffect(() => {
     const handleScroll = () => {
@@ -98,36 +119,37 @@ export default function Navbar() {
 
   return (
     <header
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 h-24 flex items-center ${
+      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 h-20 sm:h-24 flex items-center ${
         scrolled
           ? 'bg-[#f8fafc]/95 backdrop-blur-md border-b border-divider shadow-[0_4px_20px_rgba(14,30,46,0.05)]'
           : 'bg-transparent'
       }`}
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full flex items-center justify-between">
-        {/* Brand */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full flex items-center justify-between gap-3">
+        {/* Brand with New Official Logo & Secret 5-Click Admin trigger */}
         <Link
           href="/#home"
-          onClick={(e) => handleNavClick(e, '#home')}
+          onClick={handleLogoClick}
           className="flex items-center gap-3 group focus:outline-none shrink-0"
+          title="CSSC"
         >
-          <div className="relative w-10 h-10 rounded-xl overflow-hidden bg-[#0e1e2e] border border-slate-700/80 p-1.5 flex items-center justify-center shadow-xs transition-transform group-hover:scale-105">
+          <div className="relative w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center transition-transform duration-200 group-hover:scale-105 active:scale-95 drop-shadow-sm rounded-2xl overflow-hidden">
             <Image
               src={logo}
-              alt="CSSC Club Emblem"
-              width={30}
-              height={30}
-              className="object-contain"
+              alt="CSS Club Saida Logo"
+              width={56}
+              height={56}
+              className="object-contain w-full h-full pointer-events-none rounded-2xl"
               priority
             />
           </div>
-          <span className="font-headline font-extrabold text-2xl tracking-tight text-ink-heading group-hover:text-accent-dark transition-colors leading-none">
+          <span className="font-headline font-extrabold text-2xl sm:text-3xl tracking-tight text-ink-heading group-hover:text-accent-dark transition-colors leading-none select-none">
             CSSC
           </span>
         </Link>
 
-        {/* Center Nav Bar: Bigger, Crisp White Surface, Site Colors (NO cement grey) */}
-        <nav className="hidden lg:flex items-center bg-white/95 backdrop-blur-md border border-slate-200 shadow-[0_4px_18px_rgba(14,30,46,0.06)] px-6 py-2.5 rounded-xl gap-2 xl:gap-3">
+        {/* Center Navigation Bar */}
+        <nav className="hidden lg:flex items-center bg-white/95 backdrop-blur-md border border-slate-200 shadow-[0_4px_18px_rgba(14,30,46,0.06)] px-4 py-2 rounded-xl gap-1.5 xl:gap-2">
           {menuItems.map((item) => {
             const isActive = activeItem === item.href
             const destination = pathname === '/' ? item.href : `/${item.href}`
@@ -137,7 +159,7 @@ export default function Navbar() {
                 key={item.href}
                 href={destination}
                 onClick={(e) => handleNavClick(e, item.href)}
-                className={`font-mono text-xs sm:text-[13px] tracking-wider uppercase px-3 py-1.5 rounded-lg transition-all duration-150 relative ${
+                className={`font-mono text-xs tracking-wider uppercase px-2.5 py-1.5 rounded-lg transition-all duration-150 relative whitespace-nowrap ${
                   isActive
                     ? 'text-[#0e7490] bg-[#ecfeff] font-bold border border-[#5ce1e6]/40 shadow-2xs'
                     : 'text-[#334155] font-semibold hover:text-[#0e7490] hover:bg-slate-50'
@@ -149,29 +171,53 @@ export default function Navbar() {
           })}
         </nav>
 
-        {/* Right Actions: Bigger Koyeb Buttons with Arrow-Slide & Color-Shift Hover */}
-        <div className="hidden sm:flex items-center gap-6 shrink-0">
-          {/* Secondary CTA: ▸ LOGIN ◂ */}
-          <a
-            href="#events"
-            onClick={(e) => handleNavClick(e, '#events')}
-            className="group inline-flex items-center gap-2 font-mono text-xs sm:text-[13px] font-bold tracking-wider uppercase text-[#0e1e2e] hover:text-[#0e7490] transition-colors py-2.5 px-2 focus:outline-none"
-          >
-            <TriRight className="group-hover:translate-x-1.5 text-current" />
-            <span>LOGIN</span>
-            <TriLeft className="group-hover:-translate-x-1.5 text-current" />
-          </a>
+        {/* Right Actions: Clean Language Switcher + Join Button (No Admin button visible) */}
+        <div className="hidden sm:flex items-center gap-3 shrink-0">
+          {/* Language Switcher (EN / FR / AR) */}
+          <div className="flex items-center bg-white border border-slate-200 rounded-lg p-0.5 shadow-2xs font-mono">
+            <button
+              onClick={() => setLanguage('en')}
+              className={`px-2 py-1 rounded-md text-[11px] font-bold transition-all ${
+                language === 'en'
+                  ? 'bg-[#0e7490] text-white shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+              title="English (Main)"
+            >
+              EN
+            </button>
+            <button
+              onClick={() => setLanguage('fr')}
+              className={`px-2 py-1 rounded-md text-[11px] font-bold transition-all ${
+                language === 'fr'
+                  ? 'bg-[#0e7490] text-white shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+              title="Français"
+            >
+              FR
+            </button>
+            <button
+              onClick={() => setLanguage('ar')}
+              className={`px-2 py-1 rounded-md text-[11px] font-bold transition-all font-sans ${
+                language === 'ar'
+                  ? 'bg-[#0e7490] text-white shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+              title="العربية"
+            >
+              عربي
+            </button>
+          </div>
 
-          {/* Primary CTA: ▸ SIGN UP with 3D Keycap Lip and Arrow-Slide Hover */}
-          <a
-            href="https://docs.google.com/forms/d/e/1FAIpQLSd2JB1OztqhZwcmgAgoIq86eYSCr-njZRh2uiLf9UAF8qFKgA/viewform?usp=sharing&ouid=102924203214461623036"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group inline-flex items-center gap-2.5 bg-[#1c1c1e] text-[#f4f4f5] hover:text-[#5ce1e6] font-mono text-xs sm:text-[13px] font-bold tracking-wider uppercase px-6 py-3 rounded-xl border-t border-white/20 border-x border-white/10 shadow-[0_4px_0_0_#000000] active:translate-y-[2px] active:shadow-[0_2px_0_0_#000000] transition-all focus:outline-none"
+          {/* Primary CTA: SIGN UP */}
+          <Link
+            href="/join"
+            className="group inline-flex items-center gap-2 bg-[#1c1c1e] text-[#f4f4f5] hover:text-[#5ce1e6] font-mono text-xs font-bold tracking-wider uppercase px-4 py-2.5 rounded-xl border-t border-white/20 border-x border-white/10 shadow-[0_4px_0_0_#000000] active:translate-y-[2px] active:shadow-[0_2px_0_0_#000000] transition-all focus:outline-none whitespace-nowrap cursor-pointer"
           >
-            <TriRight className="group-hover:translate-x-1.5 text-current" />
-            <span>SIGN UP</span>
-          </a>
+            <TriRight className="group-hover:translate-x-1 text-current" />
+            <span>{t('hero.join_club')}</span>
+          </Link>
         </div>
 
         {/* Mobile Hamburger Button */}
@@ -192,8 +238,39 @@ export default function Navbar() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.2 }}
-            className="lg:hidden absolute top-24 left-0 right-0 bg-white border-b border-divider shadow-2xl px-6 py-6 space-y-2 z-50"
+            className="lg:hidden absolute top-20 sm:top-24 left-0 right-0 bg-white border-b border-divider shadow-2xl px-6 py-6 space-y-2 z-50 max-h-[80vh] overflow-y-auto"
           >
+            {/* Language Selector in Mobile Drawer */}
+            <div className="flex items-center justify-between pb-3 mb-2 border-b border-slate-100">
+              <span className="font-mono text-xs font-bold text-slate-500 uppercase">Language / اللغة</span>
+              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
+                <button
+                  onClick={() => setLanguage('en')}
+                  className={`px-2.5 py-1 text-xs rounded-md font-bold ${
+                    language === 'en' ? 'bg-[#0e7490] text-white shadow-xs' : 'text-slate-600'
+                  }`}
+                >
+                  EN
+                </button>
+                <button
+                  onClick={() => setLanguage('fr')}
+                  className={`px-2.5 py-1 text-xs rounded-md font-bold ${
+                    language === 'fr' ? 'bg-[#0e7490] text-white shadow-xs' : 'text-slate-600'
+                  }`}
+                >
+                  FR
+                </button>
+                <button
+                  onClick={() => setLanguage('ar')}
+                  className={`px-2.5 py-1 text-xs rounded-md font-bold ${
+                    language === 'ar' ? 'bg-[#0e7490] text-white shadow-xs' : 'text-slate-600'
+                  }`}
+                >
+                  عربي
+                </button>
+              </div>
+            </div>
+
             {menuItems.map((item) => {
               const isActive = activeItem === item.href
               const destination = pathname === '/' ? item.href : `/${item.href}`
@@ -213,27 +290,15 @@ export default function Navbar() {
                 </Link>
               )
             })}
-            <div className="pt-4 border-t border-divider flex flex-col gap-3">
-              <a
-                href="#events"
-                onClick={(e) => handleNavClick(e, '#events')}
-                className="group w-full inline-flex items-center justify-center gap-2 py-3 font-mono text-xs sm:text-sm font-bold tracking-wider uppercase text-ink-heading hover:text-accent-dark border border-divider rounded-xl hover:bg-slate-50 transition-colors"
-              >
-                <TriRight className="group-hover:translate-x-1.5 text-current" />
-                <span>LOGIN</span>
-                <TriLeft className="group-hover:-translate-x-1.5 text-current" />
-              </a>
 
-              <a
-                href="https://docs.google.com/forms/d/e/1FAIpQLSd2JB1OztqhZwcmgAgoIq86eYSCr-njZRh2uiLf9UAF8qFKgA/viewform?usp=sharing&ouid=102924203214461623036"
-                target="_blank"
-                rel="noopener noreferrer"
+            <div className="pt-4 border-t border-divider flex flex-col gap-2.5">
+              <Link
+                href="/join"
                 onClick={() => setIsOpen(false)}
-                className="group w-full inline-flex items-center justify-center gap-2.5 bg-[#1c1c1e] text-[#f4f4f5] hover:text-[#5ce1e6] font-mono text-xs sm:text-sm font-bold tracking-wider uppercase py-3.5 rounded-xl shadow-[0_4px_0_0_#000000] active:translate-y-[2px] active:shadow-[0_2px_0_0_#000000] transition-all"
+                className="w-full inline-flex items-center justify-center gap-2.5 bg-[#1c1c1e] text-[#f4f4f5] font-mono text-xs sm:text-sm font-bold tracking-wider uppercase py-3 rounded-xl border-t border-white/20 shadow-md cursor-pointer"
               >
-                <TriRight className="group-hover:translate-x-1.5 text-current" />
-                <span>SIGN UP</span>
-              </a>
+                <span>{t('hero.join_club')}</span>
+              </Link>
             </div>
           </motion.div>
         )}

@@ -1,0 +1,3674 @@
+'use client'
+
+import { useState, useEffect } from 'react'
+import Link from 'next/link'
+import Image from 'next/image'
+import logo from '@/assets/logo.png'
+import { isValidStrictTime } from '@/utils/algiersTime'
+import {
+  CalendarBlank,
+  Users,
+  ShieldCheck,
+  Plus,
+  Trash,
+  PencilSimple,
+  SignOut,
+  LockKey,
+  User,
+  CheckCircle,
+  Clock,
+  Sparkle,
+  ArrowSquareOut,
+  WarningCircle,
+  MagnifyingGlass,
+  ArrowLeft,
+  X,
+  Buildings,
+  UploadSimple,
+  Image as ImageIcon,
+  Copy,
+  Check,
+  Link as LinkIcon,
+  GraduationCap,
+  EnvelopeSimple,
+  UserPlus,
+  UsersThree,
+  Lightning,
+  Trophy,
+  ChatText,
+  Eye,
+  EyeSlash,
+  Timer,
+  Question,
+  Medal,
+  Phone,
+  ToggleLeft,
+  ToggleRight,
+  FolderUser,
+} from '@phosphor-icons/react'
+
+// ─── Quiz & Messaging & Recruitment Types ─────────────────────────
+interface QuizQuestion {
+  id: string
+  question: string
+  options: string[]
+  correct_answer: number
+  points?: number
+}
+
+interface QuizParticipant {
+  id: string
+  name: string
+  score: number
+  correct_count: number
+  total_questions: number
+  total_time_seconds: number
+  completed_at: string
+  rank?: number
+}
+
+interface QuizItem {
+  id: string
+  title: string
+  description: string
+  time_per_question: number
+  time_between_questions: number
+  state: 'closed' | 'waiting' | 'started' | 'finished' | 'winners'
+  is_active: boolean
+  created_at: string
+  question_count?: number
+  registered_count?: number
+  participant_count?: number
+  winners_revealed?: boolean
+  questions?: QuizQuestion[]
+  participants?: QuizParticipant[]
+  registered_players?: { id: string; name: string }[]
+}
+
+interface ContactMessage {
+  id: string
+  name: string
+  email: string
+  message: string
+  created_at: string
+  read: boolean
+}
+
+interface RecruitmentApp {
+  id: string
+  full_name: string
+  degree: string
+  email: string
+  phone?: string
+  bio?: string
+  interests?: string
+  motivation?: string
+  portfolio?: string
+  created_at: string
+}
+
+interface EventParticipant {
+  id: string
+  name: string
+  degree: string
+  email: string
+  registered_at: string
+}
+
+interface EventItem {
+  id: string
+  title: string
+  date: string
+  start_time?: string
+  duration_days?: number
+  location: string
+  description: string
+  folder?: string
+  status?: 'upcoming' | 'started' | 'completed'
+  type?: 'workshop' | 'bootcamp' | 'news' | 'unclassified'
+  images?: string[]
+  registration_enabled?: boolean
+  registered_participants?: EventParticipant[]
+  registered_participant_count?: number
+}
+
+interface MemberItem {
+  id: number
+  name: string
+  email: string
+  position?: string
+  postion?: string
+  description: string
+  image?: string
+}
+
+const AVAILABLE_EVENT_FOLDERS = [
+  { label: 'Welcome Day (2024-11-04)', value: 'welcome_day_2024_11_04' },
+  { label: 'Linux Installation (2024-11-07)', value: 'linux_install_2024_11_07' },
+  { label: 'Linux Basics (2024-12-05)', value: 'linux_intro_2024_12_05' },
+  { label: 'C Language Workshop (2024-12-12)', value: 'c_workshop_2024_12_12' },
+  { label: 'Frontend Bootcamp (2025-01-21)', value: 'web_template_2025_01_21' },
+  { label: 'Django Bootcamp (2025-04-15)', value: 'django_bootcamp_2025_04_15' },
+  { label: 'Git & GitHub / Upcoming (upcomingevent)', value: 'upcomingevent' },
+]
+
+export default function AdminPage() {
+  const [isAuthenticated, setIsAuthenticated] = useState(false)
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [loginError, setLoginError] = useState('')
+  const [isLoggingIn, setIsLoggingIn] = useState(false)
+
+  const [activeTab, setActiveTab] = useState<'events' | 'members' | 'overview' | 'quizzes' | 'messages' | 'recruitment'>('overview')
+
+  // ─── Quiz state ───────────────────────────────────────────────
+  const [quizzes, setQuizzes] = useState<QuizItem[]>([])
+  const [loadingQuizzes, setLoadingQuizzes] = useState(false)
+  const [showQuizModal, setShowQuizModal] = useState(false)
+  const [editingQuiz, setEditingQuiz] = useState<QuizItem | null>(null)
+  const [quizForm, setQuizForm] = useState({
+    title: '',
+    description: '',
+    time_per_question: 20,
+    time_between_questions: 5,
+  })
+  const [quizQuestions, setQuizQuestions] = useState<Omit<QuizQuestion, 'id' | 'points'>[]>([
+    { question: '', options: ['', '', '', ''], correct_answer: 0 },
+  ])
+  const [savingQuiz, setSavingQuiz] = useState(false)
+  const [copiedQuizLink, setCopiedQuizLink] = useState<string | null>(null)
+  const [showLeaderboard, setShowLeaderboard] = useState<string | null>(null)
+  const [leaderboardData, setLeaderboardData] = useState<{
+    id: string
+    title: string
+    state: string
+    winners_revealed: boolean
+    participants: QuizParticipant[]
+  } | null>(null)
+  const [loadingLeaderboard, setLoadingLeaderboard] = useState(false)
+
+  // ─── Messages state ───────────────────────────────────────────
+  const [messages, setMessages] = useState<ContactMessage[]>([])
+  const [loadingMessages, setLoadingMessages] = useState(false)
+  const [expandedMessage, setExpandedMessage] = useState<string | null>(null)
+  const [unreadCount, setUnreadCount] = useState(0)
+
+  // ─── Recruitment state ─────────────────────────────────────────
+  const [recruitmentOpen, setRecruitmentOpen] = useState(true)
+  const [applications, setApplications] = useState<RecruitmentApp[]>([])
+  const [loadingRecruitment, setLoadingRecruitment] = useState(false)
+  const [togglingRecruitment, setTogglingRecruitment] = useState(false)
+  const [searchApplication, setSearchApplication] = useState('')
+  const [selectedApplicant, setSelectedApplicant] = useState<RecruitmentApp | null>(null)
+
+  const [events, setEvents] = useState<EventItem[]>([])
+  const [members, setMembers] = useState<MemberItem[]>([])
+  const [loading, setLoading] = useState(true)
+  const [actionMessage, setActionMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null)
+
+  // Modals state
+  const [showEventModal, setShowEventModal] = useState(false)
+  const [editingEvent, setEditingEvent] = useState<EventItem | null>(null)
+  const [eventForm, setEventForm] = useState({
+    title: '',
+    date: new Date().toISOString().split('T')[0],
+    has_start_time: false,
+    start_time: '10:00 AM',
+    duration_days: '' as number | string,
+    location: 'Faculty of MIT Rooms',
+    description: '',
+    folder: '',
+    status: 'upcoming' as 'upcoming' | 'started' | 'completed',
+    type: 'workshop' as 'workshop' | 'bootcamp' | 'news' | 'unclassified',
+    registration_enabled: false,
+  })
+  const [uploadingEventImg, setUploadingEventImg] = useState(false)
+  const [currentEventImages, setCurrentEventImages] = useState<string[]>([])
+  const [deletingImage, setDeletingImage] = useState<string | null>(null)
+
+  // Event Inscription / Participants Modal State
+  const [selectedEventForParticipants, setSelectedEventForParticipants] = useState<EventItem | null>(null)
+  const [showParticipantsModal, setShowParticipantsModal] = useState(false)
+  const [participantsList, setParticipantsList] = useState<EventParticipant[]>([])
+  const [loadingParticipants, setLoadingParticipants] = useState(false)
+  const [copiedLink, setCopiedLink] = useState(false)
+  const [searchParticipant, setSearchParticipant] = useState('')
+  const [showAddParticipantForm, setShowAddParticipantForm] = useState(false)
+  const [newParticipantForm, setNewParticipantForm] = useState({
+    name: '',
+    degree: '',
+    email: '',
+  })
+  const [addingParticipant, setAddingParticipant] = useState(false)
+
+  const [showMemberModal, setShowMemberModal] = useState(false)
+  const [editingMember, setEditingMember] = useState<MemberItem | null>(null)
+  const [memberForm, setMemberForm] = useState({
+    name: '',
+    email: '',
+    position: 'CSS Member',
+    description: '',
+    image: '',
+  })
+  const [uploadingMemberImg, setUploadingMemberImg] = useState(false)
+
+  const [searchEvent, setSearchEvent] = useState('')
+  const [searchMember, setSearchMember] = useState('')
+  const [eventFilter, setEventFilter] = useState<'all' | 'upcoming' | 'started' | 'completed'>('all')
+  const [eventTypeFilter, setEventTypeFilter] = useState<'all' | 'workshop' | 'bootcamp' | 'news' | 'unclassified'>('all')
+
+  // Validate the server-side session on mount; the HTTP-only cookie never enters browser storage.
+  useEffect(() => {
+    let active = true
+    fetch('/api/admin/auth', { cache: 'no-store' })
+      .then((res) => { if (active) setIsAuthenticated(res.ok) })
+      .catch(() => { if (active) setIsAuthenticated(false) })
+    return () => { active = false }
+  }, [])
+
+  // Fetch events and members
+  const fetchData = async () => {
+    setLoading(true)
+    try {
+      const [resEv, resMem] = await Promise.all([
+        fetch('/api/events'),
+        fetch('/api/members'),
+      ])
+      if (resEv.ok) {
+        const evData = await resEv.json()
+        if (Array.isArray(evData)) setEvents(evData)
+      }
+      if (resMem.ok) {
+        const memData = await resMem.json()
+        if (Array.isArray(memData)) setMembers(memData)
+      }
+    } catch (e) {
+      console.error('Failed to load admin data:', e)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      fetchData()
+    }
+  }, [isAuthenticated])
+
+  const showNotification = (text: string, type: 'success' | 'error' = 'success') => {
+    setActionMessage({ text, type })
+    setTimeout(() => setActionMessage(null), 4000)
+  }
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLoginError('')
+    setIsLoggingIn(true)
+    try {
+      const res = await fetch('/api/admin/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      })
+      const data = await res.json()
+      if (res.ok && data.success) {
+        setIsAuthenticated(true)
+      } else {
+        setLoginError(data.error || 'Authentication failed. Please verify credentials.')
+      }
+    } catch (e) {
+      setLoginError('Network or server error while authenticating.')
+    } finally {
+      setIsLoggingIn(false)
+    }
+  }
+
+  const handleLogout = async () => {
+    await fetch('/api/admin/auth', { method: 'DELETE' }).catch(() => undefined)
+    setIsAuthenticated(false)
+  }
+
+  // ─── Quiz Handlers ───────────────────────────────────────────────
+  const fetchQuizzes = async (silent = false) => {
+    if (!silent) setLoadingQuizzes(true)
+    try {
+      const res = await fetch('/api/quizzes')
+      if (res.ok) {
+        const data = await res.json()
+        setQuizzes(Array.isArray(data) ? data : [])
+      }
+    } catch { /* ignore */ } finally {
+      if (!silent) setLoadingQuizzes(false)
+    }
+  }
+
+  // ─── Messages Handlers ───────────────────────────────────────────
+  const fetchMessages = async () => {
+    setLoadingMessages(true)
+    try {
+      const res = await fetch('/api/messages')
+      if (res.ok) {
+        const data = await res.json()
+        setMessages(data.messages || [])
+        setUnreadCount(data.unread || 0)
+      }
+    } catch { /* ignore */ } finally {
+      setLoadingMessages(false)
+    }
+  }
+
+  // ─── Recruitment Handlers ─────────────────────────────────────────
+  const fetchRecruitment = async () => {
+    setLoadingRecruitment(true)
+    try {
+      const res = await fetch('/api/recruitment?admin=true')
+      if (res.ok) {
+        const data = await res.json()
+        setRecruitmentOpen(Boolean(data.is_open))
+        setApplications(Array.isArray(data.applications) ? data.applications : [])
+      }
+    } catch { /* ignore */ } finally {
+      setLoadingRecruitment(false)
+    }
+  }
+
+  useEffect(() => {
+    if (isAuthenticated && activeTab === 'quizzes') {
+      void fetchQuizzes()
+      const refreshTimer = window.setInterval(() => {
+        void fetchQuizzes(true)
+        if (showLeaderboard) {
+          void fetch(`/api/quizzes/${showLeaderboard}`, { cache: 'no-store' })
+            .then((res) => res.ok ? res.json() : null)
+            .then((data) => {
+              if (data) setLeaderboardData({
+                id: showLeaderboard,
+                title: data.title,
+                state: data.state,
+                winners_revealed: Boolean(data.winners_revealed),
+                participants: data.participants || [],
+              })
+            })
+            .catch(() => undefined)
+        }
+      }, 3000)
+      return () => window.clearInterval(refreshTimer)
+    }
+    if (activeTab === 'messages') fetchMessages()
+    if (activeTab === 'recruitment') fetchRecruitment()
+  }, [activeTab, isAuthenticated, showLeaderboard]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleToggleRecruitment = async () => {
+    setTogglingRecruitment(true)
+    try {
+      const res = await fetch('/api/recruitment', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_open: !recruitmentOpen }),
+      })
+      const data = await res.json()
+      if (res.ok) {
+        setRecruitmentOpen(data.is_open)
+        showNotification(`Recruitment registration is now ${data.is_open ? 'OPEN' : 'CLOSED'}`)
+      } else {
+        showNotification('Failed to update recruitment state', 'error')
+      }
+    } catch {
+      showNotification('Error updating recruitment state', 'error')
+    } finally {
+      setTogglingRecruitment(false)
+    }
+  }
+
+  const handleDeleteApplication = async (id: string) => {
+    if (!confirm('Are you sure you want to remove this applicant?')) return
+    try {
+      const res = await fetch(`/api/recruitment?id=${encodeURIComponent(id)}`, { method: 'DELETE' })
+      if (res.ok) {
+        setApplications((prev) => prev.filter((a) => a.id !== id))
+        showNotification('Applicant removed.')
+      } else {
+        showNotification('Failed to delete applicant', 'error')
+      }
+    } catch {
+      showNotification('Error deleting applicant', 'error')
+    }
+  }
+
+  const openNewQuizModal = () => {
+    setEditingQuiz(null)
+    setQuizForm({ title: '', description: '', time_per_question: 20, time_between_questions: 5 })
+    setQuizQuestions([{ question: '', options: ['', '', '', ''], correct_answer: 0 }])
+    setShowQuizModal(true)
+  }
+
+  const openEditQuizModal = async (quiz: QuizItem) => {
+    try {
+      const res = await fetch(`/api/quizzes/${quiz.id}`)
+      if (res.ok) {
+        const full = await res.json()
+        setEditingQuiz(full)
+        setQuizForm({
+          title: full.title,
+          description: full.description,
+          time_per_question: full.time_per_question,
+          time_between_questions: full.time_between_questions ?? 5,
+        })
+        setQuizQuestions(
+          (full.questions || []).map((q: QuizQuestion) => ({
+            question: q.question,
+            options: q.options.length >= 4 ? q.options : [...q.options, ...['', '', '', '']].slice(0, 4),
+            correct_answer: q.correct_answer,
+          }))
+        )
+        setShowQuizModal(true)
+      }
+    } catch {
+      showNotification('Error loading quiz for editing', 'error')
+    }
+  }
+
+  const addQuestion = () => {
+    setQuizQuestions((prev) => [...prev, { question: '', options: ['', '', '', ''], correct_answer: 0 }])
+  }
+
+  const removeQuestion = (idx: number) => {
+    setQuizQuestions((prev) => prev.filter((_, i) => i !== idx))
+  }
+
+  const updateQuestion = (idx: number, field: string, value: string | number) => {
+    setQuizQuestions((prev) => prev.map((q, i) => (i === idx ? { ...q, [field]: value } : q)))
+  }
+
+  const updateOption = (qIdx: number, optIdx: number, value: string) => {
+    setQuizQuestions((prev) =>
+      prev.map((q, i) => {
+        if (i !== qIdx) return q
+        const newOpts = [...q.options]
+        newOpts[optIdx] = value
+        return { ...q, options: newOpts }
+      })
+    )
+  }
+
+  const handleSaveQuiz = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!quizForm.title.trim()) {
+      showNotification('Quiz title is required', 'error')
+      return
+    }
+    const validQs = quizQuestions.filter((q) => q.question.trim() && q.options.filter((o) => o.trim()).length >= 2)
+    if (validQs.length === 0) {
+      showNotification('At least one question with 2+ options is required', 'error')
+      return
+    }
+
+    setSavingQuiz(true)
+    try {
+      const payload = {
+        ...quizForm,
+        questions: validQs.map((q) => ({
+          ...q,
+          options: q.options.filter((o) => o.trim()),
+        })),
+      }
+
+      let res: Response
+      if (editingQuiz) {
+        res = await fetch(`/api/quizzes/${editingQuiz.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        })
+      } else {
+        res = await fetch('/api/quizzes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        })
+      }
+
+      if (res.ok) {
+        showNotification(editingQuiz ? 'Quiz updated!' : 'Quiz created successfully!')
+        setShowQuizModal(false)
+        fetchQuizzes()
+      } else {
+        const err = await res.json()
+        showNotification(err.error || 'Failed to save quiz', 'error')
+      }
+    } catch {
+      showNotification('Error saving quiz', 'error')
+    } finally {
+      setSavingQuiz(false)
+    }
+  }
+
+  const handleDeleteQuiz = async (quiz: QuizItem) => {
+    if (!confirm(`Delete quiz "${quiz.title}"? This cannot be undone.`)) return
+    try {
+      const res = await fetch(`/api/quizzes/${quiz.id}`, { method: 'DELETE' })
+      if (res.ok) {
+        showNotification('Quiz deleted.')
+        fetchQuizzes()
+      } else {
+        showNotification('Failed to delete quiz', 'error')
+      }
+    } catch {
+      showNotification('Error deleting quiz', 'error')
+    }
+  }
+
+  const handleQuizSessionControl = async (quiz: QuizItem, action: string) => {
+    const labels: Record<string, string> = {
+      open_registration: 'lobby opened for registrations',
+      start: 'quiz started live for all waiting users',
+      finish: 'quiz concluded',
+      reveal_winners: 'winners and rankings revealed to participants',
+      reset: 'lobby reset',
+      close: 'quiz closed',
+    }
+    try {
+      const res = await fetch(`/api/quizzes/${quiz.id}/session`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      })
+      if (res.ok) {
+        showNotification(`Quiz "${quiz.title}": ${labels[action] || action}!`)
+        fetchQuizzes()
+        if (showLeaderboard === quiz.id) {
+          openLeaderboard(quiz)
+        }
+      } else {
+        const err = await res.json()
+        showNotification(err.error || 'Failed to update quiz session', 'error')
+      }
+    } catch {
+      showNotification('Error controlling quiz session', 'error')
+    }
+  }
+
+  const handleCopyQuizLink = (quizId: string) => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : ''
+    const url = `${origin}/quiz/${quizId}`
+    navigator.clipboard.writeText(url)
+    setCopiedQuizLink(quizId)
+    showNotification('Quiz invite link copied to clipboard!')
+    setTimeout(() => setCopiedQuizLink(null), 2500)
+  }
+
+  const openLeaderboard = async (quiz: QuizItem) => {
+    setShowLeaderboard(quiz.id)
+    setLoadingLeaderboard(true)
+    setLeaderboardData(null)
+    try {
+      const res = await fetch(`/api/quizzes/${quiz.id}`)
+      if (res.ok) {
+        const data = await res.json()
+        setLeaderboardData({
+          id: quiz.id,
+          title: quiz.title,
+          state: data.state,
+          winners_revealed: Boolean(data.winners_revealed),
+          participants: data.participants || [],
+        })
+      }
+    } catch { /* ignore */ } finally {
+      setLoadingLeaderboard(false)
+    }
+  }
+
+  const handleMarkRead = async (id: string, read: boolean) => {
+    try {
+      await fetch('/api/messages', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, read }),
+      })
+      setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, read } : m)))
+      setUnreadCount((prev) => (read ? Math.max(0, prev - 1) : prev + 1))
+    } catch { /* ignore */ }
+  }
+
+  const handleDeleteMessage = async (id: string) => {
+    if (!confirm('Delete this message?')) return
+    try {
+      const res = await fetch(`/api/messages?id=${encodeURIComponent(id)}`, { method: 'DELETE' })
+      if (res.ok) {
+        setMessages((prev) => {
+          const wasUnread = prev.find((m) => m.id === id && !m.read)
+          if (wasUnread) setUnreadCount((c) => Math.max(0, c - 1))
+          return prev.filter((m) => m.id !== id)
+        })
+        showNotification('Message deleted.')
+      }
+    } catch {
+      showNotification('Error deleting message', 'error')
+    }
+  }
+
+  // Event Handlers
+  const openNewEventModal = () => {
+    setEditingEvent(null)
+    setEventForm({
+      title: '',
+      date: new Date().toISOString().split('T')[0],
+      has_start_time: false,
+      start_time: '10:00 AM',
+      duration_days: '',
+      location: 'Faculty of MIT Rooms',
+      description: '',
+      folder: '',
+      status: 'upcoming',
+      type: 'workshop',
+      registration_enabled: false,
+    })
+    setCurrentEventImages([])
+    setShowEventModal(true)
+  }
+
+  const openEditEventModal = (ev: EventItem) => {
+    setEditingEvent(ev)
+    setEventForm({
+      title: ev.title,
+      date: ev.date,
+      has_start_time: Boolean(ev.start_time && ev.start_time.trim()),
+      start_time: ev.start_time || '10:00 AM',
+      duration_days: ev.duration_days !== undefined && ev.duration_days !== null && ev.duration_days > 0 ? String(ev.duration_days) : (ev.duration_days === 0 ? '0' : ''),
+      location: ev.location || 'Faculty of MIT Rooms',
+      description: ev.description || '',
+      folder: ev.folder || '',
+      status: ev.status || 'upcoming',
+      type: ev.type || 'unclassified',
+      registration_enabled: Boolean(ev.registration_enabled),
+    })
+    setCurrentEventImages(ev.images || [])
+    setShowEventModal(true)
+  }
+
+  const handleEventImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files
+    if (!files || files.length === 0) return
+    setUploadingEventImg(true)
+    try {
+      const folderName =
+        eventForm.folder ||
+        `${(eventForm.title || 'event').toLowerCase().replace(/[^a-z0-9]+/g, '_')}_${eventForm.date || Date.now()}`
+
+      const uploadedUrls: string[] = []
+
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i]
+        const fd = new FormData()
+        fd.append('file', file)
+        fd.append('type', 'event')
+        fd.append('targetId', folderName)
+
+        const res = await fetch('/api/upload', { method: 'POST', body: fd })
+        const data = await res.json()
+        if (res.ok && data.success && data.url) {
+          uploadedUrls.push(data.url)
+        }
+      }
+
+      if (uploadedUrls.length > 0) {
+        setEventForm((prev) => ({ ...prev, folder: folderName }))
+        setCurrentEventImages((prev) => [...prev, ...uploadedUrls])
+        if (editingEvent) {
+          setEditingEvent((prev) =>
+            prev ? { ...prev, folder: folderName, images: [...(prev.images || []), ...uploadedUrls] } : null
+          )
+        }
+        showNotification(`${uploadedUrls.length} photo${uploadedUrls.length > 1 ? 's' : ''} uploaded successfully!`)
+        fetchData()
+      } else {
+        showNotification('Failed to upload event photo(s)', 'error')
+      }
+    } catch {
+      showNotification('Error uploading photos', 'error')
+    } finally {
+      setUploadingEventImg(false)
+      e.target.value = ''
+    }
+  }
+
+  const handleDeleteEventImage = async (imagePath: string) => {
+    if (!confirm('Are you sure you want to delete this photo from this event?')) return
+    setDeletingImage(imagePath)
+    try {
+      const res = await fetch(`/api/events/images?path=${encodeURIComponent(imagePath)}`, {
+        method: 'DELETE',
+      })
+      const data = await res.json()
+      if (res.ok && data.success) {
+        setCurrentEventImages((prev) => prev.filter((img) => img !== imagePath))
+        if (editingEvent) {
+          setEditingEvent((prev) =>
+            prev ? { ...prev, images: (prev.images || []).filter((img) => img !== imagePath) } : null
+          )
+        }
+        showNotification('Photo deleted successfully.')
+        fetchData()
+      } else {
+        showNotification(data.error || 'Failed to delete photo', 'error')
+      }
+    } catch (e) {
+      showNotification('Error deleting photo', 'error')
+    } finally {
+      setDeletingImage(null)
+    }
+  }
+
+  const handleSaveEvent = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (eventForm.has_start_time) {
+      if (!isValidStrictTime(eventForm.start_time)) {
+        showNotification(
+          'Starts At must strictly follow hh:mm AM/PM format (e.g. 10:00 AM, 02:30 PM)',
+          'error'
+        )
+        return
+      }
+    }
+
+    const rawDays = eventForm.duration_days
+    const parsedDays =
+      rawDays === '' || rawDays === null || rawDays === undefined
+        ? 0
+        : Math.max(0, parseInt(String(rawDays), 10) || 0)
+
+    const payload = {
+      ...eventForm,
+      duration_days: parsedDays,
+      start_time: eventForm.has_start_time ? eventForm.start_time.trim() : '',
+    }
+
+    try {
+      if (editingEvent) {
+        const res = await fetch(`/api/events/${editingEvent.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        })
+        if (res.ok) {
+          showNotification(`Event "${eventForm.title}" updated successfully!`)
+          setShowEventModal(false)
+          fetchData()
+        } else {
+          showNotification('Failed to update event', 'error')
+        }
+      } else {
+        const res = await fetch('/api/events', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        })
+        if (res.ok) {
+          showNotification(`Event "${eventForm.title}" added to calendar!`)
+          setShowEventModal(false)
+          fetchData()
+        } else {
+          showNotification('Failed to create event', 'error')
+        }
+      }
+    } catch (e) {
+      showNotification('Error saving event', 'error')
+    }
+  }
+
+  const handleDeleteEvent = async (ev: EventItem) => {
+    if (!confirm(`Are you sure you want to delete event "${ev.title}"?`)) return
+    try {
+      const res = await fetch(`/api/events/${ev.id}`, {
+        method: 'DELETE',
+      })
+      if (res.ok) {
+        showNotification(`Event "${ev.title}" deleted successfully.`)
+        fetchData()
+      } else {
+        showNotification('Failed to delete event', 'error')
+      }
+    } catch (e) {
+      showNotification('Error deleting event', 'error')
+    }
+  }
+
+  const toggleEventStatus = async (ev: EventItem) => {
+    const statusCycle: Record<string, string> = {
+      upcoming: 'started',
+      started: 'completed',
+      completed: 'upcoming',
+    }
+    const newStatus = statusCycle[ev.status || 'upcoming'] || 'upcoming'
+    try {
+      const res = await fetch(`/api/events/${ev.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: newStatus }),
+      })
+      if (res.ok) {
+        showNotification(`Event "${ev.title}" marked as ${newStatus}!`)
+        fetchData()
+      }
+    } catch (e) {
+      showNotification('Error updating event status', 'error')
+    }
+  }
+
+  // Participants & Inscription Management Handlers
+  const openParticipantsModal = async (ev: EventItem) => {
+    setSelectedEventForParticipants(ev)
+    setShowParticipantsModal(true)
+    setLoadingParticipants(true)
+    setShowAddParticipantForm(false)
+    setNewParticipantForm({ name: '', degree: '', email: '' })
+    try {
+      const res = await fetch(`/api/events/${ev.id}/participants`)
+      if (res.ok) {
+        const data = await res.json()
+        setParticipantsList(data.participants || [])
+      } else {
+        setParticipantsList(ev.registered_participants || [])
+      }
+    } catch {
+      setParticipantsList(ev.registered_participants || [])
+    } finally {
+      setLoadingParticipants(false)
+    }
+  }
+
+  const getBaseUrl = () => {
+    if (process.env.NEXT_PUBLIC_SITE_URL) {
+      return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, '')
+    }
+    if (typeof window !== 'undefined') {
+      return window.location.origin
+    }
+    return ''
+  }
+
+  const handleCopyInviteLink = (eventId: string) => {
+    const origin = getBaseUrl()
+    const url = `${origin}/events/${eventId}/register`
+    navigator.clipboard.writeText(url)
+    setCopiedLink(true)
+    showNotification('Event invitation link copied to clipboard!')
+    setTimeout(() => setCopiedLink(false), 2500)
+  }
+
+  const handleToggleRegistration = async (ev: EventItem) => {
+    const updatedStatus = !ev.registration_enabled
+    try {
+      const res = await fetch(`/api/events/${ev.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ registration_enabled: updatedStatus }),
+      })
+      if (res.ok) {
+        showNotification(
+          `Registration for "${ev.title}" is now ${updatedStatus ? 'enabled' : 'disabled'}.`
+        )
+        fetchData()
+        if (selectedEventForParticipants && selectedEventForParticipants.id === ev.id) {
+          setSelectedEventForParticipants({
+            ...selectedEventForParticipants,
+            registration_enabled: updatedStatus,
+          })
+        }
+      }
+    } catch {
+      showNotification('Error updating registration status', 'error')
+    }
+  }
+
+  const handleAddParticipant = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!selectedEventForParticipants) return
+    setAddingParticipant(true)
+    try {
+      const res = await fetch(`/api/events/${selectedEventForParticipants.id}/participants`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newParticipantForm),
+      })
+      const data = await res.json()
+      if (res.ok && data.success) {
+        setParticipantsList((prev) => [...prev, data.participant])
+        setNewParticipantForm({ name: '', degree: '', email: '' })
+        setShowAddParticipantForm(false)
+        showNotification(`Attendee "${data.participant.name}" registered successfully!`)
+        fetchData()
+      } else {
+        showNotification(data.error || 'Failed to add attendee', 'error')
+      }
+    } catch {
+      showNotification('Error registering attendee', 'error')
+    } finally {
+      setAddingParticipant(false)
+    }
+  }
+
+  const handleDeleteParticipant = async (participantId: string) => {
+    if (!selectedEventForParticipants) return
+    if (!confirm('Are you sure you want to remove this participant from this event?')) return
+    try {
+      const res = await fetch(
+        `/api/events/${selectedEventForParticipants.id}/participants?participantId=${participantId}`,
+        { method: 'DELETE' }
+      )
+      const data = await res.json()
+      if (res.ok && data.success) {
+        setParticipantsList((prev) => prev.filter((p) => p.id !== participantId))
+        showNotification('Participant removed from event.')
+        fetchData()
+      } else {
+        showNotification(data.error || 'Failed to remove participant', 'error')
+      }
+    } catch {
+      showNotification('Error removing participant', 'error')
+    }
+  }
+
+  // Member Handlers
+  const openNewMemberModal = () => {
+    setEditingMember(null)
+    const nextId = members.reduce((max, m) => Math.max(max, Number(m.id) || 0), 0) + 1
+    setMemberForm({
+      name: '',
+      email: '',
+      position: 'CSS Member',
+      description: '',
+      image: `/images/members/${nextId}.jpg`,
+    })
+    setShowMemberModal(true)
+  }
+
+  const openEditMemberModal = (mem: MemberItem) => {
+    setEditingMember(mem)
+    setMemberForm({
+      name: mem.name,
+      email: mem.email || '',
+      position: mem.position || mem.postion || 'CSS Member',
+      description: mem.description || '',
+      image: mem.image || `/images/members/${mem.id}.jpg`,
+    })
+    setShowMemberModal(true)
+  }
+
+  const handleMemberImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploadingMemberImg(true)
+    try {
+      const targetId = editingMember
+        ? String(editingMember.id)
+        : String(members.reduce((max, m) => Math.max(max, Number(m.id) || 0), 0) + 1)
+
+      const fd = new FormData()
+      fd.append('file', file)
+      fd.append('type', 'member')
+      fd.append('targetId', targetId)
+
+      const res = await fetch('/api/upload', { method: 'POST', body: fd })
+      const data = await res.json()
+      if (res.ok && data.success) {
+        setMemberForm((prev) => ({ ...prev, image: data.url }))
+        showNotification('Member photo uploaded!')
+      } else {
+        showNotification('Failed to upload member photo', 'error')
+      }
+    } catch {
+      showNotification('Error uploading member photo', 'error')
+    } finally {
+      setUploadingMemberImg(false)
+    }
+  }
+
+  const handleSaveMember = async (e: React.FormEvent) => {
+    e.preventDefault()
+    try {
+      if (editingMember) {
+        const res = await fetch(`/api/members/${editingMember.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(memberForm),
+        })
+        if (res.ok) {
+          showNotification(`Member "${memberForm.name}" updated successfully!`)
+          setShowMemberModal(false)
+          fetchData()
+        } else {
+          showNotification('Failed to update member', 'error')
+        }
+      } else {
+        const res = await fetch('/api/members', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(memberForm),
+        })
+        if (res.ok) {
+          showNotification(`Member "${memberForm.name}" added to team!`)
+          setShowMemberModal(false)
+          fetchData()
+        } else {
+          showNotification('Failed to add member', 'error')
+        }
+      }
+    } catch (e) {
+      showNotification('Error saving member', 'error')
+    }
+  }
+
+  const handleDeleteMember = async (mem: MemberItem) => {
+    if (!confirm(`Are you sure you want to remove member "${mem.name}" from the club?`)) return
+    try {
+      const res = await fetch(`/api/members/${mem.id}`, {
+        method: 'DELETE',
+      })
+      if (res.ok) {
+        showNotification(`Member "${mem.name}" removed successfully.`)
+        fetchData()
+      } else {
+        showNotification('Failed to remove member', 'error')
+      }
+    } catch (e) {
+      showNotification('Error removing member', 'error')
+    }
+  }
+
+  // Filter calculations
+  const upcomingEvents = events.filter((e) => e.status === 'upcoming')
+  const startedEvents = events.filter((e) => e.status === 'started')
+  const completedEvents = events.filter((e) => e.status === 'completed' || (!e.status && e.status !== 'started'))
+
+  const filteredEventsList = events.filter((e) => {
+    const matchesSearch =
+      (e.title || '').toLowerCase().includes(searchEvent.toLowerCase()) ||
+      (e.description || '').toLowerCase().includes(searchEvent.toLowerCase()) ||
+      (e.location || '').toLowerCase().includes(searchEvent.toLowerCase())
+    if (!matchesSearch) return false
+
+    if (eventFilter === 'upcoming' && e.status !== 'upcoming') return false
+    if (eventFilter === 'started' && e.status !== 'started') return false
+    if (eventFilter === 'completed' && e.status !== 'completed' && (!e.status || e.status === 'started')) return false
+
+    if (eventTypeFilter !== 'all') {
+      const eType = e.type || 'unclassified'
+      if (eType !== eventTypeFilter) return false
+    }
+
+    return true
+  })
+
+  const filteredMembersList = members.filter((m) => {
+    const role = m.position || m.postion || ''
+    return (
+      (m.name || '').toLowerCase().includes(searchMember.toLowerCase()) ||
+      role.toLowerCase().includes(searchMember.toLowerCase()) ||
+      (m.email || '').toLowerCase().includes(searchMember.toLowerCase())
+    )
+  })
+
+  // Login Screen
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-slate-900 flex flex-col justify-center items-center px-4 sm:px-6 lg:px-8 relative selection:bg-cyan-500 selection:text-slate-900">
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="max-w-md w-full bg-[#0e1e2e] border border-slate-700/80 rounded-2xl shadow-2xl p-8 relative z-10">
+          <div className="text-center mb-6">
+            <div className="inline-flex w-16 h-16 items-center justify-center drop-shadow-md mb-4 rounded-2xl overflow-hidden">
+              <Image
+                src={logo}
+                alt="CSSC Emblem"
+                width={60}
+                height={60}
+                className="object-contain rounded-2xl"
+              />
+            </div>
+            <h1 className="text-2xl font-headline font-black text-white tracking-tight">
+              CSSC Portal
+            </h1>
+            <p className="text-xs font-mono text-cyan-400 mt-1 uppercase tracking-wider">
+              University of Saida Dr. Moulay Tahar
+            </p>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Faculty of MIT · Scientific Club Management
+            </p>
+          </div>
+
+          {loginError && (
+            <div className="mb-4 p-3 rounded-xl bg-rose-950/50 border border-rose-800 text-rose-200 text-xs flex items-center gap-2">
+              <WarningCircle size={18} className="shrink-0 text-rose-400" />
+              <span>{loginError}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div>
+              <label className="block text-xs font-mono text-slate-300 uppercase mb-1 font-semibold">
+                Username
+              </label>
+              <div className="relative">
+                <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                  <User size={18} />
+                </span>
+                <input
+                  type="text"
+                  required
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="Enter username"
+                  className="w-full pl-10 pr-4 py-2.5 bg-slate-900/90 border border-slate-700 rounded-xl text-white text-sm focus:outline-none focus:border-cyan-400 font-mono transition-colors"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-mono text-slate-300 uppercase mb-1 font-semibold">
+                Password
+              </label>
+              <div className="relative">
+                <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                  <LockKey size={18} />
+                </span>
+                <input
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••••••"
+                  className="w-full pl-10 pr-4 py-2.5 bg-slate-900/90 border border-slate-700 rounded-xl text-white text-sm focus:outline-none focus:border-cyan-400 font-mono transition-colors"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isLoggingIn}
+              className="w-full py-3 bg-gradient-to-r from-cyan-500 to-cyan-400 text-slate-950 font-headline font-bold rounded-xl hover:from-cyan-400 hover:to-cyan-300 transition-all shadow-lg active:scale-98 disabled:opacity-50 text-sm tracking-wide uppercase"
+            >
+              {isLoggingIn ? 'Authenticating...' : 'Sign In to Dashboard'}
+            </button>
+          </form>
+
+          <div className="mt-6 text-center border-t border-slate-800 pt-4">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-cyan-400 font-mono transition-colors"
+            >
+              <ArrowLeft size={14} />
+              <span>Back to Club Website</span>
+            </Link>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // Authenticated Admin Dashboard
+  return (
+    <div className="min-h-screen bg-[#f8fafc] text-slate-800 flex flex-col font-body">
+      {/* Admin Top Header Bar */}
+      <header className="bg-[#0e1e2e] text-white border-b border-slate-800 sticky top-0 z-40 shadow-sm">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="relative w-10 h-10 rounded-xl overflow-hidden bg-[#08121d] border border-cyan-400/40 p-1 flex items-center justify-center shrink-0">
+              <Image
+                src={logo}
+                alt="CSSC Emblem"
+                width={34}
+                height={34}
+                className="object-contain"
+              />
+            </div>
+            <div>
+              <h1 className="font-headline font-black text-lg tracking-tight text-white leading-none">
+                CSSC Administration
+              </h1>
+              <p className="text-xs text-slate-400 mt-1">
+                Faculty of MIT · University of Saida Dr. Moulay Tahar
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-mono transition-colors"
+            >
+              <span>Live Site</span>
+              <ArrowSquareOut size={14} />
+            </Link>
+
+            <button
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-800 text-rose-200 text-xs font-mono transition-colors cursor-pointer"
+              title="Sign out of administration"
+            >
+              <SignOut size={14} />
+              <span>Logout</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Tab Navigation */}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-2 border-t border-slate-800/80 pt-1 font-mono text-xs overflow-x-auto whitespace-nowrap no-scrollbar">
+          <button
+            onClick={() => setActiveTab('overview')}
+            className={`px-4 py-2.5 font-bold border-b-2 transition-colors flex items-center gap-1.5 ${
+              activeTab === 'overview'
+                ? 'border-cyan-400 text-cyan-400'
+                : 'border-transparent text-slate-400 hover:text-white'
+            }`}
+          >
+            <ShieldCheck size={16} />
+            <span>Overview & Stats</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('events')}
+            className={`px-4 py-2.5 font-bold border-b-2 transition-colors flex items-center gap-1.5 ${
+              activeTab === 'events'
+                ? 'border-cyan-400 text-cyan-400'
+                : 'border-transparent text-slate-400 hover:text-white'
+            }`}
+          >
+            <CalendarBlank size={16} />
+            <span>Manage Events ({events.length})</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('members')}
+            className={`px-4 py-2.5 font-bold border-b-2 transition-colors flex items-center gap-1.5 ${
+              activeTab === 'members'
+                ? 'border-cyan-400 text-cyan-400'
+                : 'border-transparent text-slate-400 hover:text-white'
+            }`}
+          >
+            <Users size={16} />
+            <span>Manage Members ({members.length})</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('quizzes')}
+            className={`px-4 py-2.5 font-bold border-b-2 transition-colors flex items-center gap-1.5 ${
+              activeTab === 'quizzes'
+                ? 'border-cyan-400 text-cyan-400'
+                : 'border-transparent text-slate-400 hover:text-white'
+            }`}
+          >
+            <Lightning size={16} />
+            <span>Quizzes ({quizzes.length})</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('messages')}
+            className={`px-4 py-2.5 font-bold border-b-2 transition-colors flex items-center gap-1.5 ${
+              activeTab === 'messages'
+                ? 'border-cyan-400 text-cyan-400'
+                : 'border-transparent text-slate-400 hover:text-white'
+            }`}
+          >
+            <ChatText size={16} />
+            <span>
+              Messages
+              {unreadCount > 0 && (
+                <span className="ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-cyan-500 text-slate-900 text-[10px] font-black">
+                  {unreadCount}
+                </span>
+              )}
+            </span>
+          </button>
+          <button
+            onClick={() => setActiveTab('recruitment')}
+            className={`px-4 py-2.5 font-bold border-b-2 transition-colors flex items-center gap-1.5 ${
+              activeTab === 'recruitment'
+                ? 'border-cyan-400 text-cyan-400'
+                : 'border-transparent text-slate-400 hover:text-white'
+            }`}
+          >
+            <FolderUser size={16} />
+            <span>
+              Recruitment ({applications.length})
+              <span className={`ml-1.5 inline-flex items-center px-1.5 py-0.2 rounded-full text-[9px] font-bold uppercase ${
+                recruitmentOpen ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'
+              }`}>
+                {recruitmentOpen ? 'OPEN' : 'CLOSED'}
+              </span>
+            </span>
+          </button>
+        </div>
+      </header>
+
+      {/* Action Notification Toast */}
+      {actionMessage && (
+        <div className="fixed bottom-6 right-6 z-50 animate-bounce">
+          <div
+            className={`px-4 py-3 rounded-xl shadow-xl border text-sm font-medium flex items-center gap-2 ${
+              actionMessage.type === 'success'
+                ? 'bg-emerald-900 text-emerald-100 border-emerald-700'
+                : 'bg-rose-900 text-rose-100 border-rose-700'
+            }`}
+          >
+            <CheckCircle size={18} weight="fill" />
+            <span>{actionMessage.text}</span>
+          </div>
+        </div>
+      )}
+
+      {/* Main Container */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-grow w-full">
+        {loading ? (
+          <div className="py-20 text-center font-mono text-slate-500">
+            <div className="w-8 h-8 border-2 border-cyan-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+            Loading club data...
+          </div>
+        ) : (
+          <>
+            {/* TAB: OVERVIEW */}
+            {activeTab === 'overview' && (
+              <div className="space-y-8">
+                {/* Stats Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+                    <div className="flex items-center justify-between text-slate-500 mb-2">
+                      <span className="text-xs font-mono uppercase tracking-wider font-semibold">Total Workshops</span>
+                      <CalendarBlank size={20} className="text-[#0e7490]" />
+                    </div>
+                    <div className="text-3xl font-headline font-black text-[#0e1e2e]">{events.length}</div>
+                    <p className="text-xs text-slate-500 mt-1">Organized in academic calendar</p>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+                    <div className="flex items-center justify-between text-slate-500 mb-2">
+                      <span className="text-xs font-mono uppercase tracking-wider font-semibold">Upcoming Sessions</span>
+                      <Clock size={20} className="text-emerald-600" />
+                    </div>
+                    <div className="text-3xl font-headline font-black text-emerald-600">{upcomingEvents.length}</div>
+                    <p className="text-xs text-slate-500 mt-1">Ready for student registrations</p>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+                    <div className="flex items-center justify-between text-slate-500 mb-2">
+                      <span className="text-xs font-mono uppercase tracking-wider font-semibold">Completed Events</span>
+                      <CheckCircle size={20} className="text-cyan-600" />
+                    </div>
+                    <div className="text-3xl font-headline font-black text-[#0e1e2e]">{completedEvents.length}</div>
+                    <p className="text-xs text-slate-500 mt-1">Archived with galleries</p>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+                    <div className="flex items-center justify-between text-slate-500 mb-2">
+                      <span className="text-xs font-mono uppercase tracking-wider font-semibold">Club Members</span>
+                      <Users size={20} className="text-[#0e7490]" />
+                    </div>
+                    <div className="text-3xl font-headline font-black text-[#0e1e2e]">{members.length}</div>
+                    <p className="text-xs text-slate-500 mt-1">Enrolled students & board</p>
+                  </div>
+                </div>
+
+                {/* Quick Actions & University ISO Accreditation Info */}
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                  {/* Left: Quick Actions */}
+                  <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
+                    <h2 className="text-lg font-headline font-bold text-[#0e1e2e] mb-4 flex items-center gap-2">
+                      <Sparkle size={20} className="text-cyan-600" />
+                      <span>Quick Management Shortcuts</span>
+                    </h2>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <button
+                        onClick={openNewEventModal}
+                        className="p-4 rounded-xl border-2 border-dashed border-cyan-400/80 bg-cyan-50/50 hover:bg-cyan-50 flex items-center gap-3 text-left transition-colors group"
+                      >
+                        <div className="w-10 h-10 rounded-lg bg-cyan-500 text-slate-950 flex items-center justify-center shrink-0 font-bold group-hover:scale-105 transition-transform">
+                          <Plus size={20} weight="bold" />
+                        </div>
+                        <div>
+                          <div className="font-bold text-sm text-[#0e1e2e]">Add New Workshop / Event</div>
+                          <div className="text-xs text-slate-500">Create an upcoming session with ISO date</div>
+                        </div>
+                      </button>
+
+                      <button
+                        onClick={openNewMemberModal}
+                        className="p-4 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/80 hover:bg-slate-100 flex items-center gap-3 text-left transition-colors group"
+                      >
+                        <div className="w-10 h-10 rounded-lg bg-slate-800 text-white flex items-center justify-center shrink-0 font-bold group-hover:scale-105 transition-transform">
+                          <Plus size={20} weight="bold" />
+                        </div>
+                        <div>
+                          <div className="font-bold text-sm text-[#0e1e2e]">Add Club Member</div>
+                          <div className="text-xs text-slate-500">Register student to team roster</div>
+                        </div>
+                      </button>
+                    </div>
+
+                    {/* Next Upcoming Event Spotlight */}
+                    <div className="mt-6 pt-6 border-t border-slate-100">
+                      <div className="text-xs font-mono font-bold uppercase text-slate-500 mb-2">
+                        Next Scheduled Workshop Spotlight
+                      </div>
+                      {upcomingEvents.length > 0 ? (
+                        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+                          <div>
+                            <div className="font-bold text-base text-[#0e1e2e]">{upcomingEvents[0].title}</div>
+                            <div className="text-xs text-slate-600 flex items-center gap-2 mt-1 font-mono">
+                              <span className="text-cyan-700 font-semibold">{upcomingEvents[0].date}</span>
+                              <span>·</span>
+                              <span>{upcomingEvents[0].location}</span>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => openEditEventModal(upcomingEvents[0])}
+                              className="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono font-semibold hover:bg-slate-50"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              onClick={() => toggleEventStatus(upcomingEvents[0])}
+                              className="px-3 py-1.5 bg-cyan-600 text-white rounded-lg text-xs font-mono font-semibold hover:bg-cyan-700"
+                            >
+                              Mark Completed
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="text-xs text-slate-500 italic p-4 rounded-xl bg-slate-50">
+                          No upcoming events scheduled right now. Click &quot;Add New Workshop&quot; to schedule one!
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Right: Institutional Accreditation details */}
+                  <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-center gap-2 text-emerald-600 mb-2">
+                        <ShieldCheck size={22} weight="fill" />
+                        <span className="font-headline font-bold text-sm uppercase tracking-wide">
+                          Institutional Accreditation
+                        </span>
+                      </div>
+                      <div className="text-xs text-slate-600 space-y-2 mt-3 font-mono">
+                        <div>
+                          <strong className="text-slate-900 block">Host Institution:</strong>
+                          University of Saida Dr. Moulay Tahar
+                        </div>
+                        <div>
+                          <strong className="text-slate-900 block">Affiliated Faculty:</strong>
+                          Faculty of MIT (Mathematics, Computer Science, Telecommunications)
+                        </div>
+                        <div>
+                          <strong className="text-slate-900 block">MESRS Club Reg. ID:</strong>
+                          MESRS/UNIV-SAIDA/CS-2024-09
+                        </div>
+                        <div>
+                          <strong className="text-slate-900 block">Quality Standard:</strong>
+                          ISO 8601 (Timestamps) & ISO 9001:2015
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-6 pt-4 border-t border-slate-100">
+                      <a
+                        href="https://www.univ-saida.dz"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full inline-flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-slate-900 text-white hover:bg-slate-800 text-xs font-mono transition-colors"
+                      >
+                        <Buildings size={14} />
+                        <span>Visit univ-saida.dz</span>
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* TAB: EVENTS MANAGEMENT */}
+            {activeTab === 'events' && (
+              <div className="space-y-6">
+                {/* Header Controls */}
+                <div className="flex flex-wrap items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative">
+                      <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                        <MagnifyingGlass size={16} />
+                      </span>
+                      <input
+                        type="text"
+                        value={searchEvent}
+                        onChange={(e) => setSearchEvent(e.target.value)}
+                        placeholder="Search events by title or location..."
+                        className="pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:border-cyan-500 w-64"
+                      />
+                    </div>
+
+                    <div className="flex items-center bg-slate-100 rounded-xl p-1 text-xs font-mono">
+                      <button
+                        onClick={() => setEventFilter('all')}
+                        className={`px-3 py-1 rounded-lg font-semibold ${
+                          eventFilter === 'all' ? 'bg-white shadow-xs text-slate-900' : 'text-slate-600'
+                        }`}
+                      >
+                        All ({events.length})
+                      </button>
+                      <button
+                        onClick={() => setEventFilter('upcoming')}
+                        className={`px-3 py-1 rounded-lg font-semibold ${
+                          eventFilter === 'upcoming' ? 'bg-white shadow-xs text-emerald-700' : 'text-slate-600'
+                        }`}
+                      >
+                        Upcoming ({upcomingEvents.length})
+                      </button>
+                      <button
+                        onClick={() => setEventFilter('started')}
+                        className={`px-3 py-1 rounded-lg font-semibold ${
+                          eventFilter === 'started' ? 'bg-white shadow-xs text-amber-700 font-bold' : 'text-slate-600'
+                        }`}
+                      >
+                        Started ({startedEvents.length})
+                      </button>
+                      <button
+                        onClick={() => setEventFilter('completed')}
+                        className={`px-3 py-1 rounded-lg font-semibold ${
+                          eventFilter === 'completed' ? 'bg-white shadow-xs text-slate-900' : 'text-slate-600'
+                        }`}
+                      >
+                        Completed ({completedEvents.length})
+                      </button>
+                    </div>
+
+                    {/* Type Filter Pills */}
+                    <div className="flex items-center bg-slate-100 rounded-xl p-1 text-xs font-mono">
+                      <button
+                        onClick={() => setEventTypeFilter('all')}
+                        className={`px-3 py-1 rounded-lg font-semibold ${
+                          eventTypeFilter === 'all' ? 'bg-white shadow-xs text-slate-900' : 'text-slate-600'
+                        }`}
+                      >
+                        All Types
+                      </button>
+                      <button
+                        onClick={() => setEventTypeFilter('workshop')}
+                        className={`px-3 py-1 rounded-lg font-semibold ${
+                          eventTypeFilter === 'workshop' ? 'bg-white shadow-xs text-cyan-700' : 'text-slate-600'
+                        }`}
+                      >
+                        Workshops
+                      </button>
+                      <button
+                        onClick={() => setEventTypeFilter('bootcamp')}
+                        className={`px-3 py-1 rounded-lg font-semibold ${
+                          eventTypeFilter === 'bootcamp' ? 'bg-white shadow-xs text-purple-700' : 'text-slate-600'
+                        }`}
+                      >
+                        Bootcamps
+                      </button>
+                      <button
+                        onClick={() => setEventTypeFilter('news')}
+                        className={`px-3 py-1 rounded-lg font-semibold ${
+                          eventTypeFilter === 'news' ? 'bg-white shadow-xs text-emerald-700' : 'text-slate-600'
+                        }`}
+                      >
+                        News
+                      </button>
+                      <button
+                        onClick={() => setEventTypeFilter('unclassified')}
+                        className={`px-3 py-1 rounded-lg font-semibold ${
+                          eventTypeFilter === 'unclassified' ? 'bg-white shadow-xs text-slate-800' : 'text-slate-600'
+                        }`}
+                      >
+                        Unclassified
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={openNewEventModal}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-600 text-white font-mono text-xs font-bold hover:bg-cyan-700 transition-colors shadow-xs"
+                  >
+                    <Plus size={16} weight="bold" />
+                    <span>Add New Event</span>
+                  </button>
+                </div>
+
+                {/* Events Table */}
+                <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-mono uppercase text-slate-500">
+                        <th className="py-3 px-4">Photo</th>
+                        <th className="py-3 px-4">Event Title</th>
+                        <th className="py-3 px-4">Type</th>
+                        <th className="py-3 px-4">ISO Date</th>
+                        <th className="py-3 px-4">Duration</th>
+                        <th className="py-3 px-4">Location</th>
+                        <th className="py-3 px-4">Inscription</th>
+                        <th className="py-3 px-4">Status</th>
+                        <th className="py-3 px-4 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-xs">
+                      {filteredEventsList.map((ev) => {
+                        const isUpcoming = ev.status === 'upcoming'
+                        const thumb = ev.images && ev.images.length > 0 ? ev.images[0] : null
+                        const participantCount = ev.registered_participant_count ?? (ev.registered_participants || []).length
+                        return (
+                          <tr key={ev.id} className="hover:bg-slate-50/70 transition-colors">
+                            <td className="py-3 px-4">
+                              <div className="w-14 h-10 rounded-lg bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
+                                {thumb ? (
+                                  <img src={thumb} alt={ev.title} className="w-full h-full object-cover" />
+                                ) : (
+                                  <ImageIcon size={18} className="text-slate-400" />
+                                )}
+                              </div>
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <div className="font-bold text-slate-900">{ev.title}</div>
+                              <div className="text-[11px] text-slate-500 max-w-md truncate">
+                                {ev.description}
+                              </div>
+                            </td>
+                            <td className="py-3.5 px-4 whitespace-nowrap">
+                              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold border ${
+                                ev.type === 'bootcamp'
+                                  ? 'bg-purple-100 text-purple-800 border-purple-300'
+                                  : ev.type === 'news'
+                                  ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                                  : ev.type === 'workshop'
+                                  ? 'bg-cyan-100 text-cyan-800 border-cyan-300'
+                                  : 'bg-slate-100 text-slate-700 border-slate-300'
+                              }`}>
+                                {ev.type === 'bootcamp'
+                                  ? 'Bootcamp'
+                                  : ev.type === 'news'
+                                  ? 'News'
+                                  : ev.type === 'workshop'
+                                  ? 'Workshop'
+                                  : 'Unclassified'}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-4 font-mono font-semibold text-slate-700 whitespace-nowrap">
+                              <div>{ev.date}</div>
+                              {ev.status === 'upcoming' && ev.start_time ? (
+                                <div className="text-[11px] font-normal text-cyan-700">
+                                  Starts {ev.start_time}
+                                </div>
+                              ) : ev.status === 'started' ? (
+                                <div className="text-[11px] font-bold text-amber-600 flex items-center gap-1">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                                  <span>Started (Live)</span>
+                                </div>
+                              ) : ev.status === 'completed' ? (
+                                <div className="text-[11px] font-normal text-slate-400">
+                                  Completed
+                                </div>
+                              ) : null}
+                            </td>
+                            <td className="py-3.5 px-4 font-mono text-slate-600 whitespace-nowrap">
+                              {ev.duration_days && ev.duration_days > 0 ? `${ev.duration_days} day(s)` : <span className="text-slate-400 italic">None</span>}
+                            </td>
+                            <td className="py-3.5 px-4 text-slate-600 font-mono text-[11px]">
+                              {ev.location}
+                            </td>
+                            <td className="py-3.5 px-4 whitespace-nowrap">
+                              {ev.registration_enabled ? (
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    onClick={() => handleCopyInviteLink(ev.id)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 text-[11px] font-mono font-semibold transition-colors"
+                                    title="Copy Invitation Link"
+                                  >
+                                    <Copy size={12} />
+                                    <span>Invite Link</span>
+                                  </button>
+                                  <button
+                                    onClick={() => openParticipantsModal(ev)}
+                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-mono font-semibold transition-colors"
+                                    title="View / Manage Registered Attendees"
+                                  >
+                                    <Users size={12} />
+                                    <span>{participantCount}</span>
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  onClick={() => handleToggleRegistration(ev)}
+                                  className="text-[11px] font-mono text-slate-400 hover:text-cyan-700 transition-colors"
+                                  title="Click to enable public inscription"
+                                >
+                                  Disabled (Enable)
+                                </button>
+                              )}
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <button
+                                onClick={() => toggleEventStatus(ev)}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold transition-transform active:scale-95 ${
+                                  ev.status === 'started'
+                                    ? 'bg-amber-100 text-amber-900 border border-amber-300 shadow-2xs font-bold'
+                                    : ev.status === 'upcoming'
+                                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                                    : 'bg-slate-100 text-slate-700 border border-slate-300'
+                                }`}
+                                title="Click to cycle status: Upcoming -> Started -> Completed"
+                              >
+                                {ev.status === 'started' ? (
+                                  <>
+                                    <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                                    <span>Started</span>
+                                  </>
+                                ) : ev.status === 'upcoming' ? (
+                                  <>
+                                    <Clock size={12} />
+                                    <span>Upcoming</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <CheckCircle size={12} />
+                                    <span>Completed</span>
+                                  </>
+                                )}
+                              </button>
+                            </td>
+                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  onClick={() => openParticipantsModal(ev)}
+                                  className="p-1.5 rounded-lg text-slate-600 hover:text-cyan-700 hover:bg-slate-100 transition-colors"
+                                  title="Manage Attendees"
+                                >
+                                  <UsersThree size={16} />
+                                </button>
+                                <button
+                                  onClick={() => openEditEventModal(ev)}
+                                  className="p-1.5 rounded-lg text-slate-600 hover:text-cyan-700 hover:bg-slate-100 transition-colors"
+                                  title="Edit Event"
+                                >
+                                  <PencilSimple size={16} />
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteEvent(ev)}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                                  title="Delete Event"
+                                >
+                                  <Trash size={16} />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                      {filteredEventsList.length === 0 && (
+                        <tr>
+                          <td colSpan={9} className="py-10 text-center text-slate-500 italic font-mono">
+                            No events matched your search or filter.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* TAB: MEMBERS MANAGEMENT */}
+            {activeTab === 'members' && (
+              <div className="space-y-6">
+                {/* Header Controls */}
+                <div className="flex flex-wrap items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+                  <div className="relative">
+                    <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                      <MagnifyingGlass size={16} />
+                    </span>
+                    <input
+                      type="text"
+                      value={searchMember}
+                      onChange={(e) => setSearchMember(e.target.value)}
+                      placeholder="Search member by name or role..."
+                      className="pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:border-cyan-500 w-64 sm:w-80"
+                    />
+                  </div>
+
+                  <button
+                    onClick={openNewMemberModal}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-600 text-white font-mono text-xs font-bold hover:bg-cyan-700 transition-colors shadow-xs"
+                  >
+                    <Plus size={16} weight="bold" />
+                    <span>Add New Member</span>
+                  </button>
+                </div>
+
+                {/* Member Cards Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {filteredMembersList.map((mem) => {
+                    const isBoard = mem.id <= 4
+                    const role = mem.position || mem.postion || 'CSS Member'
+                    const photoSrc = mem.image || `/images/members/${mem.id}.jpg`
+                    return (
+                      <div
+                        key={mem.id}
+                        className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between hover:shadow-md transition-shadow relative"
+                      >
+                        <div>
+                          <div className="flex items-start justify-between gap-2 mb-3">
+                            <div className="flex items-center gap-3">
+                              <div className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center font-headline font-bold text-lg text-slate-800 overflow-hidden shrink-0">
+                                <img
+                                  src={photoSrc}
+                                  alt={mem.name}
+                                  className="w-full h-full object-cover"
+                                  onError={(e) => {
+                                    (e.target as HTMLElement).style.display = 'none'
+                                  }}
+                                />
+                              </div>
+                              <div>
+                                <h3 className="font-bold text-sm text-[#0e1e2e] leading-snug">
+                                  {mem.name}
+                                </h3>
+                                <p className="text-xs text-cyan-700 font-medium">
+                                  {role}
+                                </p>
+                              </div>
+                            </div>
+
+                            {isBoard && (
+                              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
+                                Board
+                              </span>
+                            )}
+                          </div>
+
+                          <p className="text-xs text-slate-600 line-clamp-3 mb-4">
+                            {mem.description || 'No description provided.'}
+                          </p>
+                        </div>
+
+                        <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                          <span className="font-mono text-slate-500 text-[11px] truncate max-w-[160px]">
+                            {mem.email || `ID #${mem.id}`}
+                          </span>
+
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={() => openEditMemberModal(mem)}
+                              className="p-1.5 rounded-lg text-slate-600 hover:text-cyan-700 hover:bg-slate-100 transition-colors"
+                              title="Edit Member"
+                            >
+                              <PencilSimple size={15} />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteMember(mem)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                              title="Remove Member"
+                            >
+                              <Trash size={15} />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  })}
+
+                  {filteredMembersList.length === 0 && (
+                    <div className="col-span-full py-12 text-center text-slate-500 italic font-mono bg-white rounded-2xl border border-slate-200">
+                      No members matched your search.
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* ═══════════════════════════════════════════════════════════
+                TAB: QUIZZES  ─ Live Synchronized Sessions
+            ════════════════════════════════════════════════════════════*/}
+            {activeTab === 'quizzes' && (
+              <div className="space-y-6">
+                {/* Header */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+                  <div>
+                    <h2 className="text-xl font-headline font-black text-[#0e1e2e] flex items-center gap-2">
+                      <Lightning size={22} className="text-cyan-600" weight="fill" />
+                      Quiz Competition Manager
+                    </h2>
+                    <p className="text-xs text-slate-500 font-mono mt-0.5">
+                      Create live quizzes, control synchronized sessions, and reveal leaderboard rankings.
+                    </p>
+                  </div>
+                  <button
+                    onClick={openNewQuizModal}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 bg-cyan-600 text-white font-black rounded-xl text-sm hover:bg-cyan-500 transition-colors shadow-sm cursor-pointer"
+                  >
+                    <Plus size={16} weight="bold" /> Create Quiz
+                  </button>
+                </div>
+
+                {loadingQuizzes ? (
+                  <div className="py-16 text-center bg-white rounded-2xl border border-slate-200 shadow-xs">
+                    <div className="w-8 h-8 border-2 border-cyan-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+                    <p className="text-slate-500 font-mono text-sm">Loading quizzes…</p>
+                  </div>
+                ) : quizzes.length === 0 ? (
+                  <div className="py-16 text-center border border-dashed border-slate-300 rounded-2xl bg-white shadow-xs">
+                    <Lightning size={40} className="text-slate-300 mx-auto mb-3" />
+                    <p className="text-slate-600 font-bold">No quizzes yet</p>
+                    <p className="text-slate-400 text-xs mt-1">Click &quot;Create Quiz&quot; to build your first live challenge.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {quizzes.map((quiz) => {
+                      const quizUrl =
+                        typeof window !== 'undefined'
+                          ? `${window.location.origin}/quiz/${quiz.id}`
+                          : `/quiz/${quiz.id}`
+                      const state = quiz.state || 'waiting'
+                      const waitingPlayers = (quiz.registered_players || []).length
+
+                      return (
+                        <div
+                          key={quiz.id}
+                          className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs hover:shadow-sm transition-shadow"
+                        >
+                          <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
+                            {/* Left details */}
+                            <div className="flex-1 min-w-0">
+                              {/* State Badge */}
+                              <div className="flex items-center gap-2 flex-wrap mb-2">
+                                {state === 'closed' && (
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-slate-400 inline-block" />
+                                    CLOSED
+                                  </span>
+                                )}
+                                {state === 'waiting' && (
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-blue-500 inline-block animate-ping" />
+                                    LOBBY OPEN · {waitingPlayers} waiting
+                                  </span>
+                                )}
+                                {state === 'started' && (
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 animate-pulse">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
+                                    LIVE NOW · {waitingPlayers} players competing
+                                  </span>
+                                )}
+                                {state === 'finished' && (
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block" />
+                                    CONCLUDED · Ready to reveal winners
+                                  </span>
+                                )}
+                                {state === 'winners' && (
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-yellow-50 text-yellow-800 border border-yellow-200">
+                                    <Trophy size={12} weight="fill" className="text-yellow-600" />
+                                    WINNERS REVEALED
+                                  </span>
+                                )}
+                              </div>
+
+                              <h3 className="font-bold text-[#0e1e2e] text-lg leading-snug">{quiz.title}</h3>
+                              {quiz.description && (
+                                <p className="text-slate-500 text-xs mt-1.5 line-clamp-2 leading-relaxed">
+                                  {quiz.description}
+                                </p>
+                              )}
+
+                              {/* Stats Row */}
+                              <div className="flex flex-wrap items-center gap-4 mt-3 text-xs font-mono text-slate-500">
+                                <span className="flex items-center gap-1.5">
+                                  <Question size={14} className="text-cyan-600" />
+                                  <strong>{quiz.question_count ?? 0}</strong> questions
+                                </span>
+                                <span className="flex items-center gap-1.5">
+                                  <Timer size={14} className="text-cyan-600" />
+                                  <strong>{quiz.time_per_question}s</strong> / question
+                                </span>
+                                <span className="flex items-center gap-1.5">
+                                  <Clock size={14} className="text-cyan-600" />
+                                  <strong>{quiz.time_between_questions ?? 5}s</strong> break
+                                </span>
+                                <span className="flex items-center gap-1.5">
+                                  <Users size={14} className="text-cyan-600" />
+                                  <strong>{quiz.participant_count ?? waitingPlayers}</strong> contenders
+                                </span>
+                              </div>
+
+                              {/* Public Invite Link Box */}
+                              <div className="mt-3.5 flex items-center gap-2">
+                                <div className="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-mono text-cyan-700 truncate select-all">
+                                  {quizUrl}
+                                </div>
+                                <button
+                                  onClick={() => handleCopyQuizLink(quiz.id)}
+                                  className="shrink-0 p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors border border-slate-200 cursor-pointer"
+                                  title="Copy invite link"
+                                >
+                                  {copiedQuizLink === quiz.id ? (
+                                    <Check size={15} className="text-emerald-600" />
+                                  ) : (
+                                    <Copy size={15} />
+                                  )}
+                                </button>
+                                <a
+                                  href={quizUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="shrink-0 p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors border border-slate-200"
+                                  title="Open quiz page in new tab"
+                                >
+                                  <ArrowSquareOut size={15} />
+                                </a>
+                              </div>
+
+                              {/* Direct Rankings Section on the Card (Visible to Admin as soon as quiz finishes) */}
+                              {(quiz.participants && quiz.participants.length > 0) && (
+                                <div className="mt-4 p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                                  <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-1.5 text-xs font-headline font-bold text-[#0e1e2e]">
+                                      <Trophy size={15} className="text-amber-500" weight="fill" />
+                                      <span>Current Standings & Rankings (Admin Direct View)</span>
+                                    </div>
+                                    <span className="text-[11px] font-mono font-bold text-cyan-800">
+                                      {quiz.winners_revealed ? '✓ Revealed to participants' : '🔒 Hidden from participants'}
+                                    </span>
+                                  </div>
+
+                                  <div className="divide-y divide-slate-200/70 border border-slate-200 rounded-lg overflow-hidden bg-white">
+                                    {quiz.participants.slice(0, 3).map((p, pIdx) => (
+                                      <div key={p.id} className="px-3 py-2 flex items-center justify-between text-xs font-mono">
+                                        <div className="flex items-center gap-2">
+                                          <span className="font-bold text-slate-700">
+                                            {pIdx === 0 ? '🥇' : pIdx === 1 ? '🥈' : '🥉'} #{p.rank || pIdx + 1}
+                                          </span>
+                                          <span className="font-bold text-slate-900 font-sans">{p.name}</span>
+                                          <span className="text-slate-400 text-[11px]">
+                                            ({p.correct_count}/{p.total_questions} correct · {p.total_time_seconds.toFixed(2)}s)
+                                          </span>
+                                        </div>
+                                        <span className="font-black text-cyan-700">{p.score.toFixed(2)} pts</span>
+                                      </div>
+                                    ))}
+                                  </div>
+
+                                  {quiz.participants.length > 3 && (
+                                    <button
+                                      onClick={() => openLeaderboard(quiz)}
+                                      className="text-[11px] font-mono text-cyan-700 hover:text-cyan-800 font-bold block pt-1 cursor-pointer"
+                                    >
+                                      + View all {quiz.participants.length} contender scores →
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Right Action Column */}
+                            <div className="flex flex-col gap-2 shrink-0 min-w-[210px]">
+                              {/* Session state control buttons */}
+                              {state === 'closed' && (
+                                <button
+                                  onClick={() => handleQuizSessionControl(quiz, 'open_registration')}
+                                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold font-mono transition-colors shadow-xs cursor-pointer"
+                                >
+                                  <Users size={15} /> Open Registration
+                                </button>
+                              )}
+
+                              {state === 'waiting' && (
+                                <>
+                                  <button
+                                    onClick={() => handleQuizSessionControl(quiz, 'start')}
+                                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold font-mono transition-colors shadow-xs cursor-pointer"
+                                  >
+                                    <Lightning size={15} weight="fill" /> Start Quiz Live
+                                  </button>
+                                  <button
+                                    onClick={() => handleQuizSessionControl(quiz, 'close')}
+                                    className="w-full inline-flex items-center justify-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-mono transition-colors cursor-pointer"
+                                  >
+                                    Close Quiz
+                                  </button>
+                                </>
+                              )}
+
+                              {state === 'started' && (
+                                <button
+                                  onClick={() => handleQuizSessionControl(quiz, 'finish')}
+                                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold font-mono transition-colors shadow-xs cursor-pointer"
+                                >
+                                  <X size={15} weight="bold" /> Conclude Session
+                                </button>
+                              )}
+
+                              {state === 'finished' && (
+                                <>
+                                  <button
+                                    onClick={() => handleQuizSessionControl(quiz, 'reveal_winners')}
+                                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold font-mono transition-colors shadow-xs cursor-pointer"
+                                  >
+                                    <Trophy size={16} weight="fill" /> Reveal to Contestants
+                                  </button>
+                                  <button
+                                    onClick={() => handleQuizSessionControl(quiz, 'reset')}
+                                    className="w-full inline-flex items-center justify-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-mono transition-colors cursor-pointer"
+                                  >
+                                    Reset Lobby
+                                  </button>
+                                </>
+                              )}
+
+                              {state === 'winners' && (
+                                <button
+                                  onClick={() => handleQuizSessionControl(quiz, 'reset')}
+                                  className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold font-mono transition-colors shadow-xs cursor-pointer"
+                                >
+                                  Reset Lobby For New Round
+                                </button>
+                              )}
+
+                              {/* Secondary action tools */}
+                              <div className="flex items-center gap-1.5 pt-1">
+                                <button
+                                  onClick={() => openLeaderboard(quiz)}
+                                  className="flex-1 p-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 hover:bg-amber-100 transition-colors text-xs flex items-center justify-center gap-1 cursor-pointer"
+                                  title="View Ranking / Leaderboard"
+                                >
+                                  <Trophy size={15} />
+                                  <span className="font-mono text-[11px] font-bold">Ranks</span>
+                                </button>
+                                <button
+                                  onClick={() => openEditQuizModal(quiz)}
+                                  className="p-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
+                                  title="Edit Questions & Timer"
+                                >
+                                  <PencilSimple size={15} />
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteQuiz(quiz)}
+                                  className="p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 hover:bg-rose-100 transition-colors cursor-pointer"
+                                  title="Delete Quiz"
+                                >
+                                  <Trash size={15} />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ═══════════════════════════════════════════════════════════
+                TAB: MESSAGES  ─ Get in Touch Contact Submissions
+            ════════════════════════════════════════════════════════════*/}
+            {activeTab === 'messages' && (
+              <div className="space-y-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+                  <div>
+                    <h2 className="text-xl font-headline font-black text-[#0e1e2e] flex items-center gap-2">
+                      <ChatText size={22} className="text-cyan-600" weight="fill" />
+                      Contact Form Submissions
+                      {unreadCount > 0 && (
+                        <span className="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full bg-cyan-600 text-white text-[10px] font-black">
+                          {unreadCount} NEW
+                        </span>
+                      )}
+                    </h2>
+                    <p className="text-xs text-slate-500 font-mono mt-0.5">
+                      Messages submitted by students and visitors via the &quot;Get in Touch&quot; form on the website.
+                    </p>
+                  </div>
+                  <button
+                    onClick={fetchMessages}
+                    className="inline-flex items-center gap-2 px-3 py-2 bg-slate-100 border border-slate-200 text-slate-700 rounded-xl text-xs font-mono hover:bg-slate-200 transition-colors cursor-pointer"
+                  >
+                    Refresh Inbox
+                  </button>
+                </div>
+
+                {loadingMessages ? (
+                  <div className="py-16 text-center bg-white rounded-2xl border border-slate-200 shadow-xs">
+                    <div className="w-8 h-8 border-2 border-cyan-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+                    <p className="text-slate-500 font-mono text-sm">Loading contact messages…</p>
+                  </div>
+                ) : messages.length === 0 ? (
+                  <div className="py-16 text-center border border-dashed border-slate-300 rounded-2xl bg-white shadow-xs">
+                    <ChatText size={40} className="text-slate-300 mx-auto mb-3" />
+                    <p className="text-slate-600 font-bold">No messages yet</p>
+                    <p className="text-slate-400 text-xs mt-1">
+                      Messages sent through the contact section will appear here automatically.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {messages.map((msg) => (
+                      <div
+                        key={msg.id}
+                        className={`bg-white border rounded-2xl shadow-xs transition-all ${
+                          !msg.read ? 'border-cyan-400 ring-1 ring-cyan-100' : 'border-slate-200'
+                        }`}
+                      >
+                        <div className="flex items-start gap-4 p-5">
+                          {/* Avatar */}
+                          <div
+                            className={`w-11 h-11 rounded-xl flex items-center justify-center text-white font-black text-base shrink-0 ${
+                              !msg.read ? 'bg-cyan-600' : 'bg-slate-700'
+                            }`}
+                          >
+                            {msg.name.charAt(0).toUpperCase()}
+                          </div>
+
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap mb-0.5">
+                              <span className="font-bold text-[#0e1e2e] text-sm">{msg.name}</span>
+                              {!msg.read && (
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-cyan-600 text-white text-[9px] font-mono font-black uppercase">
+                                  NEW
+                                </span>
+                              )}
+                              <span className="text-xs text-slate-400 font-mono ml-auto">
+                                {new Date(msg.created_at).toLocaleDateString('en-GB', {
+                                  day: 'numeric',
+                                  month: 'short',
+                                  year: 'numeric',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}
+                              </span>
+                            </div>
+
+                            <a
+                              href={`mailto:${msg.email}`}
+                              className="text-xs text-cyan-700 font-mono hover:underline font-semibold"
+                            >
+                              {msg.email}
+                            </a>
+
+                            {/* Message body */}
+                            <div className="mt-2.5">
+                              {expandedMessage === msg.id ? (
+                                <p className="text-slate-700 text-sm leading-relaxed whitespace-pre-wrap bg-slate-50 rounded-xl p-3 border border-slate-200">
+                                  {msg.message}
+                                </p>
+                              ) : (
+                                <p className="text-slate-500 text-xs line-clamp-2 leading-relaxed">
+                                  {msg.message}
+                                </p>
+                              )}
+                              <button
+                                onClick={() => {
+                                  setExpandedMessage(expandedMessage === msg.id ? null : msg.id)
+                                  if (!msg.read) handleMarkRead(msg.id, true)
+                                }}
+                                className="mt-1.5 text-[11px] font-mono text-cyan-600 hover:text-cyan-500 font-semibold transition-colors cursor-pointer"
+                              >
+                                {expandedMessage === msg.id ? '▲ Collapse message' : '▼ Read full message'}
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Actions */}
+                          <div className="flex flex-col items-center gap-1.5 shrink-0">
+                            <button
+                              onClick={() => handleMarkRead(msg.id, !msg.read)}
+                              className={`p-2 rounded-xl border transition-colors cursor-pointer ${
+                                msg.read
+                                  ? 'bg-slate-100 border-slate-200 text-slate-500 hover:bg-slate-200'
+                                  : 'bg-cyan-50 border-cyan-200 text-cyan-700 hover:bg-cyan-100'
+                              }`}
+                              title={msg.read ? 'Mark as unread' : 'Mark as read'}
+                            >
+                              {msg.read ? <EyeSlash size={15} /> : <Eye size={15} />}
+                            </button>
+                            <a
+                              href={`mailto:${msg.email}?subject=Re: Your message to CSSC`}
+                              className="p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100 transition-colors"
+                              title="Reply via email"
+                            >
+                              <EnvelopeSimple size={15} />
+                            </a>
+                            <button
+                              onClick={() => handleDeleteMessage(msg.id)}
+                              className="p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 hover:bg-rose-100 transition-colors cursor-pointer"
+                              title="Delete message"
+                            >
+                              <Trash size={15} />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ═══════════════════════════════════════════════════════════
+                TAB: RECRUITMENT  ─ Join the Team Inscriptions & Status
+            ════════════════════════════════════════════════════════════*/}
+            {activeTab === 'recruitment' && (
+              <div className="space-y-6">
+                {/* Header Controls */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+                  <div>
+                    <h2 className="text-xl font-headline font-black text-[#0e1e2e] flex items-center gap-2">
+                      <FolderUser size={22} className="text-cyan-600" weight="fill" />
+                      Recruitment & Member Inscriptions
+                    </h2>
+                    <p className="text-xs text-slate-500 font-mono mt-0.5">
+                      Control registration status for new club members and manage received applications.
+                    </p>
+                  </div>
+
+                  {/* Toggle Button */}
+                  <div className="flex items-center gap-3">
+                    <button
+                      onClick={handleToggleRecruitment}
+                      disabled={togglingRecruitment}
+                      className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-mono text-xs font-bold uppercase tracking-wider transition-all shadow-xs cursor-pointer ${
+                        recruitmentOpen
+                          ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                          : 'bg-rose-600 hover:bg-rose-500 text-white'
+                      }`}
+                    >
+                      {recruitmentOpen ? (
+                        <>
+                          <ToggleRight size={20} weight="fill" />
+                          <span>Registration: OPEN</span>
+                        </>
+                      ) : (
+                        <>
+                          <ToggleLeft size={20} weight="fill" />
+                          <span>Registration: CLOSED</span>
+                        </>
+                      )}
+                    </button>
+                    <button
+                      onClick={fetchRecruitment}
+                      className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors border border-slate-200 cursor-pointer"
+                      title="Refresh applicants list"
+                    >
+                      <Sparkle size={16} />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Status overview alert */}
+                <div
+                  className={`p-4 rounded-2xl border text-xs font-mono flex items-center justify-between gap-4 ${
+                    recruitmentOpen
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                      : 'bg-amber-50 border-amber-200 text-amber-900'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    {recruitmentOpen ? (
+                      <CheckCircle size={18} weight="fill" className="text-emerald-600 shrink-0" />
+                    ) : (
+                      <WarningCircle size={18} weight="fill" className="text-amber-600 shrink-0" />
+                    )}
+                    <span>
+                      {recruitmentOpen
+                        ? 'Recruitment form is active. When users click "Join the Team" on the website, they see the inscription form.'
+                        : 'Recruitment is currently closed. When users click "Join the Team", they are informed that registration is closed and directed to follow our social media.'}
+                    </span>
+                  </div>
+                  <span className="shrink-0 font-bold">
+                    {applications.length} Total Applicant{applications.length === 1 ? '' : 's'}
+                  </span>
+                </div>
+
+                {/* Search Bar */}
+                <div className="flex items-center justify-between gap-4">
+                  <div className="relative flex-1 max-w-sm">
+                    <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                      <MagnifyingGlass size={15} />
+                    </span>
+                    <input
+                      type="text"
+                      value={searchApplication}
+                      onChange={(e) => setSearchApplication(e.target.value)}
+                      placeholder="Filter by name, degree, or email..."
+                      className="w-full pl-8 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-mono focus:outline-none focus:border-cyan-500 shadow-2xs"
+                    />
+                  </div>
+                </div>
+
+                {/* Applications Table */}
+                {loadingRecruitment ? (
+                  <div className="py-16 text-center bg-white rounded-2xl border border-slate-200 shadow-xs">
+                    <div className="w-8 h-8 border-2 border-cyan-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+                    <p className="text-slate-500 font-mono text-sm">Loading applications…</p>
+                  </div>
+                ) : applications.length === 0 ? (
+                  <div className="py-16 text-center border border-dashed border-slate-300 rounded-2xl bg-white shadow-xs">
+                    <FolderUser size={40} className="text-slate-300 mx-auto mb-3" />
+                    <p className="text-slate-600 font-bold">No applications received yet</p>
+                    <p className="text-slate-400 text-xs mt-1">
+                      Students who register through the &quot;Join CSSC&quot; modal will appear here.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-xs">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-mono uppercase text-slate-500">
+                          <th className="py-3 px-4">#</th>
+                          <th className="py-3 px-4">Applicant Name</th>
+                          <th className="py-3 px-4">Degree / Field</th>
+                          <th className="py-3 px-4">Email</th>
+                          <th className="py-3 px-4">Phone</th>
+                          <th className="py-3 px-4">Applied Date</th>
+                          <th className="py-3 px-4 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 text-xs font-mono">
+                        {applications
+                          .filter((a) => {
+                            const q = searchApplication.toLowerCase()
+                            return (
+                              a.full_name.toLowerCase().includes(q) ||
+                              a.degree.toLowerCase().includes(q) ||
+                              a.email.toLowerCase().includes(q)
+                            )
+                          })
+                          .map((a, idx) => (
+                            <tr key={a.id} className="hover:bg-slate-50/70 transition-colors">
+                              <td className="py-3 px-4 text-slate-400 font-semibold">{idx + 1}</td>
+                              <td className="py-3 px-4 font-bold text-slate-900 font-sans">{a.full_name}</td>
+                              <td className="py-3 px-4 text-slate-700 font-medium">{a.degree}</td>
+                              <td className="py-3 px-4">
+                                <a
+                                  href={`mailto:${a.email}`}
+                                  className="text-cyan-800 font-semibold hover:underline"
+                                >
+                                  {a.email}
+                                </a>
+                              </td>
+                              <td className="py-3 px-4 text-slate-600">
+                                {a.phone ? (
+                                  <span className="flex items-center gap-1">
+                                    <Phone size={12} className="text-slate-400" />
+                                    {a.phone}
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-400 italic">N/A</span>
+                                )}
+                              </td>
+                              <td className="py-3 px-4 text-slate-500 text-[11px]">
+                                {a.created_at ? a.created_at.split('T')[0] : 'N/A'}
+                              </td>
+                              <td className="py-3 px-4 text-right">
+                                <div className="flex items-center justify-end gap-1">
+                                  <button
+                                    onClick={() => setSelectedApplicant(a)}
+                                    className="p-1.5 rounded-lg text-slate-500 hover:text-cyan-700 hover:bg-cyan-50 transition-colors cursor-pointer"
+                                    title="View full application profile"
+                                  >
+                                    <Eye size={15} />
+                                  </button>
+                                  <button
+                                    onClick={() => handleDeleteApplication(a.id)}
+                                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                    title="Delete applicant"
+                                  >
+                                    <Trash size={15} />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </main>
+
+      {/* EVENT MODAL (ADD / EDIT) */}
+      {showEventModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl border border-slate-200 max-w-2xl w-full p-6 sm:p-7 shadow-2xl relative my-8 max-h-[90vh] overflow-y-auto">
+            <button
+              onClick={() => setShowEventModal(false)}
+              className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+            >
+              <X size={20} />
+            </button>
+
+            <div className="mb-5 pb-3 border-b border-slate-100">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-cyan-600 font-bold">
+                {editingEvent ? 'Workshop Management' : 'Academic Calendar'}
+              </span>
+              <h2 className="text-xl font-headline font-bold text-[#0e1e2e]">
+                {editingEvent ? `Edit Event: ${editingEvent.title}` : 'Add New Academic Workshop / Event'}
+              </h2>
+            </div>
+
+            <form onSubmit={handleSaveEvent} className="space-y-4">
+              <div>
+                <label className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1">
+                  Event Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={eventForm.title}
+                  onChange={(e) => setEventForm({ ...eventForm, title: e.target.value })}
+                  placeholder="e.g. Docker & Containers Masterclass"
+                  className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1">
+                    ISO Date *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={eventForm.date}
+                    onChange={(e) => setEventForm({ ...eventForm, date: e.target.value })}
+                    className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm font-mono focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1">
+                    Duration (Days)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="365"
+                    step="1"
+                    placeholder="0 (no day session tag)"
+                    value={eventForm.duration_days}
+                    onChange={(e) => setEventForm({ ...eventForm, duration_days: e.target.value })}
+                    className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm font-mono focus:outline-none focus:border-cyan-500 bg-white"
+                  />
+                  <p className="text-[10px] text-slate-400 font-mono mt-1">
+                    Optional: enter 0 or leave empty to omit the day session tag.
+                  </p>
+                </div>
+              </div>
+
+              {/* Starts At Toggle and Strict Input */}
+              <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <label className="text-xs font-mono font-bold uppercase text-slate-800 flex items-center gap-1.5 cursor-pointer">
+                      <Clock size={16} className="text-cyan-700" />
+                      <span>Specify Starting Hour (Starts At)</span>
+                    </label>
+                    <p className="text-[11px] text-slate-500">
+                      Enable to specify the exact time the event starts in Africa/Algiers timezone.
+                    </p>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={eventForm.has_start_time}
+                      onChange={(e) =>
+                        setEventForm({
+                          ...eventForm,
+                          has_start_time: e.target.checked,
+                          start_time: e.target.checked ? (eventForm.start_time || '10:00 AM') : '',
+                        })
+                      }
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-600"></div>
+                  </label>
+                </div>
+
+                {eventForm.has_start_time && (
+                  <div className="pt-2 border-t border-slate-200 animate-fadeIn">
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-xs font-mono uppercase text-slate-700 font-semibold">
+                        Strict Starts At (hh:mm AM/PM) *
+                      </label>
+                      <span className={`text-[10px] font-mono px-2 py-0.5 rounded ${isValidStrictTime(eventForm.start_time) ? 'bg-emerald-100 text-emerald-800 font-bold' : 'bg-rose-100 text-rose-800 font-semibold'}`}>
+                        {isValidStrictTime(eventForm.start_time) ? '✓ Valid format' : '✗ Strict format required'}
+                      </span>
+                    </div>
+                    <input
+                      type="text"
+                      required={eventForm.has_start_time}
+                      value={eventForm.start_time}
+                      onChange={(e) => setEventForm({ ...eventForm, start_time: e.target.value })}
+                      placeholder="10:00 AM"
+                      className={`w-full px-3.5 py-2 border rounded-xl text-sm font-mono focus:outline-none ${isValidStrictTime(eventForm.start_time) ? 'border-emerald-300 focus:border-emerald-500 bg-white' : 'border-rose-300 focus:border-rose-500 bg-rose-50/30'}`}
+                    />
+                    <p className="text-[11px] text-slate-500 font-mono mt-1">
+                      Format: <span className="font-semibold text-slate-700">hh:mm AM/PM</span> (e.g. <span className="text-cyan-700 font-semibold">10:00 AM</span>, <span className="text-cyan-700 font-semibold">02:30 PM</span>, <span className="text-cyan-700 font-semibold">09:15 AM</span>).
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1">
+                    Location
+                  </label>
+                  <input
+                    type="text"
+                    value={eventForm.location}
+                    onChange={(e) => setEventForm({ ...eventForm, location: e.target.value })}
+                    placeholder="Faculty of MIT Rooms"
+                    className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+                {/* Event Type */}
+                <div>
+                  <label className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1">
+                    Event Type *
+                  </label>
+                  <select
+                    value={eventForm.type}
+                    onChange={(e) => setEventForm({ ...eventForm, type: e.target.value as any })}
+                    className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm font-mono focus:outline-none focus:border-cyan-500 bg-white"
+                  >
+                    <option value="workshop">Workshop (Atelier)</option>
+                    <option value="bootcamp">Bootcamp (Formation Intensive)</option>
+                    <option value="news">News (Actualité / Annonce)</option>
+                    <option value="unclassified">Unclassified (Non classé)</option>
+                  </select>
+                </div>
+                {/* Status */}
+                <div>
+                  <label className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1">
+                    Status
+                  </label>
+                  <select
+                    value={eventForm.status}
+                    onChange={(e) => setEventForm({ ...eventForm, status: e.target.value as any })}
+                    className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm font-mono focus:outline-none focus:border-cyan-500 bg-white"
+                  >
+                    <option value="upcoming">Upcoming (Scheduled)</option>
+                    <option value="started">Started (In Progress)</option>
+                    <option value="completed">Completed (Finished)</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Event Registration & Inscription Link Setting */}
+              <div className="bg-slate-50/80 p-4 rounded-xl border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <label className="text-xs font-mono uppercase text-slate-700 font-semibold block">
+                      Student Inscription & Invitation Link
+                    </label>
+                    <p className="text-[11px] text-slate-500">
+                      Decide whether to create an invitation link for students to register for this event online.
+                    </p>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={eventForm.registration_enabled}
+                      onChange={(e) =>
+                        setEventForm({ ...eventForm, registration_enabled: e.target.checked })
+                      }
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-600"></div>
+                  </label>
+                </div>
+
+                {eventForm.registration_enabled && (
+                  <div className="pt-2 border-t border-slate-200/60 space-y-2">
+                    <div className="text-[11px] font-mono text-cyan-800 bg-cyan-50 border border-cyan-200 p-2.5 rounded-lg flex items-start gap-2">
+                      <GraduationCap size={16} className="text-cyan-600 shrink-0 mt-0.5" />
+                      <span>
+                        Students who open this invite link will fill out a form with their <strong>Full Name</strong>, <strong>Academic Degree</strong>, and <strong>University Email</strong>. Only admins can see and manage the registered participants.
+                      </span>
+                    </div>
+
+                    {editingEvent && (
+                      <div className="space-y-1">
+                        <label className="text-[10px] font-mono uppercase text-slate-500 font-semibold block">
+                          Generated Public Invitation URL:
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            readOnly
+                            value={`${getBaseUrl()}/events/${editingEvent.id}/register`}
+                            className="flex-1 px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-700 focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleCopyInviteLink(editingEvent.id)}
+                            className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-mono font-semibold inline-flex items-center gap-1.5 transition-colors shrink-0"
+                          >
+                            <Copy size={13} />
+                            <span>Copy Link</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Event Photos & Gallery Section */}
+              <div className="bg-slate-50/80 p-4 rounded-xl border border-slate-200 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <label className="block text-xs font-mono uppercase text-slate-700 font-semibold">
+                      Workshop Photos & Gallery
+                    </label>
+                    <p className="text-[11px] text-slate-500">
+                      {currentEventImages.length > 0
+                        ? `${currentEventImages.length} photo${currentEventImages.length > 1 ? 's' : ''} in this event gallery`
+                        : 'No photos uploaded yet for this workshop'}
+                    </p>
+                  </div>
+
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-white text-xs font-mono font-medium cursor-pointer transition-colors shadow-xs">
+                    <UploadSimple size={15} />
+                    <span>{uploadingEventImg ? 'Uploading...' : 'Upload Photos'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      onChange={handleEventImageUpload}
+                      className="hidden"
+                      disabled={uploadingEventImg}
+                    />
+                  </label>
+                </div>
+
+                {/* Folder Selector */}
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-mono text-slate-500 shrink-0">Folder:</span>
+                  <select
+                    value={eventForm.folder}
+                    onChange={(e) => {
+                      const newFolder = e.target.value
+                      setEventForm({ ...eventForm, folder: newFolder })
+                      const matching = events.find((ev) => ev.folder === newFolder)
+                      if (matching && matching.images) {
+                        setCurrentEventImages(matching.images)
+                      }
+                    }}
+                    className="flex-1 px-3 py-1.5 border border-slate-300 bg-white rounded-lg text-xs font-mono focus:outline-none focus:border-cyan-500"
+                  >
+                    <option value="">-- Auto-create folder from title & date --</option>
+                    {AVAILABLE_EVENT_FOLDERS.map((f) => (
+                      <option key={f.value} value={f.value}>
+                        {f.label}
+                      </option>
+                    ))}
+                    {eventForm.folder &&
+                      !AVAILABLE_EVENT_FOLDERS.some((f) => f.value === eventForm.folder) && (
+                        <option value={eventForm.folder}>{eventForm.folder}</option>
+                      )}
+                  </select>
+                </div>
+
+                {/* Gallery Grid */}
+                {currentEventImages.length > 0 ? (
+                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5 max-h-56 overflow-y-auto p-2.5 bg-white rounded-xl border border-slate-200 shadow-inner">
+                    {currentEventImages.map((img, idx) => (
+                      <div
+                        key={img}
+                        className="relative group aspect-square rounded-lg overflow-hidden border border-slate-200 bg-slate-100 shadow-2xs"
+                      >
+                        <img
+                          src={img}
+                          alt={`Workshop photo ${idx + 1}`}
+                          className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105"
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 24 24" fill="none" stroke="%2394a3b8" stroke-width="1.5"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>'
+                          }}
+                        />
+
+                        {/* First image badge: Cover */}
+                        {idx === 0 && (
+                          <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-cyan-700/90 text-white shadow-xs pointer-events-none">
+                            Cover
+                          </span>
+                        )}
+
+                        {/* Delete button overlay */}
+                        <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 p-1">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteEventImage(img)}
+                            disabled={deletingImage === img}
+                            className="p-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white shadow transition-transform hover:scale-110 disabled:opacity-50"
+                            title="Delete this photo from this event"
+                          >
+                            <Trash size={14} />
+                          </button>
+                        </div>
+
+                        {/* File name hint at bottom */}
+                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-1 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity">
+                          <p className="text-[9px] font-mono text-white truncate text-center">
+                            {img.split('/').pop()}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="py-6 px-4 text-center bg-white rounded-xl border border-dashed border-slate-300">
+                    <ImageIcon size={28} className="mx-auto text-slate-300 mb-1.5" />
+                    <p className="text-xs text-slate-600 font-medium">No event photos in this folder yet</p>
+                    <p className="text-[11px] text-slate-400 font-mono mt-0.5">
+                      Click &quot;Upload Photos&quot; above to add workshop images, slides, or group photos
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1">
+                  Description / Topics Covered
+                </label>
+                <textarea
+                  rows={4}
+                  value={eventForm.description}
+                  onChange={(e) => setEventForm({ ...eventForm, description: e.target.value })}
+                  placeholder="Provide an overview of the workshop agenda, skills learned, and prerequisites..."
+                  className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowEventModal(false)}
+                  className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-mono font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 bg-cyan-600 hover:bg-cyan-700 text-white rounded-xl text-xs font-mono font-bold transition-colors shadow-xs"
+                >
+                  {editingEvent ? 'Save Changes' : 'Create Event'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MEMBER MODAL (ADD / EDIT) */}
+      {showMemberModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl border border-slate-200 max-w-lg w-full p-6 shadow-2xl relative my-8">
+            <button
+              onClick={() => setShowMemberModal(false)}
+              className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+            >
+              <X size={20} />
+            </button>
+
+            <h2 className="text-lg font-headline font-bold text-[#0e1e2e] mb-4">
+              {editingMember ? 'Edit Member Information' : 'Add New Member to Team'}
+            </h2>
+
+            <form onSubmit={handleSaveMember} className="space-y-4">
+              {/* Member Photo Upload & Preview */}
+              <div className="flex items-center gap-4 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <div className="w-16 h-16 rounded-xl bg-white border border-slate-300 overflow-hidden flex items-center justify-center shrink-0">
+                  {memberForm.image ? (
+                    <img
+                      src={memberForm.image}
+                      alt="Member preview"
+                      className="w-full h-full object-cover"
+                      onError={(e) => {
+                        (e.target as HTMLElement).style.display = 'none'
+                      }}
+                    />
+                  ) : (
+                    <User size={24} className="text-slate-400" />
+                  )}
+                </div>
+                <div className="flex-1 space-y-1.5">
+                  <div className="text-xs font-mono font-semibold text-slate-700">Member Photo</div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-mono cursor-pointer transition-colors">
+                      <UploadSimple size={14} />
+                      <span>{uploadingMemberImg ? 'Uploading...' : 'Upload Photo'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleMemberImageUpload}
+                        className="hidden"
+                        disabled={uploadingMemberImg}
+                      />
+                    </label>
+                    <input
+                      type="text"
+                      value={memberForm.image}
+                      onChange={(e) => setMemberForm({ ...memberForm, image: e.target.value })}
+                      placeholder="/images/members/1.jpg"
+                      className="flex-1 px-2.5 py-1 border border-slate-300 bg-white rounded-lg text-xs font-mono focus:outline-none focus:border-cyan-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1">
+                  Full Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={memberForm.name}
+                  onChange={(e) => setMemberForm({ ...memberForm, name: e.target.value })}
+                  placeholder="e.g. Sarah AMARI"
+                  className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1">
+                  Email
+                </label>
+                <input
+                  type="email"
+                  value={memberForm.email}
+                  onChange={(e) => setMemberForm({ ...memberForm, email: e.target.value })}
+                  placeholder="student@univ-saida.dz"
+                  className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1">
+                  Position / Role in Club
+                </label>
+                <input
+                  type="text"
+                  value={memberForm.position}
+                  onChange={(e) => setMemberForm({ ...memberForm, position: e.target.value })}
+                  placeholder="e.g. Lead Frontend Developer / Logistics Manager"
+                  className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1">
+                  Bio / Skills / Description
+                </label>
+                <textarea
+                  rows={3}
+                  value={memberForm.description}
+                  onChange={(e) => setMemberForm({ ...memberForm, description: e.target.value })}
+                  placeholder="Short description of the member's passions and role in CSSC..."
+                  className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowMemberModal(false)}
+                  className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-mono font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 bg-cyan-600 hover:bg-cyan-700 text-white rounded-xl text-xs font-mono font-bold transition-colors shadow-xs"
+                >
+                  {editingMember ? 'Save Member' : 'Add Member'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* PARTICIPANTS & INVITATION MODAL */}
+      {showParticipantsModal && selectedEventForParticipants && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl border border-slate-200 max-w-3xl w-full p-6 sm:p-7 shadow-2xl relative my-8 max-h-[90vh] overflow-y-auto">
+            <button
+              onClick={() => setShowParticipantsModal(false)}
+              className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+            >
+              <X size={20} />
+            </button>
+
+            {/* Header */}
+            <div className="mb-5 pb-4 border-b border-slate-100">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
+                <div>
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-cyan-700 font-bold">
+                    Event Registration & Inscription List
+                  </span>
+                  <h2 className="text-xl font-headline font-bold text-[#0e1e2e]">
+                    {selectedEventForParticipants.title}
+                  </h2>
+                </div>
+
+                <button
+                  onClick={() => handleToggleRegistration(selectedEventForParticipants)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-mono font-bold transition-all shadow-2xs ${
+                    selectedEventForParticipants.registration_enabled
+                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-300'
+                      : 'bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200'
+                  }`}
+                >
+                  <CheckCircle size={14} weight="fill" />
+                  <span>
+                    {selectedEventForParticipants.registration_enabled
+                      ? 'Registration Active'
+                      : 'Registration Closed'}
+                  </span>
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-slate-500">
+                <span>Date: {selectedEventForParticipants.date}</span>
+                {selectedEventForParticipants.status === 'upcoming' && selectedEventForParticipants.start_time && (
+                  <>
+                    <span>·</span>
+                    <span>Starts at: {selectedEventForParticipants.start_time}</span>
+                  </>
+                )}
+                {selectedEventForParticipants.status === 'started' && (
+                  <>
+                    <span>·</span>
+                    <span className="text-amber-600 font-bold">● Started</span>
+                  </>
+                )}
+                {selectedEventForParticipants.status === 'completed' && (
+                  <>
+                    <span>·</span>
+                    <span className="text-slate-400">Completed</span>
+                  </>
+                )}
+                <span>·</span>
+                <span>Location: {selectedEventForParticipants.location}</span>
+                <span>·</span>
+                <span className="font-bold text-cyan-700">{participantsList.length} Total Registered</span>
+              </div>
+            </div>
+
+            {/* Invitation Link Box */}
+            <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 mb-6 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-mono font-bold text-slate-700 uppercase flex items-center gap-1.5">
+                  <LinkIcon size={14} className="text-cyan-700" />
+                  <span>Public Event Invitation Link</span>
+                </span>
+                <span className="text-[11px] font-mono text-slate-500">
+                  Share with students to gather registrations
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  readOnly
+                  value={`${getBaseUrl()}/events/${selectedEventForParticipants.id}/register`}
+                  className="flex-1 px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-mono text-slate-700 focus:outline-none"
+                />
+                <button
+                  onClick={() => handleCopyInviteLink(selectedEventForParticipants.id)}
+                  className="px-4 py-2 bg-cyan-700 hover:bg-cyan-600 text-white rounded-xl text-xs font-mono font-bold inline-flex items-center gap-1.5 transition-colors shrink-0 shadow-xs"
+                >
+                  <Copy size={14} />
+                  <span>{copiedLink ? 'Copied!' : 'Copy Link'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Actions Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div className="relative flex-1 min-w-[200px] max-w-xs">
+                <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+                  <MagnifyingGlass size={15} />
+                </span>
+                <input
+                  type="text"
+                  value={searchParticipant}
+                  onChange={(e) => setSearchParticipant(e.target.value)}
+                  placeholder="Filter by name, degree, or email..."
+                  className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              <button
+                onClick={() => setShowAddParticipantForm(!showAddParticipantForm)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-mono font-bold hover:bg-slate-800 transition-colors shadow-xs"
+              >
+                <UserPlus size={14} />
+                <span>{showAddParticipantForm ? 'Cancel Manual Add' : 'Add Attendee Manually'}</span>
+              </button>
+            </div>
+
+            {/* Manual Add Participant Form */}
+            {showAddParticipantForm && (
+              <form onSubmit={handleAddParticipant} className="bg-cyan-50/60 border border-cyan-200 p-4 rounded-xl mb-5 space-y-3">
+                <h3 className="text-xs font-mono uppercase font-bold text-cyan-900">
+                  Register Attendee to this Specific Event
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-mono text-slate-600 mb-1">Full Name *</label>
+                    <input
+                      type="text"
+                      required
+                      value={newParticipantForm.name}
+                      onChange={(e) => setNewParticipantForm({ ...newParticipantForm, name: e.target.value })}
+                      placeholder="e.g. Yassine KADRI"
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs focus:outline-none focus:border-cyan-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-mono text-slate-600 mb-1">Degree / Field *</label>
+                    <input
+                      type="text"
+                      required
+                      value={newParticipantForm.degree}
+                      onChange={(e) => setNewParticipantForm({ ...newParticipantForm, degree: e.target.value })}
+                      placeholder="e.g. L3 Informatique"
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs focus:outline-none focus:border-cyan-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-mono text-slate-600 mb-1">University Email *</label>
+                    <input
+                      type="email"
+                      required
+                      value={newParticipantForm.email}
+                      onChange={(e) => setNewParticipantForm({ ...newParticipantForm, email: e.target.value })}
+                      placeholder="student@univ-saida.dz"
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono focus:outline-none focus:border-cyan-500"
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2 pt-1">
+                  <button
+                    type="submit"
+                    disabled={addingParticipant}
+                    className="px-4 py-1.5 bg-cyan-700 hover:bg-cyan-600 text-white rounded-lg text-xs font-mono font-bold transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
+                  >
+                    {addingParticipant ? 'Adding...' : 'Confirm Attendee Registration'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* Participants Table */}
+            {loadingParticipants ? (
+              <div className="py-12 text-center font-mono text-xs text-slate-400">
+                <div className="w-6 h-6 border-2 border-cyan-600 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+                Loading registered attendees...
+              </div>
+            ) : participantsList.length === 0 ? (
+              <div className="py-12 px-4 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                <Users size={32} className="mx-auto text-slate-300 mb-2" />
+                <h4 className="font-headline font-bold text-sm text-slate-800">No Registered Attendees Yet</h4>
+                <p className="text-xs text-slate-500 font-mono mt-1">
+                  Share the invitation link above with students to collect inscriptions.
+                </p>
+              </div>
+            ) : (
+              <div className="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-2xs">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-mono uppercase text-slate-500">
+                      <th className="py-2.5 px-3.5">#</th>
+                      <th className="py-2.5 px-3.5">Attendee Name</th>
+                      <th className="py-2.5 px-3.5">Degree / Level</th>
+                      <th className="py-2.5 px-3.5">University Email</th>
+                      <th className="py-2.5 px-3.5">Registered At</th>
+                      <th className="py-2.5 px-3.5 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-xs font-mono">
+                    {participantsList
+                      .filter((p) => {
+                        const q = searchParticipant.toLowerCase()
+                        return (
+                          p.name.toLowerCase().includes(q) ||
+                          p.degree.toLowerCase().includes(q) ||
+                          p.email.toLowerCase().includes(q)
+                        )
+                      })
+                      .map((p, idx) => (
+                        <tr key={p.id} className="hover:bg-slate-50/70 transition-colors">
+                          <td className="py-2.5 px-3.5 text-slate-400 font-semibold">{idx + 1}</td>
+                          <td className="py-2.5 px-3.5 font-bold text-slate-900 font-sans">{p.name}</td>
+                          <td className="py-2.5 px-3.5 text-slate-700 font-medium">{p.degree}</td>
+                          <td className="py-2.5 px-3.5 text-cyan-800 font-semibold">{p.email}</td>
+                          <td className="py-2.5 px-3.5 text-slate-500 text-[11px]">
+                            {p.registered_at ? p.registered_at.split('T')[0] : 'N/A'}
+                          </td>
+                          <td className="py-2.5 px-3.5 text-right">
+                            <button
+                              onClick={() => handleDeleteParticipant(p.id)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                              title="Remove attendee from this event"
+                            >
+                              <Trash size={14} />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════════════════════════════════════════════════════
+          QUIZ BUILDER MODAL
+      ══════════════════════════════════════════════════════════════*/}
+      {showQuizModal && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/80 backdrop-blur-xs p-4 overflow-y-auto">
+          <div className="relative w-full max-w-3xl bg-[#0e1e2e] border border-slate-700/80 rounded-3xl shadow-2xl my-6 overflow-hidden">
+            {/* Modal header */}
+            <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-slate-800">
+              <div className="flex items-center gap-2">
+                <Lightning size={20} className="text-cyan-400" weight="fill" />
+                <h2 className="font-headline font-black text-lg text-white">
+                  {editingQuiz ? 'Edit Quiz Competition' : 'Create New Live Quiz'}
+                </h2>
+              </div>
+              <button
+                onClick={() => setShowQuizModal(false)}
+                className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveQuiz} className="p-6 sm:p-7 space-y-6">
+              {/* Basic settings */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-mono text-slate-400 uppercase tracking-wider mb-1.5 font-bold">
+                    Quiz Title *
+                  </label>
+                  <input
+                    type="text"
+                    value={quizForm.title}
+                    onChange={(e) => setQuizForm((p) => ({ ...p, title: e.target.value }))}
+                    placeholder="e.g. CSSC Algorithms & Web Challenge 2026"
+                    required
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-white text-sm placeholder-slate-500 outline-none focus:border-cyan-500 transition-colors"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-mono text-slate-400 uppercase tracking-wider mb-1.5 font-bold">
+                    Description / Instructions
+                  </label>
+                  <textarea
+                    value={quizForm.description}
+                    onChange={(e) => setQuizForm((p) => ({ ...p, description: e.target.value }))}
+                    placeholder="Brief description shown to participants before joining the lobby..."
+                    rows={2}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-white text-sm placeholder-slate-500 outline-none focus:border-cyan-500 transition-colors resize-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-mono text-slate-400 uppercase tracking-wider mb-1.5 font-bold">
+                    Seconds Per Question (5-120s)
+                  </label>
+                  <input
+                    type="number"
+                    min={5}
+                    max={120}
+                    value={quizForm.time_per_question}
+                    onChange={(e) => setQuizForm((p) => ({ ...p, time_per_question: Number(e.target.value) }))}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-white text-sm outline-none focus:border-cyan-500 transition-colors font-mono"
+                  />
+                  <p className="text-[10px] text-slate-500 font-mono mt-1">Duration each question stays active for answers.</p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-mono text-slate-400 uppercase tracking-wider mb-1.5 font-bold">
+                    Break Between Questions (s)
+                  </label>
+                  <input
+                    type="number"
+                    min={2}
+                    max={60}
+                    value={quizForm.time_between_questions}
+                    onChange={(e) => setQuizForm((p) => ({ ...p, time_between_questions: Number(e.target.value) }))}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-white text-sm outline-none focus:border-cyan-500 transition-colors font-mono"
+                  />
+                  <p className="text-[10px] text-slate-500 font-mono mt-1">Countdown pause before next question appears.</p>
+                </div>
+              </div>
+
+              {/* Questions Section */}
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <label className="text-xs font-mono text-slate-300 uppercase tracking-wider font-bold">
+                    Questions ({quizQuestions.length})
+                  </label>
+                  <button
+                    type="button"
+                    onClick={addQuestion}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 border border-slate-700 text-cyan-400 rounded-xl text-xs font-mono hover:bg-slate-700 transition-colors cursor-pointer"
+                  >
+                    <Plus size={14} /> Add Question
+                  </button>
+                </div>
+
+                <div className="space-y-4 max-h-[45vh] overflow-y-auto pr-1">
+                  {quizQuestions.map((q, qi) => (
+                    <div key={qi} className="bg-slate-900/80 border border-slate-700/80 rounded-2xl p-4 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-mono font-bold text-cyan-400 uppercase tracking-wider">
+                          Question {qi + 1}
+                        </span>
+                        {quizQuestions.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => removeQuestion(qi)}
+                            className="p-1 text-slate-500 hover:text-rose-400 transition-colors cursor-pointer"
+                            title="Remove Question"
+                          >
+                            <Trash size={14} />
+                          </button>
+                        )}
+                      </div>
+
+                      <input
+                        type="text"
+                        value={q.question}
+                        onChange={(e) => updateQuestion(qi, 'question', e.target.value)}
+                        placeholder="Enter the question text…"
+                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-white text-sm placeholder-slate-500 outline-none focus:border-cyan-500 transition-colors"
+                      />
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {q.options.map((opt, oi) => {
+                          const isCorrect = q.correct_answer === oi
+
+                          return (
+                            <div
+                              key={oi}
+                              className={`flex items-center gap-2 p-1.5 rounded-xl border transition-colors ${
+                                isCorrect ? 'border-cyan-500/80 bg-cyan-500/10' : 'border-slate-700/60 bg-slate-800/60'
+                              }`}
+                            >
+                              <label className="flex items-center gap-2 flex-1 cursor-pointer">
+                                <input
+                                  type="radio"
+                                  name={`correct_${qi}`}
+                                  checked={isCorrect}
+                                  onChange={() => updateQuestion(qi, 'correct_answer', oi)}
+                                  className="accent-cyan-400 ml-1.5 shrink-0"
+                                  title="Mark as correct answer"
+                                />
+                                <input
+                                  type="text"
+                                  value={opt}
+                                  onChange={(e) => updateOption(qi, oi, e.target.value)}
+                                  placeholder={`Option ${String.fromCharCode(65 + oi)}`}
+                                  className="flex-1 bg-transparent px-2 py-1 text-white text-xs placeholder-slate-500 outline-none"
+                                />
+                              </label>
+                              {isCorrect && (
+                                <span className="text-[10px] font-mono text-cyan-400 font-bold pr-2">
+                                  ✓ Correct
+                                </span>
+                              )}
+                            </div>
+                          )
+                        })}
+                      </div>
+                      <p className="text-[10px] text-slate-500 font-mono">
+                        Select the radio button next to the correct answer.
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Footer */}
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setShowQuizModal(false)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-mono hover:bg-slate-700 transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingQuiz}
+                  className="px-6 py-2.5 rounded-xl bg-cyan-500 text-slate-950 font-headline font-black text-xs uppercase tracking-wider hover:bg-cyan-400 transition-colors disabled:opacity-50 cursor-pointer shadow-md"
+                >
+                  {savingQuiz ? 'Saving…' : editingQuiz ? 'Save Changes' : 'Create Quiz'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════════════════════════════════════════════════════
+          LEADERBOARD & WINNERS MODAL
+      ══════════════════════════════════════════════════════════════*/}
+      {showLeaderboard && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-xs p-4 overflow-y-auto">
+          <div className="relative w-full max-w-xl bg-[#0e1e2e] border border-slate-700/80 rounded-3xl shadow-2xl max-h-[85vh] flex flex-col my-6">
+            <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-slate-800 shrink-0">
+              <div className="flex items-center gap-2">
+                <Trophy size={20} className="text-yellow-400" weight="fill" />
+                <h2 className="font-headline font-black text-lg text-white">
+                  {leaderboardData?.title ?? 'Quiz Leaderboard'}
+                </h2>
+              </div>
+              <button
+                onClick={() => setShowLeaderboard(null)}
+                className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-6 space-y-4">
+              {/* Reveal Winners Action Banner if finished and not yet revealed */}
+              {leaderboardData && !leaderboardData.winners_revealed && (
+                <div className="p-4 rounded-2xl bg-amber-950/50 border border-amber-600/50 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+                  <div className="text-amber-200">
+                    <span className="font-bold block">Results are currently hidden from participants.</span>
+                    <span className="text-amber-300/80 text-[11px]">
+                      Users see &quot;Thanks for participating&quot;. Click below to reveal the leaderboard on their screens.
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => {
+                      const q = quizzes.find((x) => x.id === showLeaderboard)
+                      if (q) handleQuizSessionControl(q, 'reveal_winners')
+                    }}
+                    className="shrink-0 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold font-mono uppercase tracking-wider text-[11px] shadow-sm cursor-pointer"
+                  >
+                    🏆 Reveal Winners Now
+                  </button>
+                </div>
+              )}
+
+              {loadingLeaderboard ? (
+                <div className="py-12 text-center">
+                  <div className="w-8 h-8 border-2 border-cyan-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+                  <p className="text-slate-500 font-mono text-xs">Loading leaderboard…</p>
+                </div>
+              ) : !leaderboardData || (leaderboardData.participants || []).length === 0 ? (
+                <div className="py-12 text-center text-slate-400 text-sm">
+                  <Trophy size={40} className="mx-auto mb-3 text-slate-600" />
+                  <p className="font-bold text-white">No participants yet</p>
+                  <p className="text-slate-500 text-xs mt-1">
+                    Share the quiz invite link with students to begin collecting scores.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {leaderboardData.participants.map((p, idx) => (
+                    <div
+                      key={p.id}
+                      className={`flex items-center gap-3 p-3.5 rounded-2xl border transition-colors ${
+                        idx === 0
+                          ? 'bg-yellow-500/10 border-yellow-500/30'
+                          : idx === 1
+                          ? 'bg-slate-800/80 border-slate-700/80'
+                          : idx === 2
+                          ? 'bg-amber-900/20 border-amber-800/40'
+                          : 'bg-slate-900/40 border-slate-800/60'
+                      }`}
+                    >
+                      <div className="text-lg font-black w-8 text-center shrink-0">
+                        {idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : (
+                          <span className="text-xs text-slate-500 font-mono">#{idx + 1}</span>
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="font-bold text-white text-sm truncate">{p.name}</div>
+                        <div className="text-[11px] text-slate-400 font-mono mt-0.5">
+                          {p.correct_count}/{p.total_questions} correct · {p.total_time_seconds.toFixed(2)}s total
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="text-base font-black text-cyan-400 font-mono">{p.score.toFixed(2)}</div>
+                        <div className="text-[10px] text-slate-500 font-mono">pts</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════════════════════════════════════════════════════
+          APPLICANT DOSSIER MODAL
+      ══════════════════════════════════════════════════════════════*/}
+      {selectedApplicant && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4 overflow-y-auto">
+          <div className="relative w-full max-w-xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden my-6">
+            <div className="bg-[#0e1e2e] text-white px-6 py-4 flex items-center justify-between border-b border-slate-800">
+              <div>
+                <span className="text-[10px] font-mono uppercase tracking-widest text-cyan-400 font-bold block mb-0.5">
+                  Applicant Profile
+                </span>
+                <h3 className="font-headline font-bold text-lg text-white">
+                  {selectedApplicant.full_name}
+                </h3>
+              </div>
+              <button
+                onClick={() => setSelectedApplicant(null)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto text-xs font-mono">
+              {/* Contact & Academic Grid */}
+              <div className="grid grid-cols-2 gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                <div>
+                  <span className="text-slate-400 uppercase text-[10px] font-bold block mb-0.5">Degree / Branch</span>
+                  <span className="font-bold text-slate-900 text-xs font-sans">{selectedApplicant.degree}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 uppercase text-[10px] font-bold block mb-0.5">Applied Date</span>
+                  <span className="text-slate-700">{selectedApplicant.created_at ? selectedApplicant.created_at.split('T')[0] : 'N/A'}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 uppercase text-[10px] font-bold block mb-0.5">E-mail</span>
+                  <a href={`mailto:${selectedApplicant.email}`} className="text-cyan-700 font-bold hover:underline">
+                    {selectedApplicant.email}
+                  </a>
+                </div>
+                <div>
+                  <span className="text-slate-400 uppercase text-[10px] font-bold block mb-0.5">Phone Number</span>
+                  <span className="text-slate-700">{selectedApplicant.phone || 'Not provided'}</span>
+                </div>
+              </div>
+
+              {/* Bio / About yourself */}
+              {selectedApplicant.bio && (
+                <div className="space-y-1.5">
+                  <span className="text-slate-500 uppercase text-[10px] font-bold block">About Yourself / Background</span>
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 font-sans text-xs leading-relaxed whitespace-pre-wrap">
+                    {selectedApplicant.bio}
+                  </div>
+                </div>
+              )}
+
+              {/* Tracks / Interests */}
+              {selectedApplicant.interests && (
+                <div className="space-y-1.5">
+                  <span className="text-slate-500 uppercase text-[10px] font-bold block">Tracks & Interests</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedApplicant.interests.split(',').map((t, ti) => (
+                      <span key={ti} className="px-2.5 py-1 rounded-lg bg-cyan-50 border border-cyan-200 text-cyan-800 text-[11px] font-bold">
+                        {t.trim()}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Motivation */}
+              {selectedApplicant.motivation && (
+                <div className="space-y-1.5">
+                  <span className="text-slate-500 uppercase text-[10px] font-bold block">Why Join CSSC</span>
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 font-sans text-xs leading-relaxed whitespace-pre-wrap">
+                    {selectedApplicant.motivation}
+                  </div>
+                </div>
+              )}
+
+              {/* Portfolio */}
+              {selectedApplicant.portfolio && (
+                <div className="space-y-1.5">
+                  <span className="text-slate-500 uppercase text-[10px] font-bold block">Portfolio / GitHub / Profile</span>
+                  <a
+                    href={selectedApplicant.portfolio}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-cyan-700 hover:text-cyan-800 font-bold hover:underline"
+                  >
+                    <span>{selectedApplicant.portfolio}</span>
+                    <ArrowSquareOut size={13} />
+                  </a>
+                </div>
+              )}
+            </div>
+
+            <div className="p-4 bg-slate-50 border-t border-slate-200 flex justify-end">
+              <button
+                onClick={() => setSelectedApplicant(null)}
+                className="px-5 py-2 rounded-xl bg-slate-900 text-white font-mono text-xs font-bold uppercase hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

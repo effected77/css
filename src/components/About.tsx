@@ -1,28 +1,30 @@
 'use client'
 
 import { motion, useReducedMotion } from 'framer-motion'
-
-const features = [
-  {
-    title: 'Hands-on Learning',
-    description: 'Practical workshops and coding sessions to build real-world skills',
-  },
-  {
-    title: 'Community',
-    description: 'Connect with like-minded students and industry professionals',
-  },
-  {
-    title: 'Competitions',
-    description: 'Participate in hackathons and coding competitions',
-  },
-  {
-    title: 'Resources',
-    description: 'Access to learning materials, mentorship, and career guidance',
-  },
-]
+import { useLanguage } from '@/context/LanguageContext'
 
 export default function About() {
   const shouldReduceMotion = useReducedMotion()
+  const { t } = useLanguage()
+
+  const features = [
+    {
+      title: t('about.feature1_title', 'Hands-on Learning'),
+      description: t('about.feature1_desc', 'Practical workshops and coding sessions to build real-world skills'),
+    },
+    {
+      title: t('about.feature2_title', 'Community'),
+      description: t('about.feature2_desc', 'Connect with like-minded students and industry professionals'),
+    },
+    {
+      title: t('about.feature3_title', 'Competitions'),
+      description: t('about.feature3_desc', 'Participate in hackathons and coding competitions'),
+    },
+    {
+      title: t('about.feature4_title', 'Resources'),
+      description: t('about.feature4_desc', 'Access to learning materials, mentorship, and career guidance'),
+    },
+  ]
 
   return (
     <section id="about" className="py-20 md:py-24 bg-white relative scroll-mt-20 md:scroll-mt-24 overflow-x-clip">
@@ -36,7 +38,7 @@ export default function About() {
             transition={{ duration: 0.5 }}
             className="text-3xl sm:text-4xl md:text-5xl font-bold font-headline tracking-tight text-ink-heading mb-4"
           >
-            Why Join{' '}
+            {t('about.why_join', 'Why Join')}{' '}
             <span className="relative inline-block text-ink-heading">
               <span>CSSC</span>
               {/* Organic brush curve in site blue */}
@@ -64,7 +66,7 @@ export default function About() {
             transition={{ duration: 0.5, delay: 0.1 }}
             className="text-base sm:text-lg text-ink-body leading-relaxed max-w-2xl mx-auto"
           >
-            We&apos;re more than just a club — we&apos;re a community of passionate tech enthusiasts working together to learn, grow, and create amazing things.
+            {t('about.lead', "We're more than just a club — we're a community of passionate tech enthusiasts working together to learn, grow, and create amazing things.")}
           </motion.p>
         </div>
 

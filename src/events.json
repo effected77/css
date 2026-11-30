@@ -3,14 +3,21 @@
     {
       "title": "Welcome Day",
       "date": "2024-11-04",
+      "type": "unclassified",
+      "start_time": "10:00 AM",
       "duration_days": 1,
       "location": "Faculty of MIT Rooms",
       "description": "The official launch of the CSS Club. We introduced our vision, mission, and the year's program to new and returning students. Members met the organizing team, explored different tech domains, and signed up for workshops and bootcamps ahead. A day of energy and direction that set the pace for the academic year.",
-      "folder": "welcome_day_2024_11_04"
+      "folder": "welcome_day_2024_11_04",
+      "status": "completed",
+      "registration_enabled": false,
+      "registered_participants": []
     },
     {
       "title": "Linux Installation Workshop",
       "date": "2024-11-07",
+      "type": "workshop",
+      "start_time": "10:00 AM",
       "duration_days": 1,
       "location": "Faculty of MIT Rooms",
       "description": "A guided, hands-on walkthrough of installing Linux - from partitioning and choosing a distribution to setting up a dual-boot system or VM. Every participant left with a working Linux environment and the confidence to use it daily.",
@@ -19,6 +26,8 @@
     {
       "title": "Linux Basics Workshop and Session",
       "date": "2024-12-05",
+      "type": "workshop",
+      "start_time": "10:00 AM",
       "duration_days": 1,
       "location": "Faculty of MIT Rooms",
       "description": "A deep-dive introduction to the Linux operating system. Participants learned the origins of Linux, why developers and sysadmins swear by it, and how to navigate the file system, manage users, and run essential terminal commands - all in one session.",
@@ -27,6 +36,8 @@
     {
       "title": "C Language Workshop",
       "date": "2024-12-12",
+      "type": "workshop",
+      "start_time": "10:00 AM",
       "duration_days": 1,
       "location": "Faculty of MIT Rooms",
       "description": "A comprehensive session covering C from theory to practice. Attendees explored variables, data types, loops, conditionals, and functions - then wrote and compiled their first programs on the spot. The foundation for anyone stepping into low-level systems programming.",
@@ -35,6 +46,8 @@
     {
       "title": "Frontend Web Development Bootcamp",
       "date": "2025-01-21",
+      "type": "bootcamp",
+      "start_time": "09:30 AM",
       "duration_days": 3,
       "location": "Faculty of MIT Rooms",
       "description": "Three days of intensive frontend work: semantic HTML structure, responsive CSS layouts, and interactive JavaScript. The bootcamp ended with a capstone project - every participant built and deployed a complete responsive website template from scratch.",
@@ -43,18 +56,28 @@
     {
       "title": "Backend Bootcamp with Django",
       "date": "2025-04-15",
+      "type": "bootcamp",
+      "start_time": "09:30 AM",
       "duration_days": 3,
       "location": "Faculty of MIT Rooms",
       "description": "Three days building with Django, Python's web framework. We walked through MVC architecture, built models and views, integrated templates, and created a functional to-do application - complete with database migrations, form handling, authentication, and deployment basics.",
-      "folder": "django_bootcamp_2025_04_15"
+      "folder": "django_bootcamp_2025_04_15",
+      "status": "upcoming",
+      "registration_enabled": false,
+      "registered_participants": []
     },
     {
       "title": "Git & GitHub Workshop",
-      "date": "2025-04-29",
-      "duration_days": 1,
+      "date": "2027-01-07",
+      "type": "workshop",
+      "start_time": "09:30 AM",
+      "duration_days": 0,
       "location": "Faculty of MIT Rooms",
       "description": "A dedicated interactive session on Git and GitHub - essential tools for version control and developer collaboration. Participants learned Git fundamentals, common branching workflows, pull requests, and how to contribute to open-source projects - gaining the confidence to collaborate effectively in real-world software teams.",
-      "folder": "upcomingevent"
+      "folder": "upcomingevent",
+      "registration_enabled": false,
+      "registered_participants": [],
+      "status": "upcoming"
     }
   ]
 }

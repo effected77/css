@@ -1,52 +1,65 @@
 import { NextResponse } from 'next/server';
 import { Resend } from 'resend';
+import fs from 'fs';
+import path from 'path';
 
-// Hardcoded API key - Note: This is not a security best practice
-// but is being used for simplicity in this specific case
-const HARDCODED_API_KEY = 're_Bb41hdrZ_2iP9BfP683XA8vuiZJFTwL4Q';
+const resendApiKey = process.env.RESEND_API_KEY;
+const resend = resendApiKey ? new Resend(resendApiKey) : null;
 
-// Initialize Resend with API key - using hardcoded key if env variable is not available
-const resendApiKey = process.env.RESEND_API_KEY || HARDCODED_API_KEY;
-
-// We don't need this console error during build time as it's expected
-// if (!resendApiKey) {
-//   console.error('RESEND_API_KEY environment variable is not set');
-// }
-
-// Create Resend instance with the API key
-const resend = new Resend(resendApiKey);
-
-// Define expected request body type
 interface ContactFormData {
   name: string;
   email: string;
   message: string;
 }
 
-// Rate limiting implementation
-// Store IP addresses and their request timestamps
-const ipRequests = new Map<string, number[]>();
+export interface StoredMessage {
+  id: string;
+  name: string;
+  email: string;
+  message: string;
+  created_at: string;
+  read: boolean;
+}
 
-// Rate limit configuration
-const RATE_LIMIT_MAX_REQUESTS = 3; // Max requests per time window
+const MESSAGES_FILE = path.join(process.cwd(), 'src', 'messages.json');
+
+function getStoredMessages(): StoredMessage[] {
+  try {
+    if (!fs.existsSync(MESSAGES_FILE)) {
+      fs.writeFileSync(MESSAGES_FILE, '[]', 'utf8');
+      return [];
+    }
+    const data = fs.readFileSync(MESSAGES_FILE, 'utf8');
+    return JSON.parse(data || '[]');
+  } catch (err) {
+    console.error('Error reading messages file:', err);
+    return [];
+  }
+}
+
+function saveStoredMessages(messages: StoredMessage[]): boolean {
+  try {
+    fs.writeFileSync(MESSAGES_FILE, JSON.stringify(messages, null, 2), 'utf8');
+    return true;
+  } catch (err) {
+    console.error('Error saving messages file:', err);
+    return false;
+  }
+}
+
+// Rate limiting implementation
+const ipRequests = new Map<string, number[]>();
+const RATE_LIMIT_MAX_REQUESTS = 5; // Allow reasonable submissions
 const RATE_LIMIT_WINDOW_MS = 24 * 60 * 60 * 1000; // 24 hours in milliseconds
 
-// Check if an IP has exceeded rate limits
 function isRateLimited(ip: string): boolean {
   const now = Date.now();
   const requests = ipRequests.get(ip) || [];
-  
-  // Filter out requests older than the time window
   const recentRequests = requests.filter(time => now - time < RATE_LIMIT_WINDOW_MS);
-  
-  // Update the requests for this IP
   ipRequests.set(ip, recentRequests);
-  
-  // Check if rate limit is exceeded
   return recentRequests.length >= RATE_LIMIT_MAX_REQUESTS;
 }
 
-// Add a request timestamp for an IP
 function trackRequest(ip: string): void {
   const now = Date.now();
   const requests = ipRequests.get(ip) || [];
@@ -56,10 +69,8 @@ function trackRequest(ip: string): void {
 
 export async function POST(request: Request) {
   try {
-    // Get client IP (in production this would rely on request headers like x-forwarded-for)
     const ip = request.headers.get('x-forwarded-for') || 'unknown-ip';
     
-    // Check rate limiting
     if (isRateLimited(ip)) {
       return NextResponse.json(
         { error: 'Too many requests. Please try again later.' },
@@ -67,27 +78,24 @@ export async function POST(request: Request) {
       );
     }
     
-    // Parse and validate the request body
     const body = await request.json();
     const { name, email, message } = body as ContactFormData;
     
-    if (!name || !email || !message) {
+    if (typeof name !== 'string' || typeof email !== 'string' || typeof message !== 'string' || !name.trim() || !email.trim() || !message.trim()) {
       return NextResponse.json(
         { error: 'Name, email and message are required' },
         { status: 400 }
       );
     }
 
-    // Basic email validation
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
+    if (!emailRegex.test(email.trim()) || name.length > 120 || email.length > 254) {
       return NextResponse.json(
         { error: 'Please provide a valid email address' },
         { status: 400 }
       );
     }
     
-    // Check for suspicious content in the message
     const spamKeywords = ['casino', 'viagra', 'lottery', 'prescription', 'free money', 'buy now'];
     const containsSpamKeywords = spamKeywords.some(keyword => 
       message.toLowerCase().includes(keyword.toLowerCase())
@@ -100,7 +108,6 @@ export async function POST(request: Request) {
       );
     }
     
-    // Check message length to prevent abuse
     if (message.length > 2000) {
       return NextResponse.json(
         { error: 'Message is too long. Please limit to 2000 characters.' },
@@ -108,29 +115,49 @@ export async function POST(request: Request) {
       );
     }
     
-    // Track this request for rate limiting
     trackRequest(ip);
-    
-    // Send email using Resend API
-    // NOTE: The Resend API type definition requires 'replyTo' (camelCase) not 'reply_to' (snake_case)
-    const data = await resend.emails.send({
-      from: 'CSSC Contact <onboarding@resend.dev>',
-      to: ['computersciencesc16@gmail.com'], // Club's official email
-      subject: `New contact form submission from ${name}`,
-      replyTo: email, // Fixed property name to match Resend's TypeScript type definition
-      text: `
-Name: ${name}
-Email: ${email}
-Message: ${message}
-      `,
-    });
 
-    return NextResponse.json({ success: true, data });
+    // Save message locally in messages.json for the admin panel
+    const existingMessages = getStoredMessages();
+    const newMessage: StoredMessage = {
+      id: `msg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      name: name.trim(),
+      email: email.trim(),
+      message: message.trim(),
+      created_at: new Date().toISOString(),
+      read: false,
+    };
+
+    existingMessages.unshift(newMessage);
+    saveStoredMessages(existingMessages);
+
+    // Also attempt sending via Resend if possible, but don't fail user if email service encounters issues
+    let emailResult = null;
+    try {
+      if (resend) {
+        emailResult = await resend.emails.send({
+          from: 'CSSC Contact <onboarding@resend.dev>',
+          to: ['computersciencesc16@gmail.com'],
+          subject: `New contact form submission from ${name}`,
+          replyTo: email,
+          text: `Name: ${name}\nEmail: ${email}\n\nMessage:\n${message}\n`,
+        });
+      }
+    } catch (emailErr) {
+      console.warn('Resend email delivery skipped or encountered an error:', (emailErr as Error).message);
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: 'Message delivered and recorded successfully!',
+      storedId: newMessage.id,
+      emailResult,
+    });
   } catch (error) {
-    console.error('Error sending email:', error);
+    console.error('Error handling contact submission:', error);
     return NextResponse.json(
-      { error: (error as Error).message },
+      { error: (error as Error).message || 'Server error processing message' },
       { status: 500 }
     );
   }
-} 
+}
