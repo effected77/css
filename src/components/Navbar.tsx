@@ -64,9 +64,10 @@ export default function Navbar() {
 
   const menuItems = [
     { href: '#home', label: t('nav.home') },
+    { href: '#upcoming-event', label: t('nav.upcoming', 'UPCOMING') },
+    { href: '#events', label: t('nav.workshops') },
     { href: '#about', label: t('nav.about') },
     { href: '#testimonials', label: t('nav.voices') },
-    { href: '#events', label: t('nav.workshops') },
     { href: '#how-to-join', label: t('nav.join') },
     { href: '#members', label: t('nav.team') },
     { href: '#contact', label: t('nav.contact') },
@@ -81,9 +82,10 @@ export default function Navbar() {
           'contact',
           'members',
           'how-to-join',
-          'events',
           'testimonials',
           'about',
+          'events',
+          'upcoming-event',
           'home',
         ]
         const scrollPosition = window.scrollY + 180
@@ -149,7 +151,7 @@ export default function Navbar() {
         </Link>
 
         {/* Center Navigation Bar */}
-        <nav className="hidden lg:flex items-center bg-white/95 backdrop-blur-md border border-slate-200 shadow-[0_4px_18px_rgba(14,30,46,0.06)] px-4 py-2 rounded-xl gap-1.5 xl:gap-2">
+        <nav className="hidden lg:flex items-center bg-white/95 backdrop-blur-md border border-slate-200 shadow-[0_4px_18px_rgba(14,30,46,0.06)] px-3 py-2 rounded-xl gap-1 xl:gap-1.5">
           {menuItems.map((item) => {
             const isActive = activeItem === item.href
             const destination = pathname === '/' ? item.href : `/${item.href}`
@@ -159,7 +161,7 @@ export default function Navbar() {
                 key={item.href}
                 href={destination}
                 onClick={(e) => handleNavClick(e, item.href)}
-                className={`font-mono text-xs tracking-wider uppercase px-2.5 py-1.5 rounded-lg transition-all duration-150 relative whitespace-nowrap ${
+                className={`font-mono text-[11px] xl:text-xs tracking-wider uppercase px-2 py-1.5 rounded-lg transition-all duration-150 relative whitespace-nowrap ${
                   isActive
                     ? 'text-[#0e7490] bg-[#ecfeff] font-bold border border-[#5ce1e6]/40 shadow-2xs'
                     : 'text-[#334155] font-semibold hover:text-[#0e7490] hover:bg-slate-50'

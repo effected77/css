@@ -10,6 +10,7 @@ interface MemberItem {
   postion: string;
   description: string;
   image?: string;
+  board?: 'executive' | 'normal';
   [key: string]: any;
 }
 
@@ -66,6 +67,15 @@ export async function PUT(
         ? body.postion
         : current.position || current.postion || 'CSS Member';
 
+    const resolvedBoard: 'executive' | 'normal' =
+      body.board === 'executive' || body.board === 'normal'
+        ? body.board
+        : current.board === 'executive' || current.board === 'normal'
+        ? current.board
+        : memberId <= 4
+        ? 'executive'
+        : 'normal';
+
     const updatedMember = {
       ...current,
       name: body.name !== undefined ? body.name : current.name,
@@ -74,6 +84,7 @@ export async function PUT(
       postion: resolvedPosition,
       description: body.description !== undefined ? body.description : current.description,
       image: body.image !== undefined ? body.image : current.image,
+      board: resolvedBoard,
     };
 
     members[index] = updatedMember;

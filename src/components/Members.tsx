@@ -5,15 +5,14 @@ import Image from 'next/image'
 import { motion, useReducedMotion } from 'framer-motion'
 import {
   EnvelopeSimple,
-  LinkedinLogo,
-  GithubLogo,
-  DiscordLogo,
   ShieldCheck,
+  Clock,
 } from '@phosphor-icons/react'
 import membresData from '../membres.json'
+import membersSettingsData from '../members-settings.json'
 import { useLanguage } from '@/context/LanguageContext'
 
-// Executive Board (Main Members: IDs 1, 2, 3, 4)
+// Executive Board (Fallback Main Members: IDs 1, 2, 3, 4 when board is unset)
 const MAIN_MEMBER_IDS = [1, 2, 3, 4]
 
 export interface MemberData {
@@ -24,6 +23,7 @@ export interface MemberData {
   postion?: string
   description?: string
   image?: string
+  board?: 'executive' | 'normal'
 }
 
 // Clean position string for subtitle display
@@ -104,21 +104,37 @@ export default function Members() {
   const shouldReduceMotion = useReducedMotion()
   const { t } = useLanguage()
   const [members, setMembers] = useState<MemberData[]>(membresData as MemberData[])
+  const [membersConfirmed, setMembersConfirmed] = useState<boolean>(
+    typeof (membersSettingsData as { members_confirmed?: boolean })?.members_confirmed === 'boolean'
+      ? (membersSettingsData as { members_confirmed: boolean }).members_confirmed
+      : true
+  )
 
   useEffect(() => {
-    fetch('/api/members')
+    fetch('/api/members', { cache: 'no-store' })
       .then((res) => res.json())
       .then((data) => {
-        if (Array.isArray(data) && data.length > 0) {
+        if (Array.isArray(data)) {
           setMembers(data)
         }
       })
       .catch((err) => console.error('Error fetching members live:', err))
+
+    fetch('/api/members/settings', { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data && typeof data.members_confirmed === 'boolean') {
+          setMembersConfirmed(data.members_confirmed)
+        }
+      })
+      .catch((err) => console.error('Error fetching members settings:', err))
   }, [])
 
   const validMembers = members.filter((member) => member.name && member.name.trim() !== '')
-  const mainMembers = validMembers.filter((m) => MAIN_MEMBER_IDS.includes(m.id))
-  const otherMembers = validMembers.filter((m) => !MAIN_MEMBER_IDS.includes(m.id))
+  const isExecutive = (m: MemberData) =>
+    m.board === 'executive' || (m.board !== 'normal' && MAIN_MEMBER_IDS.includes(m.id))
+  const mainMembers = validMembers.filter(isExecutive)
+  const otherMembers = validMembers.filter((m) => !isExecutive(m))
 
   return (
     <section
@@ -155,109 +171,138 @@ export default function Members() {
           </motion.p>
         </div>
 
-        {/* PART 1: Main Members (Executive Board) */}
-        <div className="mb-16 sm:mb-20">
-          <div className="text-center mb-6">
-            <h3 className="text-lg font-headline font-bold text-[#0e1e2e] uppercase tracking-wider">
-              {t('members.exec_board')}
-            </h3>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {mainMembers.map((member, index) => {
-              const role = member.position || member.postion || 'CSS Member'
-              return (
-                <motion.div
-                  key={member.id}
-                  initial={shouldReduceMotion ? false : { opacity: 0, y: 18 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: index * 0.08, duration: 0.4 }}
-                  className="group relative rounded-3xl overflow-hidden bg-slate-100/90 border border-slate-200/80 shadow-xs hover:shadow-lg transition-all duration-300 flex flex-col justify-end"
-                >
-                  {/* Photo area */}
-                  <MainMemberPhoto id={member.id} name={member.name} image={member.image} />
-
-                  {/* Overlapping Bottom Capsule Badge */}
-                  <div className="absolute bottom-3.5 inset-x-3.5 sm:bottom-4 sm:inset-x-4 z-10">
-                    <a
-                      href={`mailto:${member.email}`}
-                      title={`Email ${member.name} (${member.email})`}
-                      className="block bg-white rounded-full py-2.5 px-4 text-center border-2 border-slate-900 shadow-sm group-hover:border-accent-dark group-hover:shadow-md transition-all duration-300"
-                    >
-                      <h3 className="font-bold font-headline text-ink-heading text-sm sm:text-base leading-tight truncate">
-                        {member.name}
-                      </h3>
-                      <p className="text-xs text-slate-500 font-medium truncate mt-0.5">
-                        {formatRole(role)}
-                      </p>
-                    </a>
-                  </div>
-                </motion.div>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* PART 2: Other Members (Club Leads & Active Members) */}
-        <div className="mt-8">
-          <div className="text-center max-w-2xl mx-auto mb-8 sm:mb-10">
-            <h3 className="text-2xl sm:text-3xl font-bold font-headline text-ink-heading tracking-tight mb-2">
-              {t('members.active_roster')}
-            </h3>
-            <p className="text-sm sm:text-base text-ink-body">
-              {t('members.roster_subtitle', 'Dedicated student organizers, developers, and designers across the Faculty of MIT.')}
-            </p>
-          </div>
-
-          {/* Large Card Container */}
+        {!membersConfirmed || validMembers.length === 0 ? (
           <motion.div
-            initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            transition={{ duration: 0.5 }}
-            className="relative rounded-[2.5rem] sm:rounded-[3rem] bg-[#0e7490] p-[2.5px] shadow-sm overflow-hidden"
+            transition={{ duration: 0.4 }}
+            className="max-w-2xl mx-auto rounded-3xl bg-slate-50 border border-slate-200/90 p-10 sm:p-12 text-center shadow-xs"
           >
-            <div className="bg-white rounded-t-[2.35rem] sm:rounded-t-[2.85rem] rounded-b-[2rem] sm:rounded-b-[2.5rem] overflow-hidden">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-                {otherMembers.map((member, index) => {
-                  const role = member.position || member.postion || 'CSS Member'
-                  const borderClasses = getCellBorderClasses(index, otherMembers.length)
-                  return (
-                    <div
-                      key={member.id}
-                      className={`p-6 sm:p-7 flex flex-col items-center text-center justify-between group hover:bg-slate-50/70 transition-colors ${borderClasses}`}
-                    >
-                      <OtherMemberAvatar id={member.id} name={member.name} image={member.image} />
-
-                      <div className="w-full">
-                        <h4 className="font-bold font-headline text-ink-heading text-sm sm:text-base group-hover:text-accent-dark transition-colors mb-1 truncate px-1">
-                          {member.name}
-                        </h4>
-                        <p className="text-xs text-slate-500 font-medium mb-3 truncate px-1">
-                          {formatRole(role)}
-                        </p>
-                        <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed mb-4 text-center">
-                          {member.description}
-                        </p>
-                      </div>
-
-                      {member.email && (
-                        <a
-                          href={`mailto:${member.email}`}
-                          className="inline-flex items-center gap-1.5 text-xs font-mono text-cyan-700 hover:text-cyan-900 transition-colors"
-                        >
-                          <EnvelopeSimple size={15} />
-                          <span className="truncate max-w-[150px]">{member.email}</span>
-                        </a>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
+            <div className="w-14 h-14 rounded-2xl bg-white border border-slate-200 text-cyan-700 flex items-center justify-center mx-auto mb-4 shadow-2xs">
+              <Clock size={28} weight="duotone" />
             </div>
+            <h3 className="text-xl sm:text-2xl font-bold font-headline text-ink-heading mb-2">
+              {t('members.unconfirmed', 'Members have not been confirmed yet.')}
+            </h3>
+            <p className="text-sm sm:text-base text-ink-body max-w-md mx-auto leading-relaxed">
+              {t(
+                'members.unconfirmed_sub',
+                'The official team roster for the current term will be published here once finalized by the club board.'
+              )}
+            </p>
           </motion.div>
-        </div>
+        ) : (
+          <>
+            {/* PART 1: Main Members (Executive Board) */}
+            {mainMembers.length > 0 && (
+              <div className="mb-16 sm:mb-20">
+                <div className="text-center mb-6">
+                  <h3 className="text-lg font-headline font-bold text-[#0e1e2e] uppercase tracking-wider">
+                    {t('members.exec_board')}
+                  </h3>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                  {mainMembers.map((member, index) => {
+                    const role = member.position || member.postion || 'CSS Member'
+                    return (
+                      <motion.div
+                        key={member.id}
+                        initial={shouldReduceMotion ? false : { opacity: 0, y: 18 }}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        viewport={{ once: true }}
+                        transition={{ delay: index * 0.08, duration: 0.4 }}
+                        className="group relative rounded-3xl overflow-hidden bg-slate-100/90 border border-slate-200/80 shadow-xs hover:shadow-lg transition-all duration-300 flex flex-col justify-end"
+                      >
+                        {/* Photo area */}
+                        <MainMemberPhoto id={member.id} name={member.name} image={member.image} />
+
+                        {/* Overlapping Bottom Capsule Badge */}
+                        <div className="absolute bottom-3.5 inset-x-3.5 sm:bottom-4 sm:inset-x-4 z-10">
+                          <a
+                            href={`mailto:${member.email}`}
+                            title={`Email ${member.name} (${member.email})`}
+                            className="block bg-white rounded-full py-2.5 px-4 text-center border-2 border-slate-900 shadow-sm group-hover:border-accent-dark group-hover:shadow-md transition-all duration-300"
+                          >
+                            <h3 className="font-bold font-headline text-ink-heading text-sm sm:text-base leading-tight truncate">
+                              {member.name}
+                            </h3>
+                            <p className="text-xs text-slate-500 font-medium truncate mt-0.5">
+                              {formatRole(role)}
+                            </p>
+                          </a>
+                        </div>
+                      </motion.div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* PART 2: Other Members (Club Leads & Active Members) */}
+            {otherMembers.length > 0 && (
+              <div className="mt-8">
+                <div className="text-center max-w-2xl mx-auto mb-8 sm:mb-10">
+                  <h3 className="text-2xl sm:text-3xl font-bold font-headline text-ink-heading tracking-tight mb-2">
+                    {t('members.active_roster')}
+                  </h3>
+                  <p className="text-sm sm:text-base text-ink-body">
+                    {t('members.roster_subtitle', 'Dedicated student organizers, developers, and designers across the Faculty of MIT.')}
+                  </p>
+                </div>
+
+                {/* Large Card Container */}
+                <motion.div
+                  initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.5 }}
+                  className="relative rounded-[2.5rem] sm:rounded-[3rem] bg-[#0e7490] p-[2.5px] shadow-sm overflow-hidden"
+                >
+                  <div className="bg-white rounded-t-[2.35rem] sm:rounded-t-[2.85rem] rounded-b-[2rem] sm:rounded-b-[2.5rem] overflow-hidden">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+                      {otherMembers.map((member, index) => {
+                        const role = member.position || member.postion || 'CSS Member'
+                        const borderClasses = getCellBorderClasses(index, otherMembers.length)
+                        return (
+                          <div
+                            key={member.id}
+                            className={`p-6 sm:p-7 flex flex-col items-center text-center justify-between group hover:bg-slate-50/70 transition-colors ${borderClasses}`}
+                          >
+                            <OtherMemberAvatar id={member.id} name={member.name} image={member.image} />
+
+                            <div className="w-full">
+                              <h4 className="font-bold font-headline text-ink-heading text-sm sm:text-base group-hover:text-accent-dark transition-colors mb-1 truncate px-1">
+                                {member.name}
+                              </h4>
+                              <p className="text-xs text-slate-500 font-medium mb-3 truncate px-1">
+                                {formatRole(role)}
+                              </p>
+                              <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed mb-4 text-center">
+                                {member.description}
+                              </p>
+                            </div>
+
+                            {member.email && (
+                              <a
+                                href={`mailto:${member.email}`}
+                                className="inline-flex items-center gap-1.5 text-xs font-mono text-cyan-700 hover:text-cyan-900 transition-colors"
+                              >
+                                <EnvelopeSimple size={15} />
+                                <span className="truncate max-w-[150px]">{member.email}</span>
+                              </a>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                </motion.div>
+              </div>
+            )}
+          </>
+        )}
       </div>
     </section>
   )

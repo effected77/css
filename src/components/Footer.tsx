@@ -17,9 +17,10 @@ export default function Footer() {
 
   const mainLinks = [
     { href: '#home', label: t('nav.home') },
+    { href: '#upcoming-event', label: t('nav.upcoming', 'UPCOMING') },
+    { href: '#events', label: t('nav.workshops') },
     { href: '#about', label: t('nav.about') },
     { href: '#testimonials', label: t('nav.voices') },
-    { href: '#events', label: t('nav.workshops') },
     { href: '#how-to-join', label: t('nav.join') },
     { href: '#members', label: t('nav.team') },
     { href: '#contact', label: t('nav.contact') },

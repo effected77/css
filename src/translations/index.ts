@@ -58,6 +58,7 @@ export const translations: Translations = {
 
   // Navbar
   'nav.home': { en: 'HOME', fr: 'ACCUEIL', ar: 'الرئيسية' },
+  'nav.upcoming': { en: 'UPCOMING', fr: 'À VENIR', ar: 'القادمة' },
   'nav.about': { en: 'ABOUT', fr: 'À PROPOS', ar: 'عن النادي' },
   'nav.voices': { en: 'VOICES', fr: 'TÉMOIGNAGES', ar: 'آراء' },
   'nav.workshops': { en: 'WORKSHOPS', fr: 'ATELIERS', ar: 'الورشات' },
@@ -179,6 +180,11 @@ export const translations: Translations = {
     en: 'Explore Events',
     fr: 'Explorer les Événements',
     ar: 'استكشاف الفعاليات',
+  },
+  'spotlight.empty_title': {
+    en: 'No currently upcoming event',
+    fr: 'Aucun événement à venir pour le moment',
+    ar: 'لا توجد فعاليات قادمة حالياً',
   },
   'spotlight.empty_p': {
     en: 'All currently scheduled workshops have wrapped up. Browse the archive below, or check back - next term\'s lineup drops soon.',
@@ -390,6 +396,16 @@ export const translations: Translations = {
     en: 'Dedicated student organizers, developers, and designers across the Faculty of MIT.',
     fr: 'Étudiants organisateurs, développeurs et designers dévoués de la Faculté des MIT.',
     ar: 'نخبة من الطلبة المطورين والمصممين والمنظمين بكلية الرياضيات والإعلام الآلي.',
+  },
+  'members.unconfirmed': {
+    en: 'Members have not been confirmed yet.',
+    fr: 'Les membres n\'ont pas encore été confirmés.',
+    ar: 'لم يتم تأكيد قائمة الأعضاء بعد.',
+  },
+  'members.unconfirmed_sub': {
+    en: 'The official team roster for the current term will be published here once finalized by the club board.',
+    fr: 'La liste officielle de l\'équipe pour le trimestre en cours sera publiée ici dès sa validation.',
+    ar: 'سيتم نشر القائمة الرسمية لأعضاء النادي بمجرد اعتمادها من طرف المكتب التنفيذي.',
   },
 
   // How to Join

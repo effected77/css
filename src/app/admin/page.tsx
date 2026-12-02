@@ -45,7 +45,9 @@ import {
   ToggleLeft,
   ToggleRight,
   FolderUser,
+  QrCode,
 } from '@phosphor-icons/react'
+import { QrCodeWithLogo, QrCodeModal } from '@/components/QrCodeWithLogo'
 
 // ─── Quiz & Messaging & Recruitment Types ─────────────────────────
 interface QuizQuestion {
@@ -140,6 +142,7 @@ interface MemberItem {
   postion?: string
   description: string
   image?: string
+  board?: 'executive' | 'normal'
 }
 
 const AVAILABLE_EVENT_FOLDERS = [
@@ -249,8 +252,21 @@ export default function AdminPage() {
     position: 'CSS Member',
     description: '',
     image: '',
+    board: 'normal' as 'executive' | 'normal',
   })
   const [uploadingMemberImg, setUploadingMemberImg] = useState(false)
+  const [membersConfirmed, setMembersConfirmed] = useState(true)
+  const [togglingMembersConfirmed, setTogglingMembersConfirmed] = useState(false)
+  const [qrModal, setQrModal] = useState<{
+    open: boolean
+    url: string
+    title: string
+    subtitle: string
+  }>({ open: false, url: '', title: '', subtitle: '' })
+
+  const openQrModal = (url: string, title: string, subtitle = 'Scan with any camera to open') => {
+    setQrModal({ open: true, url, title, subtitle })
+  }
 
   const [searchEvent, setSearchEvent] = useState('')
   const [searchMember, setSearchMember] = useState('')
@@ -270,9 +286,10 @@ export default function AdminPage() {
   const fetchData = async () => {
     setLoading(true)
     try {
-      const [resEv, resMem] = await Promise.all([
+      const [resEv, resMem, resSettings] = await Promise.all([
         fetch('/api/events'),
         fetch('/api/members'),
+        fetch('/api/members/settings'),
       ])
       if (resEv.ok) {
         const evData = await resEv.json()
@@ -282,10 +299,42 @@ export default function AdminPage() {
         const memData = await resMem.json()
         if (Array.isArray(memData)) setMembers(memData)
       }
+      if (resSettings.ok) {
+        const settingsData = await resSettings.json()
+        if (typeof settingsData.members_confirmed === 'boolean') {
+          setMembersConfirmed(settingsData.members_confirmed)
+        }
+      }
     } catch (e) {
       console.error('Failed to load admin data:', e)
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleSetMembersConfirmed = async (confirmed: boolean) => {
+    setTogglingMembersConfirmed(true)
+    try {
+      const res = await fetch('/api/members/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ members_confirmed: confirmed }),
+      })
+      const data = await res.json()
+      if (res.ok && data.success) {
+        setMembersConfirmed(data.members_confirmed)
+        showNotification(
+          data.members_confirmed
+            ? 'Confirmed Members enabled — team roster is now visible publicly.'
+            : 'Confirmed Members set to NO — public page now shows unconfirmed notice.'
+        )
+      } else {
+        showNotification('Failed to update confirmed members status', 'error')
+      }
+    } catch {
+      showNotification('Network error updating members settings', 'error')
+    } finally {
+      setTogglingMembersConfirmed(false)
     }
   }
 
@@ -979,18 +1028,26 @@ export default function AdminPage() {
       position: 'CSS Member',
       description: '',
       image: `/images/members/${nextId}.jpg`,
+      board: 'normal',
     })
     setShowMemberModal(true)
   }
 
   const openEditMemberModal = (mem: MemberItem) => {
     setEditingMember(mem)
+    const resolvedBoard: 'executive' | 'normal' =
+      mem.board === 'executive' || mem.board === 'normal'
+        ? mem.board
+        : mem.id <= 4
+        ? 'executive'
+        : 'normal'
     setMemberForm({
       name: mem.name,
       email: mem.email || '',
       position: mem.position || mem.postion || 'CSS Member',
       description: mem.description || '',
       image: mem.image || `/images/members/${mem.id}.jpg`,
+      board: resolvedBoard,
     })
     setShowMemberModal(true)
   }
@@ -1724,6 +1781,19 @@ export default function AdminPage() {
                                     <span>Invite Link</span>
                                   </button>
                                   <button
+                                    onClick={() =>
+                                      openQrModal(
+                                        `${getBaseUrl()}/events/${ev.id}/register`,
+                                        ev.title,
+                                        'Scan QR code to open the event registration form'
+                                      )
+                                    }
+                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-mono font-semibold transition-colors cursor-pointer"
+                                    title="Show QR Code with CSSC Logo"
+                                  >
+                                    <QrCode size={13} />
+                                  </button>
+                                  <button
                                     onClick={() => openParticipantsModal(ev)}
                                     className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-mono font-semibold transition-colors"
                                     title="View / Manage Registered Attendees"
@@ -1831,19 +1901,77 @@ export default function AdminPage() {
                     />
                   </div>
 
-                  <button
-                    onClick={openNewMemberModal}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-600 text-white font-mono text-xs font-bold hover:bg-cyan-700 transition-colors shadow-xs"
-                  >
-                    <Plus size={16} weight="bold" />
-                    <span>Add New Member</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-3">
+                    {/* Confirmed Members (Yes / No) Control */}
+                    <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5">
+                      <span className="text-xs font-mono font-bold text-slate-700">
+                        Confirmed Members:
+                      </span>
+                      <button
+                        type="button"
+                        disabled={togglingMembersConfirmed}
+                        onClick={() => handleSetMembersConfirmed(true)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold transition-all cursor-pointer ${
+                          membersConfirmed
+                            ? 'bg-emerald-600 text-white shadow-2xs'
+                            : 'bg-white text-slate-500 hover:text-slate-800 border border-slate-200'
+                        }`}
+                      >
+                        Yes
+                      </button>
+                      <button
+                        type="button"
+                        disabled={togglingMembersConfirmed}
+                        onClick={() => handleSetMembersConfirmed(false)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold transition-all cursor-pointer ${
+                          !membersConfirmed
+                            ? 'bg-rose-600 text-white shadow-2xs'
+                            : 'bg-white text-slate-500 hover:text-slate-800 border border-slate-200'
+                        }`}
+                      >
+                        No
+                      </button>
+                    </div>
+
+                    <button
+                      onClick={openNewMemberModal}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-600 text-white font-mono text-xs font-bold hover:bg-cyan-700 transition-colors shadow-xs cursor-pointer"
+                    >
+                      <Plus size={16} weight="bold" />
+                      <span>Add New Member</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Confirmed Members Status Banner */}
+                <div
+                  className={`p-4 rounded-2xl border text-xs font-mono flex items-center justify-between gap-4 ${
+                    membersConfirmed
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                      : 'bg-amber-50 border-amber-200 text-amber-900'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    {membersConfirmed ? (
+                      <CheckCircle size={18} weight="fill" className="text-emerald-600 shrink-0" />
+                    ) : (
+                      <WarningCircle size={18} weight="fill" className="text-amber-600 shrink-0" />
+                    )}
+                    <span>
+                      {membersConfirmed
+                        ? 'Confirmed Members is set to YES — Executive Board and Normal Board members are visible on the public website.'
+                        : 'Confirmed Members is set to NO — The public website shows "Members have not been confirmed yet." under LEADERSHIP & TALENT.'}
+                    </span>
+                  </div>
+                  <span className="shrink-0 font-bold">
+                    {members.length} Total Member{members.length === 1 ? '' : 's'}
+                  </span>
                 </div>
 
                 {/* Member Cards Grid */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   {filteredMembersList.map((mem) => {
-                    const isBoard = mem.id <= 4
+                    const isBoard = mem.board === 'executive' || (mem.board !== 'normal' && mem.id <= 4)
                     const role = mem.position || mem.postion || 'CSS Member'
                     const photoSrc = mem.image || `/images/members/${mem.id}.jpg`
                     return (
@@ -1874,9 +2002,13 @@ export default function AdminPage() {
                               </div>
                             </div>
 
-                            {isBoard && (
+                            {isBoard ? (
                               <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
-                                Board
+                                Executive Board
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
+                                Normal Board
                               </span>
                             )}
                           </div>
@@ -2035,31 +2167,66 @@ export default function AdminPage() {
                                 </span>
                               </div>
 
-                              {/* Public Invite Link Box */}
-                              <div className="mt-3.5 flex items-center gap-2">
-                                <div className="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-mono text-cyan-700 truncate select-all">
-                                  {quizUrl}
+                              {/* Public Invite Link Box + Embedded QR Preview */}
+                              <div className="mt-3.5 flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                                <div className="flex-1 min-w-0 space-y-2">
+                                  <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 font-bold">
+                                    Live Quiz Invite Link &amp; QR Code
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <div className="flex-1 min-w-0 bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-mono text-cyan-700 truncate select-all">
+                                      {quizUrl}
+                                    </div>
+                                    <button
+                                      onClick={() => handleCopyQuizLink(quiz.id)}
+                                      className="shrink-0 p-2 rounded-xl bg-white hover:bg-slate-100 text-slate-600 transition-colors border border-slate-200 cursor-pointer"
+                                      title="Copy invite link"
+                                    >
+                                      {copiedQuizLink === quiz.id ? (
+                                        <Check size={15} className="text-emerald-600" />
+                                      ) : (
+                                        <Copy size={15} />
+                                      )}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        openQrModal(
+                                          quizUrl,
+                                          quiz.title,
+                                          'Scan QR code to join this live quiz session'
+                                        )
+                                      }
+                                      className="shrink-0 p-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white transition-colors cursor-pointer"
+                                      title="Enlarge & Download QR Code"
+                                    >
+                                      <QrCode size={15} />
+                                    </button>
+                                    <a
+                                      href={quizUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="shrink-0 p-2 rounded-xl bg-white hover:bg-slate-100 text-slate-600 transition-colors border border-slate-200"
+                                      title="Open quiz page in new tab"
+                                    >
+                                      <ArrowSquareOut size={15} />
+                                    </a>
+                                  </div>
                                 </div>
                                 <button
-                                  onClick={() => handleCopyQuizLink(quiz.id)}
-                                  className="shrink-0 p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors border border-slate-200 cursor-pointer"
-                                  title="Copy invite link"
+                                  type="button"
+                                  onClick={() =>
+                                    openQrModal(
+                                      quizUrl,
+                                      quiz.title,
+                                      'Scan QR code to join this live quiz session'
+                                    )
+                                  }
+                                  className="shrink-0 self-start sm:self-center cursor-pointer hover:scale-105 transition-transform"
+                                  title="Click to enlarge or download QR Code"
                                 >
-                                  {copiedQuizLink === quiz.id ? (
-                                    <Check size={15} className="text-emerald-600" />
-                                  ) : (
-                                    <Copy size={15} />
-                                  )}
+                                  <QrCodeWithLogo url={quizUrl} size={84} />
                                 </button>
-                                <a
-                                  href={quizUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="shrink-0 p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors border border-slate-200"
-                                  title="Open quiz page in new tab"
-                                >
-                                  <ArrowSquareOut size={15} />
-                                </a>
                               </div>
 
                               {/* Direct Rankings Section on the Card (Visible to Admin as soon as quiz finishes) */}
@@ -2423,6 +2590,70 @@ export default function AdminPage() {
                   </span>
                 </div>
 
+                {/* Public Recruitment Link + QR Code */}
+                <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center gap-4">
+                  <div className="flex-1 min-w-0 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-mono font-bold text-slate-700 uppercase flex items-center gap-1.5">
+                        <LinkIcon size={14} className="text-cyan-700" />
+                        <span>Public Recruitment Form Link (/join)</span>
+                      </span>
+                      <span className="text-[11px] font-mono text-slate-400">
+                        Share QR or URL for team applications
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        readOnly
+                        value={`${getBaseUrl()}/join`}
+                        className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono text-cyan-700 focus:outline-none select-all"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const url = `${getBaseUrl()}/join`
+                          navigator.clipboard.writeText(url)
+                          showNotification('Recruitment link copied to clipboard!')
+                        }}
+                        className="px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-mono font-semibold inline-flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer"
+                      >
+                        <Copy size={14} />
+                        <span>Copy</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openQrModal(
+                            `${getBaseUrl()}/join`,
+                            'Join CSSC Recruitment Portal',
+                            'Scan QR code to open the club membership form'
+                          )
+                        }
+                        className="px-3 py-2 bg-cyan-600 hover:bg-cyan-700 text-white rounded-xl text-xs font-mono font-semibold inline-flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer"
+                        title="Enlarge & Download QR Code"
+                      >
+                        <QrCode size={14} />
+                        <span>QR</span>
+                      </button>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openQrModal(
+                        `${getBaseUrl()}/join`,
+                        'Join CSSC Recruitment Portal',
+                        'Scan QR code to open the club membership form'
+                      )
+                    }
+                    className="shrink-0 self-start sm:self-center cursor-pointer hover:scale-105 transition-transform"
+                    title="Click to enlarge or download QR Code"
+                  >
+                    <QrCodeWithLogo url={`${getBaseUrl()}/join`} size={84} />
+                  </button>
+                </div>
+
                 {/* Search Bar */}
                 <div className="flex items-center justify-between gap-4">
                   <div className="relative flex-1 max-w-sm">
@@ -2735,24 +2966,58 @@ export default function AdminPage() {
                     </div>
 
                     {editingEvent && (
-                      <div className="space-y-1">
+                      <div className="space-y-2 pt-1">
                         <label className="text-[10px] font-mono uppercase text-slate-500 font-semibold block">
-                          Generated Public Invitation URL:
+                          Generated Public Invitation URL &amp; QR Code:
                         </label>
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="text"
-                            readOnly
-                            value={`${getBaseUrl()}/events/${editingEvent.id}/register`}
-                            className="flex-1 px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-700 focus:outline-none"
-                          />
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                          <div className="flex-1 flex items-center gap-2">
+                            <input
+                              type="text"
+                              readOnly
+                              value={`${getBaseUrl()}/events/${editingEvent.id}/register`}
+                              className="flex-1 px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-700 focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleCopyInviteLink(editingEvent.id)}
+                              className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-mono font-semibold inline-flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer"
+                            >
+                              <Copy size={13} />
+                              <span>Copy Link</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openQrModal(
+                                  `${getBaseUrl()}/events/${editingEvent.id}/register`,
+                                  editingEvent.title,
+                                  'Scan QR code to open the event registration form'
+                                )
+                              }
+                              className="px-2.5 py-1.5 bg-cyan-600 hover:bg-cyan-700 text-white rounded-lg text-xs font-mono font-semibold inline-flex items-center gap-1 transition-colors shrink-0 cursor-pointer"
+                              title="Enlarge & Download QR Code"
+                            >
+                              <QrCode size={14} />
+                              <span>QR</span>
+                            </button>
+                          </div>
                           <button
                             type="button"
-                            onClick={() => handleCopyInviteLink(editingEvent.id)}
-                            className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-mono font-semibold inline-flex items-center gap-1.5 transition-colors shrink-0"
+                            onClick={() =>
+                              openQrModal(
+                                `${getBaseUrl()}/events/${editingEvent.id}/register`,
+                                editingEvent.title,
+                                'Scan QR code to open the event registration form'
+                              )
+                            }
+                            className="shrink-0 self-start sm:self-center cursor-pointer hover:scale-105 transition-transform"
+                            title="Click to enlarge or download QR Code"
                           >
-                            <Copy size={13} />
-                            <span>Copy Link</span>
+                            <QrCodeWithLogo
+                              url={`${getBaseUrl()}/events/${editingEvent.id}/register`}
+                              size={84}
+                            />
                           </button>
                         </div>
                       </div>
@@ -3005,6 +3270,38 @@ export default function AdminPage() {
               </div>
 
               <div>
+                <label className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1.5">
+                  Board Section Display
+                </label>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setMemberForm({ ...memberForm, board: 'executive' })}
+                    className={`px-3 py-2.5 rounded-xl border text-xs font-mono font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                      memberForm.board === 'executive'
+                        ? 'bg-amber-50 border-amber-400 text-amber-900 ring-1 ring-amber-400 shadow-2xs'
+                        : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    <ShieldCheck size={15} weight={memberForm.board === 'executive' ? 'fill' : 'regular'} />
+                    <span>Executive Board</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMemberForm({ ...memberForm, board: 'normal' })}
+                    className={`px-3 py-2.5 rounded-xl border text-xs font-mono font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                      memberForm.board === 'normal'
+                        ? 'bg-cyan-50 border-cyan-500 text-cyan-900 ring-1 ring-cyan-500 shadow-2xs'
+                        : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Users size={15} weight={memberForm.board === 'normal' ? 'fill' : 'regular'} />
+                    <span>Normal Board</span>
+                  </button>
+                </div>
+              </div>
+
+              <div>
                 <label className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1">
                   Bio / Skills / Description
                 </label>
@@ -3104,32 +3401,66 @@ export default function AdminPage() {
               </div>
             </div>
 
-            {/* Invitation Link Box */}
-            <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 mb-6 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-mono font-bold text-slate-700 uppercase flex items-center gap-1.5">
-                  <LinkIcon size={14} className="text-cyan-700" />
-                  <span>Public Event Invitation Link</span>
-                </span>
-                <span className="text-[11px] font-mono text-slate-500">
-                  Share with students to gather registrations
-                </span>
+            {/* Invitation Link Box + QR Code */}
+            <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 mb-6 flex flex-col sm:flex-row sm:items-center gap-4">
+              <div className="flex-1 min-w-0 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-mono font-bold text-slate-700 uppercase flex items-center gap-1.5">
+                    <LinkIcon size={14} className="text-cyan-700" />
+                    <span>Public Event Invitation Link &amp; QR</span>
+                  </span>
+                  <span className="text-[11px] font-mono text-slate-500">
+                    Share with students
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    readOnly
+                    value={`${getBaseUrl()}/events/${selectedEventForParticipants.id}/register`}
+                    className="flex-1 px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-mono text-slate-700 focus:outline-none"
+                  />
+                  <button
+                    onClick={() => handleCopyInviteLink(selectedEventForParticipants.id)}
+                    className="px-3.5 py-2 bg-cyan-700 hover:bg-cyan-600 text-white rounded-xl text-xs font-mono font-bold inline-flex items-center gap-1.5 transition-colors shrink-0 shadow-xs cursor-pointer"
+                  >
+                    <Copy size={14} />
+                    <span>{copiedLink ? 'Copied!' : 'Copy'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openQrModal(
+                        `${getBaseUrl()}/events/${selectedEventForParticipants.id}/register`,
+                        selectedEventForParticipants.title,
+                        'Scan QR code to open the event registration form'
+                      )
+                    }
+                    className="px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-mono font-bold inline-flex items-center gap-1 transition-colors shrink-0 shadow-xs cursor-pointer"
+                    title="Enlarge & Download QR Code"
+                  >
+                    <QrCode size={14} />
+                    <span>QR</span>
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  readOnly
-                  value={`${getBaseUrl()}/events/${selectedEventForParticipants.id}/register`}
-                  className="flex-1 px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-mono text-slate-700 focus:outline-none"
+              <button
+                type="button"
+                onClick={() =>
+                  openQrModal(
+                    `${getBaseUrl()}/events/${selectedEventForParticipants.id}/register`,
+                    selectedEventForParticipants.title,
+                    'Scan QR code to open the event registration form'
+                  )
+                }
+                className="shrink-0 self-start sm:self-center cursor-pointer hover:scale-105 transition-transform"
+                title="Click to enlarge or download QR Code"
+              >
+                <QrCodeWithLogo
+                  url={`${getBaseUrl()}/events/${selectedEventForParticipants.id}/register`}
+                  size={88}
                 />
-                <button
-                  onClick={() => handleCopyInviteLink(selectedEventForParticipants.id)}
-                  className="px-4 py-2 bg-cyan-700 hover:bg-cyan-600 text-white rounded-xl text-xs font-mono font-bold inline-flex items-center gap-1.5 transition-colors shrink-0 shadow-xs"
-                >
-                  <Copy size={14} />
-                  <span>{copiedLink ? 'Copied!' : 'Copy Link'}</span>
-                </button>
-              </div>
+              </button>
             </div>
 
             {/* Actions Bar */}
@@ -3669,6 +4000,15 @@ export default function AdminPage() {
           </div>
         </div>
       )}
+
+      {/* QR CODE MODAL (WITH CENTER CSSC LOGO) */}
+      <QrCodeModal
+        isOpen={qrModal.open}
+        onClose={() => setQrModal((prev) => ({ ...prev, open: false }))}
+        url={qrModal.url}
+        title={qrModal.title}
+        subtitle={qrModal.subtitle}
+      />
     </div>
   )
 }

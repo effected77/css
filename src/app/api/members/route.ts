@@ -3,6 +3,8 @@ import fs from 'fs';
 import path from 'path';
 import { isAdminRequest } from '@/utils/adminAuth';
 
+export const dynamic = 'force-dynamic';
+
 interface MemberItem {
   id: number;
   name: string;
@@ -10,6 +12,7 @@ interface MemberItem {
   postion: string;
   description: string;
   image?: string;
+  board?: 'executive' | 'normal';
   [key: string]: any;
 }
 
@@ -55,17 +58,19 @@ export async function POST(request: Request) {
   if (!isAdminRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   try {
     const body = await request.json();
-    const { name, email, position, postion, description, image } = body;
+    const { name, email, position, postion, description, image, board } = body;
 
     if (!name) {
       return NextResponse.json({ error: 'Name is required' }, { status: 400 });
     }
 
     const members = readMembers();
-
+    
     // Find highest ID
     const maxId = members.reduce((max, m) => Math.max(max, Number(m.id) || 0), 0);
     const newId = maxId + 1;
+
+    const resolvedBoard: 'executive' | 'normal' = board === 'executive' ? 'executive' : 'normal';
 
     const newMember: MemberItem = {
       id: newId,
@@ -75,6 +80,7 @@ export async function POST(request: Request) {
       postion: position || postion || 'CSS Member',
       description: description || '',
       image: image || `/images/members/${newId}.jpg`,
+      board: resolvedBoard,
     };
 
     members.push(newMember);

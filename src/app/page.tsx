@@ -14,9 +14,9 @@ export default function Home() {
     <>
       <Hero />
       <UpcomingEvent />
+      <Events />
       <About />
       <TestimonialsCarousel />
-      <Events />
       <HowToJoin />
       <Members />
       <Contact />
