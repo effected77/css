@@ -73,15 +73,16 @@ export async function POST(
       return NextResponse.json({ error: 'Academic degree / level is required' }, { status: 400 });
     }
 
-    if (!email || typeof email !== 'string' || !email.includes('@')) {
-      return NextResponse.json({ error: 'Valid university email is required' }, { status: 400 });
+    const rawEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+    if (rawEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
+      return NextResponse.json({ error: 'Please enter a valid email address or leave it empty' }, { status: 400 });
     }
 
     const newParticipant = {
       id: `part_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
       name: name.trim(),
       degree: degree.trim(),
-      email: email.trim().toLowerCase(),
+      email: rawEmail,
       registered_at: new Date().toISOString(),
     };
 
