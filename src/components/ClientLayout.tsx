@@ -11,7 +11,6 @@ import JoinTeamModal from '@/components/JoinTeamModal'
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
-  const isHome = pathname === '/'
   const isAdmin = pathname?.startsWith('/admin')
   const isQuiz = pathname?.startsWith('/quiz')
   const [isJoinOpen, setIsJoinOpen] = useState(false)
@@ -27,7 +26,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       <AnimationPreloader />
       {!isAdmin && !isQuiz && <Navbar />}
       <PageTransition>
-        <main className={`flex-grow ${!isHome && !isAdmin && !isQuiz ? 'pt-20 sm:pt-24' : ''}`}>{children}</main>
+        <main className={`flex-grow ${!isAdmin && !isQuiz ? 'pt-20 sm:pt-24' : ''}`}>{children}</main>
       </PageTransition>
       {!isAdmin && !isQuiz && <Footer />}
       <JoinTeamModal isOpen={isJoinOpen} onClose={() => setIsJoinOpen(false)} />
