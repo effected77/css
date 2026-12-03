@@ -3635,13 +3635,12 @@ export default function AdminPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-mono text-slate-600 mb-1">University Email *</label>
+                    <label className="block text-[11px] font-mono text-slate-600 mb-1">University Email (Optional)</label>
                     <input
                       type="email"
-                      required
                       value={newParticipantForm.email}
                       onChange={(e) => setNewParticipantForm({ ...newParticipantForm, email: e.target.value })}
-                      placeholder="student@univ-saida.dz"
+                      placeholder="student@univ-saida.dz (optional)"
                       className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono focus:outline-none focus:border-cyan-500"
                     />
                   </div>
@@ -3690,9 +3689,9 @@ export default function AdminPage() {
                       .filter((p) => {
                         const q = searchParticipant.toLowerCase()
                         return (
-                          p.name.toLowerCase().includes(q) ||
-                          p.degree.toLowerCase().includes(q) ||
-                          p.email.toLowerCase().includes(q)
+                          (p.name || '').toLowerCase().includes(q) ||
+                          (p.degree || '').toLowerCase().includes(q) ||
+                          (p.email || '').toLowerCase().includes(q)
                         )
                       })
                       .map((p, idx) => (
@@ -3700,7 +3699,9 @@ export default function AdminPage() {
                           <td className="py-2.5 px-3.5 text-slate-400 font-semibold">{idx + 1}</td>
                           <td className="py-2.5 px-3.5 font-bold text-slate-900 font-sans">{p.name}</td>
                           <td className="py-2.5 px-3.5 text-slate-700 font-medium">{p.degree}</td>
-                          <td className="py-2.5 px-3.5 text-cyan-800 font-semibold">{p.email}</td>
+                          <td className="py-2.5 px-3.5 text-cyan-800 font-semibold">
+                            {p.email ? p.email : <span className="text-slate-400 font-normal italic">Not provided</span>}
+                          </td>
                           <td className="py-2.5 px-3.5 text-slate-500 text-[11px]">
                             {p.registered_at ? p.registered_at.split('T')[0] : 'N/A'}
                           </td>
