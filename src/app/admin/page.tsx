@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import logo from '@/assets/logo.png'
@@ -278,6 +278,29 @@ export default function AdminPage() {
   const [searchMember, setSearchMember] = useState('')
   const [eventFilter, setEventFilter] = useState<'all' | 'upcoming' | 'started' | 'completed'>('all')
   const [eventTypeFilter, setEventTypeFilter] = useState<'all' | 'workshop' | 'bootcamp' | 'news' | 'unclassified'>('all')
+
+  // Top + Bottom synchronized horizontal scrollbars for Events table
+  const eventsTopScrollRef = useRef<HTMLDivElement | null>(null)
+  const eventsTableScrollRef = useRef<HTMLDivElement | null>(null)
+  const eventsTableRef = useRef<HTMLTableElement | null>(null)
+  const eventsTopTrackRef = useRef<HTMLDivElement | null>(null)
+  const syncingScrollRef = useRef<'top' | 'bottom' | null>(null)
+
+  const handleEventsScroll = (source: 'top' | 'bottom') => {
+    if (syncingScrollRef.current && syncingScrollRef.current !== source) return
+    const topEl = eventsTopScrollRef.current
+    const bottomEl = eventsTableScrollRef.current
+    if (!topEl || !bottomEl) return
+    syncingScrollRef.current = source
+    if (source === 'top') {
+      bottomEl.scrollLeft = topEl.scrollLeft
+    } else {
+      topEl.scrollLeft = bottomEl.scrollLeft
+    }
+    requestAnimationFrame(() => {
+      syncingScrollRef.current = null
+    })
+  }
 
   // Validate the server-side session on mount; the HTTP-only cookie never enters browser storage.
   useEffect(() => {
@@ -1170,6 +1193,26 @@ export default function AdminPage() {
     return (Number(b.id) || 0) - (Number(a.id) || 0)
   })
 
+  // Keep the top horizontal scrollbar width synced with the actual Events table width
+  useEffect(() => {
+    if (activeTab !== 'events') return
+    const syncWidth = () => {
+      if (eventsTableRef.current && eventsTopTrackRef.current) {
+        eventsTopTrackRef.current.style.width = `${eventsTableRef.current.scrollWidth}px`
+      }
+    }
+    syncWidth()
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncWidth) : null
+    if (observer && eventsTableRef.current) {
+      observer.observe(eventsTableRef.current)
+    }
+    window.addEventListener('resize', syncWidth)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', syncWidth)
+    }
+  }, [activeTab, filteredEventsList.length])
+
   const filteredMembersList = members.filter((m) => {
     const role = m.position || m.postion || ''
     return (
@@ -1702,196 +1745,213 @@ export default function AdminPage() {
                   </button>
                 </div>
 
-                {/* Events Table */}
-                <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-mono uppercase text-slate-500">
-                        <th className="py-3 px-4">Photo</th>
-                        <th className="py-3 px-4">Event Title</th>
-                        <th className="py-3 px-4">Type</th>
-                        <th className="py-3 px-4">ISO Date</th>
-                        <th className="py-3 px-4">Duration</th>
-                        <th className="py-3 px-4">Location</th>
-                        <th className="py-3 px-4">Inscription</th>
-                        <th className="py-3 px-4">Status</th>
-                        <th className="py-3 px-4 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 text-xs">
-                      {filteredEventsList.map((ev) => {
-                        const isUpcoming = ev.status === 'upcoming'
-                        const thumb = ev.images && ev.images.length > 0 ? ev.images[0] : null
-                        const participantCount = ev.registered_participant_count ?? (ev.registered_participants || []).length
-                        return (
-                          <tr key={ev.id} className="hover:bg-slate-50/70 transition-colors">
-                            <td className="py-3 px-4">
-                              <div className="w-14 h-10 rounded-lg bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
-                                {thumb ? (
-                                  <img src={thumb} alt={ev.title} className="w-full h-full object-cover" />
-                                ) : (
-                                  <ImageIcon size={18} className="text-slate-400" />
-                                )}
-                              </div>
-                            </td>
-                            <td className="py-3.5 px-4">
-                              <div className="font-bold text-slate-900">{ev.title}</div>
-                              <div className="text-[11px] text-slate-500 max-w-md truncate">
-                                {ev.description}
-                              </div>
-                            </td>
-                            <td className="py-3.5 px-4 whitespace-nowrap">
-                              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold border ${
-                                ev.type === 'bootcamp'
-                                  ? 'bg-purple-100 text-purple-800 border-purple-300'
-                                  : ev.type === 'news'
-                                  ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                                  : ev.type === 'workshop'
-                                  ? 'bg-cyan-100 text-cyan-800 border-cyan-300'
-                                  : 'bg-slate-100 text-slate-700 border-slate-300'
-                              }`}>
-                                {ev.type === 'bootcamp'
-                                  ? 'Bootcamp'
-                                  : ev.type === 'news'
-                                  ? 'News'
-                                  : ev.type === 'workshop'
-                                  ? 'Workshop'
-                                  : 'Unclassified'}
-                              </span>
-                            </td>
-                            <td className="py-3.5 px-4 font-mono font-semibold text-slate-700 whitespace-nowrap">
-                              <div>{ev.date}</div>
-                              {ev.status === 'upcoming' && ev.start_time ? (
-                                <div className="text-[11px] font-normal text-cyan-700">
-                                  Starts {ev.start_time}
-                                </div>
-                              ) : ev.status === 'started' ? (
-                                <div className="text-[11px] font-bold text-amber-600 flex items-center gap-1">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                                  <span>Started (Live)</span>
-                                </div>
-                              ) : ev.status === 'completed' ? (
-                                <div className="text-[11px] font-normal text-slate-400">
-                                  Completed
-                                </div>
-                              ) : null}
-                            </td>
-                            <td className="py-3.5 px-4 font-mono text-slate-600 whitespace-nowrap">
-                              {ev.duration_days && ev.duration_days > 0 ? `${ev.duration_days} day(s)` : <span className="text-slate-400 italic">None</span>}
-                            </td>
-                            <td className="py-3.5 px-4 text-slate-600 font-mono text-[11px]">
-                              {ev.location}
-                            </td>
-                            <td className="py-3.5 px-4 whitespace-nowrap">
-                              {ev.registration_enabled ? (
-                                <div className="flex items-center gap-1.5">
-                                  <button
-                                    onClick={() => handleCopyInviteLink(ev.id)}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 text-[11px] font-mono font-semibold transition-colors"
-                                    title="Copy Invitation Link"
-                                  >
-                                    <Copy size={12} />
-                                    <span>Invite Link</span>
-                                  </button>
-                                  <button
-                                    onClick={() =>
-                                      openQrModal(
-                                        `${getBaseUrl()}/events/${ev.id}/register`,
-                                        ev.title,
-                                        'Scan QR code to open the event registration form'
-                                      )
-                                    }
-                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-mono font-semibold transition-colors cursor-pointer"
-                                    title="Show QR Code with CSSC Logo"
-                                  >
-                                    <QrCode size={13} />
-                                  </button>
+                {/* Events Table (with Top & Bottom Synchronized Scrollbars) */}
+                <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                  {/* Top Horizontal Scrollbar */}
+                  <div
+                    ref={eventsTopScrollRef}
+                    onScroll={() => handleEventsScroll('top')}
+                    className="overflow-x-auto border-b border-slate-200 bg-slate-50/70"
+                    title="Scroll table horizontally"
+                  >
+                    <div ref={eventsTopTrackRef} className="h-3" />
+                  </div>
+
+                  {/* Main Table Scroll Container */}
+                  <div
+                    ref={eventsTableScrollRef}
+                    onScroll={() => handleEventsScroll('bottom')}
+                    className="overflow-x-auto"
+                  >
+                    <table ref={eventsTableRef} className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-mono uppercase text-slate-500">
+                          <th className="py-3 px-4">Actions</th>
+                          <th className="py-3 px-4">Photo</th>
+                          <th className="py-3 px-4">Event Title</th>
+                          <th className="py-3 px-4">Type</th>
+                          <th className="py-3 px-4">ISO Date</th>
+                          <th className="py-3 px-4">Duration</th>
+                          <th className="py-3 px-4">Location</th>
+                          <th className="py-3 px-4">Inscription</th>
+                          <th className="py-3 px-4">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 text-xs">
+                        {filteredEventsList.map((ev) => {
+                          const isUpcoming = ev.status === 'upcoming'
+                          const thumb = ev.images && ev.images.length > 0 ? ev.images[0] : null
+                          const participantCount = ev.registered_participant_count ?? (ev.registered_participants || []).length
+                          return (
+                            <tr key={ev.id} className="hover:bg-slate-50/70 transition-colors">
+                              <td className="py-3.5 px-4 whitespace-nowrap">
+                                <div className="inline-flex items-center gap-1.5">
                                   <button
                                     onClick={() => openParticipantsModal(ev)}
-                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-mono font-semibold transition-colors"
-                                    title="View / Manage Registered Attendees"
+                                    className="p-1.5 rounded-lg text-slate-600 hover:text-cyan-700 hover:bg-slate-100 transition-colors"
+                                    title="Manage Attendees"
                                   >
-                                    <Users size={12} />
-                                    <span>{participantCount}</span>
+                                    <UsersThree size={16} />
+                                  </button>
+                                  <button
+                                    onClick={() => openEditEventModal(ev)}
+                                    className="p-1.5 rounded-lg text-slate-600 hover:text-cyan-700 hover:bg-slate-100 transition-colors"
+                                    title="Edit Event"
+                                  >
+                                    <PencilSimple size={16} />
+                                  </button>
+                                  <button
+                                    onClick={() => handleDeleteEvent(ev)}
+                                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                                    title="Delete Event"
+                                  >
+                                    <Trash size={16} />
                                   </button>
                                 </div>
-                              ) : (
-                                <button
-                                  onClick={() => handleToggleRegistration(ev)}
-                                  className="text-[11px] font-mono text-slate-400 hover:text-cyan-700 transition-colors"
-                                  title="Click to enable public inscription"
-                                >
-                                  Disabled (Enable)
-                                </button>
-                              )}
-                            </td>
-                            <td className="py-3.5 px-4">
-                              <button
-                                onClick={() => toggleEventStatus(ev)}
-                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold transition-transform active:scale-95 ${
-                                  ev.status === 'started'
-                                    ? 'bg-amber-100 text-amber-900 border border-amber-300 shadow-2xs font-bold'
-                                    : ev.status === 'upcoming'
-                                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                                    : 'bg-slate-100 text-slate-700 border border-slate-300'
-                                }`}
-                                title="Click to cycle status: Upcoming -> Started -> Completed"
-                              >
-                                {ev.status === 'started' ? (
-                                  <>
-                                    <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-                                    <span>Started</span>
-                                  </>
-                                ) : ev.status === 'upcoming' ? (
-                                  <>
-                                    <Clock size={12} />
-                                    <span>Upcoming</span>
-                                  </>
+                              </td>
+                              <td className="py-3 px-4">
+                                <div className="w-14 h-10 rounded-lg bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
+                                  {thumb ? (
+                                    <img src={thumb} alt={ev.title} className="w-full h-full object-cover" />
+                                  ) : (
+                                    <ImageIcon size={18} className="text-slate-400" />
+                                  )}
+                                </div>
+                              </td>
+                              <td className="py-3.5 px-4">
+                                <div className="font-bold text-slate-900">{ev.title}</div>
+                                <div className="text-[11px] text-slate-500 max-w-md truncate">
+                                  {ev.description}
+                                </div>
+                              </td>
+                              <td className="py-3.5 px-4 whitespace-nowrap">
+                                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold border ${
+                                  ev.type === 'bootcamp'
+                                    ? 'bg-purple-100 text-purple-800 border-purple-300'
+                                    : ev.type === 'news'
+                                    ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                                    : ev.type === 'workshop'
+                                    ? 'bg-cyan-100 text-cyan-800 border-cyan-300'
+                                    : 'bg-slate-100 text-slate-700 border-slate-300'
+                                }`}>
+                                  {ev.type === 'bootcamp'
+                                    ? 'Bootcamp'
+                                    : ev.type === 'news'
+                                    ? 'News'
+                                    : ev.type === 'workshop'
+                                    ? 'Workshop'
+                                    : 'Unclassified'}
+                                </span>
+                              </td>
+                              <td className="py-3.5 px-4 font-mono font-semibold text-slate-700 whitespace-nowrap">
+                                <div>{ev.date}</div>
+                                {ev.status === 'upcoming' && ev.start_time ? (
+                                  <div className="text-[11px] font-normal text-cyan-700">
+                                    Starts {ev.start_time}
+                                  </div>
+                                ) : ev.status === 'started' ? (
+                                  <div className="text-[11px] font-bold text-amber-600 flex items-center gap-1">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                                    <span>Started (Live)</span>
+                                  </div>
+                                ) : ev.status === 'completed' ? (
+                                  <div className="text-[11px] font-normal text-slate-400">
+                                    Completed
+                                  </div>
+                                ) : null}
+                              </td>
+                              <td className="py-3.5 px-4 font-mono text-slate-600 whitespace-nowrap">
+                                {ev.duration_days && ev.duration_days > 0 ? `${ev.duration_days} day(s)` : <span className="text-slate-400 italic">None</span>}
+                              </td>
+                              <td className="py-3.5 px-4 text-slate-600 font-mono text-[11px]">
+                                {ev.location}
+                              </td>
+                              <td className="py-3.5 px-4 whitespace-nowrap">
+                                {ev.registration_enabled ? (
+                                  <div className="flex items-center gap-1.5">
+                                    <button
+                                      onClick={() => handleCopyInviteLink(ev.id)}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 text-[11px] font-mono font-semibold transition-colors"
+                                      title="Copy Invitation Link"
+                                    >
+                                      <Copy size={12} />
+                                      <span>Invite Link</span>
+                                    </button>
+                                    <button
+                                      onClick={() =>
+                                        openQrModal(
+                                          `${getBaseUrl()}/events/${ev.id}/register`,
+                                          ev.title,
+                                          'Scan QR code to open the event registration form'
+                                        )
+                                      }
+                                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-mono font-semibold transition-colors cursor-pointer"
+                                      title="Show QR Code with CSSC Logo"
+                                    >
+                                      <QrCode size={13} />
+                                    </button>
+                                    <button
+                                      onClick={() => openParticipantsModal(ev)}
+                                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-mono font-semibold transition-colors"
+                                      title="View / Manage Registered Attendees"
+                                    >
+                                      <Users size={12} />
+                                      <span>{participantCount}</span>
+                                    </button>
+                                  </div>
                                 ) : (
-                                  <>
-                                    <CheckCircle size={12} />
-                                    <span>Completed</span>
-                                  </>
+                                  <button
+                                    onClick={() => handleToggleRegistration(ev)}
+                                    className="text-[11px] font-mono text-slate-400 hover:text-cyan-700 transition-colors"
+                                    title="Click to enable public inscription"
+                                  >
+                                    Disabled (Enable)
+                                  </button>
                                 )}
-                              </button>
-                            </td>
-                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                              <div className="inline-flex items-center gap-1.5">
+                              </td>
+                              <td className="py-3.5 px-4">
                                 <button
-                                  onClick={() => openParticipantsModal(ev)}
-                                  className="p-1.5 rounded-lg text-slate-600 hover:text-cyan-700 hover:bg-slate-100 transition-colors"
-                                  title="Manage Attendees"
+                                  onClick={() => toggleEventStatus(ev)}
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold transition-transform active:scale-95 ${
+                                    ev.status === 'started'
+                                      ? 'bg-amber-100 text-amber-900 border border-amber-300 shadow-2xs font-bold'
+                                      : ev.status === 'upcoming'
+                                      ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                                      : 'bg-slate-100 text-slate-700 border border-slate-300'
+                                  }`}
+                                  title="Click to cycle status: Upcoming -> Started -> Completed"
                                 >
-                                  <UsersThree size={16} />
+                                  {ev.status === 'started' ? (
+                                    <>
+                                      <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                                      <span>Started</span>
+                                    </>
+                                  ) : ev.status === 'upcoming' ? (
+                                    <>
+                                      <Clock size={12} />
+                                      <span>Upcoming</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <CheckCircle size={12} />
+                                      <span>Completed</span>
+                                    </>
+                                  )}
                                 </button>
-                                <button
-                                  onClick={() => openEditEventModal(ev)}
-                                  className="p-1.5 rounded-lg text-slate-600 hover:text-cyan-700 hover:bg-slate-100 transition-colors"
-                                  title="Edit Event"
-                                >
-                                  <PencilSimple size={16} />
-                                </button>
-                                <button
-                                  onClick={() => handleDeleteEvent(ev)}
-                                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                                  title="Delete Event"
-                                >
-                                  <Trash size={16} />
-                                </button>
-                              </div>
+                              </td>
+                            </tr>
+                          )
+                        })}
+                        {filteredEventsList.length === 0 && (
+                          <tr>
+                            <td colSpan={9} className="py-10 text-center text-slate-500 italic font-mono">
+                              No events matched your search or filter.
                             </td>
                           </tr>
-                        )
-                      })}
-                      {filteredEventsList.length === 0 && (
-                        <tr>
-                          <td colSpan={9} className="py-10 text-center text-slate-500 italic font-mono">
-                            No events matched your search or filter.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               </div>
             )}
