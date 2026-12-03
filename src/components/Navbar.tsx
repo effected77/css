@@ -151,7 +151,13 @@ export default function Navbar() {
         </Link>
 
         {/* Center Navigation Bar */}
-        <nav className="hidden lg:flex items-center bg-white/95 backdrop-blur-md border border-slate-200 shadow-[0_4px_18px_rgba(14,30,46,0.06)] px-3 py-2 rounded-xl gap-1 xl:gap-1.5">
+        <nav
+          className={`hidden lg:flex items-center px-3 py-2 rounded-xl gap-1 xl:gap-1.5 transition-all duration-300 ${
+            scrolled
+              ? 'bg-white/95 backdrop-blur-md border border-slate-200 shadow-[0_4px_18px_rgba(14,30,46,0.06)]'
+              : 'bg-transparent border border-transparent shadow-none'
+          }`}
+        >
           {menuItems.map((item) => {
             const isActive = activeItem === item.href
             const destination = pathname === '/' ? item.href : `/${item.href}`
@@ -163,8 +169,12 @@ export default function Navbar() {
                 onClick={(e) => handleNavClick(e, item.href)}
                 className={`font-mono text-[11px] xl:text-xs tracking-wider uppercase px-2 py-1.5 rounded-lg transition-all duration-150 relative whitespace-nowrap ${
                   isActive
-                    ? 'text-[#0e7490] bg-[#ecfeff] font-bold border border-[#5ce1e6]/40 shadow-2xs'
-                    : 'text-[#334155] font-semibold hover:text-[#0e7490] hover:bg-slate-50'
+                    ? scrolled
+                      ? 'text-[#0e7490] bg-[#ecfeff] font-bold border border-[#5ce1e6]/40 shadow-2xs'
+                      : 'text-[#0e7490] bg-white/50 font-bold border border-[#5ce1e6]/40'
+                    : scrolled
+                    ? 'text-[#334155] font-semibold hover:text-[#0e7490] hover:bg-slate-50'
+                    : 'text-[#1e293b] font-semibold hover:text-[#0e7490] hover:bg-white/40'
                 }`}
               >
                 {item.label}
@@ -176,7 +186,13 @@ export default function Navbar() {
         {/* Right Actions: Clean Language Switcher + Join Button (No Admin button visible) */}
         <div className="hidden sm:flex items-center gap-3 shrink-0">
           {/* Language Switcher (EN / FR / AR) */}
-          <div className="flex items-center bg-white border border-slate-200 rounded-lg p-0.5 shadow-2xs font-mono">
+          <div
+            className={`flex items-center rounded-lg p-0.5 font-mono transition-all duration-300 ${
+              scrolled
+                ? 'bg-white border border-slate-200 shadow-2xs'
+                : 'bg-transparent border border-slate-300/60 shadow-none'
+            }`}
+          >
             <button
               onClick={() => setLanguage('en')}
               className={`px-2 py-1 rounded-md text-[11px] font-bold transition-all ${

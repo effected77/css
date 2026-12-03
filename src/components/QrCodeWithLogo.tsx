@@ -66,6 +66,10 @@ export function QrCodeWithLogo({
       },
       (err) => {
         if (err || cancelled) return
+        // node-qrcode overwrites inline canvas.style.width/height with renderSize (2x),
+        // so pin visual CSS dimensions back to `size` so it fits cleanly inside containers.
+        canvas.style.width = `${size}px`
+        canvas.style.height = `${size}px`
         const ctx = canvas.getContext('2d')
         if (!ctx) return
 
@@ -132,11 +136,11 @@ export function QrCodeWithLogo({
   }
 
   return (
-    <div className={`inline-flex flex-col items-center ${className}`}>
-      <div className="p-2 bg-white rounded-2xl border border-slate-200 shadow-xs">
+    <div className={`inline-flex flex-col items-center max-w-full ${className}`}>
+      <div className="p-2 bg-white rounded-2xl border border-slate-200 shadow-xs max-w-full overflow-hidden">
         <canvas
           ref={canvasRef}
-          style={{ width: size, height: size }}
+          style={{ width: size, height: size, maxWidth: '100%' }}
           className="block rounded-xl"
         />
       </div>
@@ -203,7 +207,7 @@ export function QrCodeModal({
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-3xl border border-slate-200 max-w-sm w-full p-6 shadow-2xl relative text-center"
+        className="bg-white rounded-3xl border border-slate-200 max-w-md w-full p-6 shadow-2xl relative text-center overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <button
