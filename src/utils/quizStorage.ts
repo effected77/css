@@ -17,6 +17,7 @@ export function getQuizzes(): Quiz[] {
     // Ensure all required fields exist
     return parsed.map((q: any) => ({
       ...q,
+      starting_time: q.starting_time !== undefined ? Math.max(0, Number(q.starting_time)) : 20,
       time_between_questions: q.time_between_questions ?? 5,
       state: q.state ?? (q.is_active ? 'waiting' : 'closed'),
       registered_players: Array.isArray(q.registered_players) ? q.registered_players : [],
@@ -157,14 +158,30 @@ export function getQuizPhase(quiz: Quiz) {
   const now = Date.now();
   const elapsedMs = Math.max(0, now - startTime);
 
+  const startingMs = Math.max(0, quiz.starting_time ?? 20) * 1000;
   const timePerQMs = quiz.time_per_question * 1000;
   const breakMs = (quiz.time_between_questions ?? 5) * 1000;
   const cycleMs = timePerQMs + breakMs;
   const totalQuestions = quiz.questions.length;
+
+  // Initial synchronized starting countdown after admin clicks Start
+  if (elapsedMs < startingMs) {
+    return {
+      state: 'started' as const,
+      phase: 'starting' as const,
+      questionIndex: -1,
+      totalQuestions,
+      timeRemainingMs: Math.max(0, startingMs - elapsedMs),
+      timeTotalMs: startingMs,
+      phaseElapsedMs: elapsedMs,
+    };
+  }
+
+  const activeElapsedMs = elapsedMs - startingMs;
   // Breaks occur between questions, never after the final question.
   const totalDurationMs = totalQuestions * timePerQMs + Math.max(0, totalQuestions - 1) * breakMs;
 
-  if (elapsedMs >= totalDurationMs) {
+  if (activeElapsedMs >= totalDurationMs) {
     return {
       state: 'finished' as const,
       winners_revealed: Boolean(quiz.winners_revealed),
@@ -172,8 +189,8 @@ export function getQuizPhase(quiz: Quiz) {
     };
   }
 
-  const questionIndex = Math.floor(elapsedMs / cycleMs);
-  const cycleOffsetMs = elapsedMs % cycleMs;
+  const questionIndex = Math.floor(activeElapsedMs / cycleMs);
+  const cycleOffsetMs = activeElapsedMs % cycleMs;
 
   if (cycleOffsetMs < timePerQMs) {
     // Inside active question

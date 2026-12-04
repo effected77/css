@@ -48,6 +48,7 @@ import {
   QrCode,
   CaretDown,
   CaretUp,
+  Hourglass,
 } from '@phosphor-icons/react'
 import { QrCodeWithLogo, QrCodeModal } from '@/components/QrCodeWithLogo'
 
@@ -75,11 +76,13 @@ interface QuizItem {
   id: string
   title: string
   description: string
+  starting_time?: number
   time_per_question: number
   time_between_questions: number
   state: 'closed' | 'waiting' | 'started' | 'finished' | 'winners'
   is_active: boolean
   created_at: string
+  quiz_started_at?: string | null
   question_count?: number
   registered_count?: number
   participant_count?: number
@@ -175,9 +178,11 @@ export default function AdminPage() {
   const [quizForm, setQuizForm] = useState({
     title: '',
     description: '',
+    starting_time: 20,
     time_per_question: 20,
     time_between_questions: 5,
   })
+  const [adminQuizNowMs, setAdminQuizNowMs] = useState<number>(Date.now())
   const [quizQuestions, setQuizQuestions] = useState<Omit<QuizQuestion, 'id' | 'points'>[]>([
     { question: '', options: ['', '', '', ''], correct_answer: 0 },
   ])
@@ -521,7 +526,7 @@ export default function AdminPage() {
 
   const openNewQuizModal = () => {
     setEditingQuiz(null)
-    setQuizForm({ title: '', description: '', time_per_question: 20, time_between_questions: 5 })
+    setQuizForm({ title: '', description: '', starting_time: 20, time_per_question: 20, time_between_questions: 5 })
     setQuizQuestions([{ question: '', options: ['', '', '', ''], correct_answer: 0 }])
     setShowQuizModal(true)
   }
@@ -535,6 +540,7 @@ export default function AdminPage() {
         setQuizForm({
           title: full.title,
           description: full.description,
+          starting_time: full.starting_time ?? 20,
           time_per_question: full.time_per_question,
           time_between_questions: full.time_between_questions ?? 5,
         })
@@ -1265,6 +1271,16 @@ export default function AdminPage() {
       window.removeEventListener('resize', syncWidth)
     }
   }, [activeTab, filteredEventsList.length])
+
+  // Live countdown ticker in Admin Quizzes tab when any quiz is running
+  useEffect(() => {
+    if (activeTab !== 'quizzes') return
+    const hasStartedQuiz = quizzes.some((q) => q.state === 'started')
+    if (!hasStartedQuiz) return
+    setAdminQuizNowMs(Date.now())
+    const timer = window.setInterval(() => setAdminQuizNowMs(Date.now()), 250)
+    return () => window.clearInterval(timer)
+  }, [activeTab, quizzes])
 
   const filteredMembersList = members.filter((m) => {
     const role = m.position || m.postion || ''
@@ -2288,12 +2304,40 @@ export default function AdminPage() {
                                     LOBBY OPEN · {waitingPlayers} waiting
                                   </span>
                                 )}
-                                {state === 'started' && (
-                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 animate-pulse">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
-                                    LIVE NOW · {waitingPlayers} players competing
-                                  </span>
-                                )}
+                                {state === 'started' && (() => {
+                                  const startMs = quiz.quiz_started_at ? Date.parse(quiz.quiz_started_at) : NaN
+                                  const startingMs = Math.max(0, quiz.starting_time ?? 20) * 1000
+                                  const elapsed = !isNaN(startMs) ? Math.max(0, adminQuizNowMs - startMs) : 0
+                                  let liveLabel = `LIVE NOW · ${waitingPlayers} players competing`
+                                  if (!isNaN(startMs) && elapsed < startingMs) {
+                                    const rem = Math.ceil((startingMs - elapsed) / 1000)
+                                    liveLabel = `STARTING IN ${rem}s · ${waitingPlayers} ready`
+                                  } else if (!isNaN(startMs)) {
+                                    const activeElapsed = elapsed - startingMs
+                                    const qMs = Math.max(5, quiz.time_per_question || 20) * 1000
+                                    const bMs = Math.max(2, quiz.time_between_questions ?? 5) * 1000
+                                    const totalQs = quiz.question_count ?? 0
+                                    const totalDur = totalQs * qMs + Math.max(0, totalQs - 1) * bMs
+                                    if (totalQs > 0 && activeElapsed >= totalDur) {
+                                      liveLabel = `TIME UP · Ready to conclude`
+                                    } else if (totalQs > 0) {
+                                      const cycle = qMs + bMs
+                                      const qIdx = Math.floor(activeElapsed / cycle)
+                                      const off = activeElapsed % cycle
+                                      if (off < qMs) {
+                                        liveLabel = `Q${qIdx + 1}/${totalQs} · ${Math.ceil((qMs - off) / 1000)}s left`
+                                      } else {
+                                        liveLabel = `BREAK · Next Q${qIdx + 2} in ${Math.ceil((cycle - off) / 1000)}s`
+                                      }
+                                    }
+                                  }
+                                  return (
+                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 animate-pulse">
+                                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
+                                      {liveLabel}
+                                    </span>
+                                  )
+                                })()}
                                 {state === 'finished' && (
                                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-50 text-amber-800 border border-amber-200">
                                     <span className="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block" />
@@ -2308,7 +2352,7 @@ export default function AdminPage() {
                                 )}
 
                                 <span className="text-[11px] font-mono text-slate-400">
-                                  {quiz.question_count ?? 0} Qs · {quiz.time_per_question}s/Q · {quiz.participant_count ?? waitingPlayers} contenders
+                                  {quiz.question_count ?? 0} Qs · {quiz.starting_time ?? 20}s start · {quiz.time_per_question}s/Q · {quiz.participant_count ?? waitingPlayers} contenders
                                 </span>
                               </div>
 
@@ -2364,6 +2408,10 @@ export default function AdminPage() {
                                   <span className="flex items-center gap-1.5">
                                     <Question size={14} className="text-cyan-600" />
                                     <strong>{quiz.question_count ?? 0}</strong> questions
+                                  </span>
+                                  <span className="flex items-center gap-1.5">
+                                    <Hourglass size={14} className="text-cyan-600" />
+                                    <strong>{quiz.starting_time ?? 20}s</strong> start delay
                                   </span>
                                   <span className="flex items-center gap-1.5">
                                     <Timer size={14} className="text-cyan-600" />
@@ -3898,34 +3946,51 @@ export default function AdminPage() {
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-mono text-slate-400 uppercase tracking-wider mb-1.5 font-bold">
-                    Seconds Per Question (5-120s)
-                  </label>
-                  <input
-                    type="number"
-                    min={5}
-                    max={120}
-                    value={quizForm.time_per_question}
-                    onChange={(e) => setQuizForm((p) => ({ ...p, time_per_question: Number(e.target.value) }))}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-white text-sm outline-none focus:border-cyan-500 transition-colors font-mono"
-                  />
-                  <p className="text-[10px] text-slate-500 font-mono mt-1">Duration each question stays active for answers.</p>
-                </div>
+                <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-xs font-mono text-slate-400 uppercase tracking-wider mb-1.5 font-bold">
+                      Starting Countdown (0-300s)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={300}
+                      value={quizForm.starting_time}
+                      onChange={(e) => setQuizForm((p) => ({ ...p, starting_time: Number(e.target.value) }))}
+                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-white text-sm outline-none focus:border-cyan-500 transition-colors font-mono"
+                    />
+                    <p className="text-[10px] text-slate-500 font-mono mt-1">Default 20s countdown after Start before Q1.</p>
+                  </div>
 
-                <div>
-                  <label className="block text-xs font-mono text-slate-400 uppercase tracking-wider mb-1.5 font-bold">
-                    Break Between Questions (s)
-                  </label>
-                  <input
-                    type="number"
-                    min={2}
-                    max={60}
-                    value={quizForm.time_between_questions}
-                    onChange={(e) => setQuizForm((p) => ({ ...p, time_between_questions: Number(e.target.value) }))}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-white text-sm outline-none focus:border-cyan-500 transition-colors font-mono"
-                  />
-                  <p className="text-[10px] text-slate-500 font-mono mt-1">Countdown pause before next question appears.</p>
+                  <div>
+                    <label className="block text-xs font-mono text-slate-400 uppercase tracking-wider mb-1.5 font-bold">
+                      Seconds Per Question (5-120s)
+                    </label>
+                    <input
+                      type="number"
+                      min={5}
+                      max={120}
+                      value={quizForm.time_per_question}
+                      onChange={(e) => setQuizForm((p) => ({ ...p, time_per_question: Number(e.target.value) }))}
+                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-white text-sm outline-none focus:border-cyan-500 transition-colors font-mono"
+                    />
+                    <p className="text-[10px] text-slate-500 font-mono mt-1">Duration each question stays active for answers.</p>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-mono text-slate-400 uppercase tracking-wider mb-1.5 font-bold">
+                      Break Between Questions (s)
+                    </label>
+                    <input
+                      type="number"
+                      min={2}
+                      max={60}
+                      value={quizForm.time_between_questions}
+                      onChange={(e) => setQuizForm((p) => ({ ...p, time_between_questions: Number(e.target.value) }))}
+                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-white text-sm outline-none focus:border-cyan-500 transition-colors font-mono"
+                    />
+                    <p className="text-[10px] text-slate-500 font-mono mt-1">Countdown pause before next question appears.</p>
+                  </div>
                 </div>
               </div>
 

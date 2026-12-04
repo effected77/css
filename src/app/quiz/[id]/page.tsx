@@ -43,14 +43,17 @@ interface SessionData {
   id: string
   title: string
   description: string
+  starting_time: number
   time_per_question: number
   time_between_questions: number
   state: 'closed' | 'waiting' | 'started' | 'finished' | 'winners'
+  quiz_started_at?: string | null
+  serverTimeMs?: number
   totalQuestions: number
   registeredCount: number
   phaseData?: {
     state: string
-    phase?: 'question' | 'between'
+    phase?: 'starting' | 'question' | 'between'
     questionIndex?: number
     totalQuestions?: number
     timeRemainingMs?: number
@@ -83,9 +86,13 @@ export default function LiveQuizPage() {
   const [locking, setLocking] = useState(false)
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState<number | null>(null)
 
-  // Track answer start time for measuring speed
+  // Track answer start time & server clock synchronization
   const questionStartTimeRef = useRef<number>(Date.now())
   const hasAutoLockedRef = useRef<boolean>(false)
+  const serverOffsetMsRef = useRef<number>(0)
+  const hasSyncedClockRef = useRef<boolean>(false)
+  const lastTransitionKeyRef = useRef<string>('')
+  const [nowSyncedMs, setNowSyncedMs] = useState<number>(Date.now())
 
   // Load player from localStorage on mount
   useEffect(() => {
@@ -97,10 +104,12 @@ export default function LiveQuizPage() {
     }
   }, [quizId])
 
-  // Polling quiz session
+  // Polling quiz session (with server clock offset calibration)
   const fetchSession = async () => {
     try {
-      const res = await fetch(`/api/quizzes/${quizId}/session`)
+      const reqStart = Date.now()
+      const res = await fetch(`/api/quizzes/${quizId}/session`, { cache: 'no-store' })
+      const reqEnd = Date.now()
       if (!res.ok) {
         if (res.status === 404) {
           setErrorMsg('Quiz not found.')
@@ -110,6 +119,17 @@ export default function LiveQuizPage() {
         return
       }
       const data: SessionData = await res.json()
+      if (typeof data.serverTimeMs === 'number') {
+        const clientMid = reqStart + (reqEnd - reqStart) / 2
+        const sampleOffset = data.serverTimeMs - clientMid
+        if (!hasSyncedClockRef.current || Math.abs(sampleOffset - serverOffsetMsRef.current) > 1000) {
+          serverOffsetMsRef.current = sampleOffset
+          hasSyncedClockRef.current = true
+        } else {
+          serverOffsetMsRef.current = serverOffsetMsRef.current * 0.7 + sampleOffset * 0.3
+        }
+        setNowSyncedMs(Date.now() + serverOffsetMsRef.current)
+      }
       setSession(data)
       setErrorMsg('')
     } catch {
@@ -119,14 +139,136 @@ export default function LiveQuizPage() {
     }
   }
 
+  // Adaptive polling: 500ms while waiting/starting for ultra-tight lobby->start->Q1 sync, 1000ms otherwise
   useEffect(() => {
     fetchSession()
-    const timer = setInterval(fetchSession, 1000)
+    const pollIntervalMs =
+      session?.state === 'waiting' || session?.phaseData?.phase === 'starting' ? 500 : 1000
+    const timer = setInterval(fetchSession, pollIntervalMs)
     return () => clearInterval(timer)
-  }, [quizId])
+  }, [quizId, session?.state, session?.phaseData?.phase])
 
-  // Reset or detect question changes
+  // High-resolution 100ms synchronized clock ticker when quiz is started
   useEffect(() => {
+    if (session?.state !== 'started') return
+    setNowSyncedMs(Date.now() + serverOffsetMsRef.current)
+    const ticker = setInterval(() => {
+      setNowSyncedMs(Date.now() + serverOffsetMsRef.current)
+    }, 100)
+    return () => clearInterval(ticker)
+  }, [session?.state])
+
+  // Derive synced client phase & remaining ms between server polls
+  const getSyncedTiming = () => {
+    if (!session || session.state !== 'started' || !session.quiz_started_at) {
+      return {
+        phase: session?.phaseData?.phase,
+        questionIndex: session?.phaseData?.questionIndex ?? -1,
+        timeRemainingMs: session?.phaseData?.timeRemainingMs ?? 0,
+        timeTotalMs: session?.phaseData?.timeTotalMs ?? 0,
+        finishedByClock: session?.phaseData?.state === 'finished',
+      }
+    }
+
+    const startTimeMs = Date.parse(session.quiz_started_at)
+    if (isNaN(startTimeMs)) {
+      return {
+        phase: session.phaseData?.phase,
+        questionIndex: session.phaseData?.questionIndex ?? -1,
+        timeRemainingMs: session.phaseData?.timeRemainingMs ?? 0,
+        timeTotalMs: session.phaseData?.timeTotalMs ?? 0,
+        finishedByClock: session.phaseData?.state === 'finished',
+      }
+    }
+
+    const elapsedMs = Math.max(0, nowSyncedMs - startTimeMs)
+    const startingMs = Math.max(0, session.starting_time ?? 20) * 1000
+    const timePerQMs = Math.max(5, session.time_per_question || 20) * 1000
+    const breakMs = Math.max(2, session.time_between_questions ?? 5) * 1000
+    const cycleMs = timePerQMs + breakMs
+    const totalQuestions = session.totalQuestions || 0
+
+    if (elapsedMs < startingMs) {
+      return {
+        phase: 'starting' as const,
+        questionIndex: -1,
+        timeRemainingMs: Math.max(0, startingMs - elapsedMs),
+        timeTotalMs: startingMs,
+        finishedByClock: false,
+      }
+    }
+
+    const activeElapsedMs = elapsedMs - startingMs
+    const totalDurationMs = totalQuestions * timePerQMs + Math.max(0, totalQuestions - 1) * breakMs
+
+    if (activeElapsedMs >= totalDurationMs) {
+      return {
+        phase: undefined,
+        questionIndex: totalQuestions,
+        timeRemainingMs: 0,
+        timeTotalMs: 0,
+        finishedByClock: true,
+      }
+    }
+
+    const qIdx = Math.floor(activeElapsedMs / cycleMs)
+    const offset = activeElapsedMs % cycleMs
+
+    if (offset < timePerQMs) {
+      return {
+        phase: 'question' as const,
+        questionIndex: qIdx,
+        timeRemainingMs: Math.max(0, timePerQMs - offset),
+        timeTotalMs: timePerQMs,
+        finishedByClock: false,
+      }
+    }
+
+    return {
+      phase: 'between' as const,
+      questionIndex: qIdx,
+      timeRemainingMs: Math.max(0, cycleMs - offset),
+      timeTotalMs: breakMs,
+      finishedByClock: false,
+    }
+  }
+
+  const syncedTiming = getSyncedTiming()
+
+  // Immediately fetch /session when our synced client clock crosses a phase boundary
+  useEffect(() => {
+    if (!session || session.state !== 'started') return
+    const serverKey = `${session.phaseData?.state}:${session.phaseData?.phase}:${session.phaseData?.questionIndex}`
+    const expectedState = syncedTiming.finishedByClock ? 'finished' : 'started'
+    const expectedKey = `${expectedState}:${syncedTiming.phase}:${syncedTiming.questionIndex}`
+
+    if (serverKey !== expectedKey && lastTransitionKeyRef.current !== expectedKey) {
+      lastTransitionKeyRef.current = expectedKey
+      fetchSession()
+    }
+  }, [
+    session?.state,
+    session?.phaseData?.state,
+    session?.phaseData?.phase,
+    session?.phaseData?.questionIndex,
+    syncedTiming.phase,
+    syncedTiming.questionIndex,
+    syncedTiming.finishedByClock,
+  ])
+
+  // Reset local round state cleanly on question transitions or lobby reset
+  useEffect(() => {
+    if (session?.state !== 'started') {
+      if (currentQuestionIndex !== null) {
+        setCurrentQuestionIndex(null)
+        setSelectedOption(null)
+        setLockedOption(null)
+        hasAutoLockedRef.current = false
+      }
+      lastTransitionKeyRef.current = ''
+      return
+    }
+
     if (session?.phaseData?.phase === 'question' && typeof session.phaseData.questionIndex === 'number') {
       const newIdx = session.phaseData.questionIndex
       if (currentQuestionIndex !== newIdx) {
@@ -137,7 +279,7 @@ export default function LiveQuizPage() {
         questionStartTimeRef.current = Date.now() - (session.phaseData.phaseElapsedMs || 0)
       }
     }
-  }, [session?.phaseData?.phase, session?.phaseData?.questionIndex, currentQuestionIndex])
+  }, [session?.state, session?.phaseData?.phase, session?.phaseData?.questionIndex, currentQuestionIndex])
 
   // Handle player registration
   const handleRegister = async (e: React.FormEvent) => {
@@ -207,9 +349,8 @@ export default function LiveQuizPage() {
   // Auto-lock when remaining time runs out in question phase
   useEffect(() => {
     if (
-      session?.phaseData?.phase === 'question' &&
-      typeof session.phaseData.timeRemainingMs === 'number' &&
-      session.phaseData.timeRemainingMs <= 600 &&
+      syncedTiming.phase === 'question' &&
+      syncedTiming.timeRemainingMs <= 450 &&
       selectedOption !== null &&
       lockedOption === null &&
       !hasAutoLockedRef.current
@@ -217,7 +358,7 @@ export default function LiveQuizPage() {
       hasAutoLockedRef.current = true
       handleLockAnswer(selectedOption)
     }
-  }, [session?.phaseData?.phase, session?.phaseData?.timeRemainingMs, selectedOption, lockedOption])
+  }, [syncedTiming.phase, syncedTiming.timeRemainingMs, selectedOption, lockedOption])
 
   // --- RENDER STATES ---
 
@@ -325,6 +466,12 @@ export default function LiveQuizPage() {
           <div className="bg-[#08121d] border border-slate-800 rounded-2xl p-4 mb-6 space-y-2 text-xs font-mono text-slate-300">
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-1.5 text-slate-400">
+                <Hourglass size={14} className="text-cyan-400" /> Starting countdown:
+              </span>
+              <span className="font-bold text-white">{session.starting_time ?? 20}s</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-1.5 text-slate-400">
                 <Timer size={14} className="text-cyan-400" /> Time per question:
               </span>
               <span className="font-bold text-white">{session.time_per_question}s</span>
@@ -421,12 +568,59 @@ export default function LiveQuizPage() {
     )
   }
 
+  // 5.5 Live Quiz Starting Countdown Screen (Admin clicked Start -> synchronized countdown before Q1)
+  if (session.state === 'started' && syncedTiming.phase === 'starting') {
+    const startRemainingSec = Math.max(0, Math.ceil(syncedTiming.timeRemainingMs / 1000))
+    const startTotalMs = Math.max(1, syncedTiming.timeTotalMs || (session.starting_time ?? 20) * 1000)
+    const startProgressPct = Math.max(0, Math.min(100, (syncedTiming.timeRemainingMs / startTotalMs) * 100))
+
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center p-4 sm:p-6 text-center max-w-lg mx-auto">
+        <div className="w-full bg-[#0e1e2e] border border-cyan-500/40 rounded-3xl p-8 shadow-2xl relative">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-xs font-mono font-bold mb-4">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping inline-block" />
+            GET READY · SYNCHRONIZED START
+          </div>
+
+          <h2 className="text-2xl font-headline font-black text-white">{session.title}</h2>
+          <p className="text-sm text-cyan-400 font-mono mt-1 font-bold">{playerName}</p>
+
+          <div className="my-7 p-6 bg-[#08121d] border border-slate-800 rounded-2xl">
+            <span className="text-[11px] font-mono uppercase tracking-widest text-slate-400 block mb-2">
+              Quiz Starting In
+            </span>
+            <div className="text-6xl font-headline font-black text-cyan-400 font-mono tabular-nums tracking-tight">
+              {startRemainingSec}s
+            </div>
+
+            <div className="w-full bg-slate-800/80 h-2.5 rounded-full overflow-hidden mt-5">
+              <div
+                className="h-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-100 ease-linear"
+                style={{ width: `${startProgressPct}%` }}
+              />
+            </div>
+
+            <p className="text-xs text-slate-400 mt-4 font-mono">
+              Question 1 of {session.totalQuestions} begins automatically for all players when the timer hits 0.
+            </p>
+          </div>
+
+          <div className="flex items-center justify-center gap-2 text-xs font-mono text-slate-400">
+            <Users size={16} className="text-cyan-400" />
+            <span>{session.registeredCount} player{session.registeredCount === 1 ? '' : 's'} synchronized in session</span>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   // 6. Live Quiz Screen: Active Question
-  if (session.state === 'started' && session.phaseData?.phase === 'question') {
+  if (session.state === 'started' && (syncedTiming.phase === 'question' || session.phaseData?.phase === 'question') && !syncedTiming.finishedByClock) {
     const q = session.currentQuestion
-    const timeRemainingSec = Math.ceil((session.phaseData?.timeRemainingMs || 0) / 1000)
-    const totalTimeSec = session.time_per_question || 20
-    const progressPercent = Math.max(0, Math.min(100, (timeRemainingSec / totalTimeSec) * 100))
+    const timeRemainingMs = syncedTiming.phase === 'question' ? syncedTiming.timeRemainingMs : (session.phaseData?.timeRemainingMs || 0)
+    const timeRemainingSec = Math.max(0, Math.ceil(timeRemainingMs / 1000))
+    const totalTimeMs = Math.max(1, (session.time_per_question || 20) * 1000)
+    const progressPercent = Math.max(0, Math.min(100, (timeRemainingMs / totalTimeMs) * 100))
 
     return (
       <div className="flex-1 flex flex-col max-w-3xl w-full mx-auto p-4 sm:p-6 justify-between">
@@ -435,7 +629,7 @@ export default function LiveQuizPage() {
           <div className="flex items-center justify-between text-xs font-mono text-slate-400 mb-3">
             <span className="flex items-center gap-1.5 text-cyan-400 font-bold uppercase tracking-wider">
               <Lightning size={14} weight="fill" />
-              Question {(session.phaseData?.questionIndex ?? 0) + 1} of {session.totalQuestions}
+              Question {(syncedTiming.phase === 'question' ? syncedTiming.questionIndex : (session.phaseData?.questionIndex ?? 0)) + 1} of {session.totalQuestions}
             </span>
             <span className="text-white font-bold">{playerName}</span>
           </div>
@@ -443,7 +637,7 @@ export default function LiveQuizPage() {
           {/* Timer bar */}
           <div className="w-full bg-slate-800/80 h-2.5 rounded-full overflow-hidden mb-6 relative">
             <div
-              className={`h-full transition-all duration-300 ease-linear ${
+              className={`h-full transition-all duration-100 ease-linear ${
                 timeRemainingSec <= 5 ? 'bg-rose-500 animate-pulse' : 'bg-gradient-to-r from-cyan-500 to-cyan-400'
               }`}
               style={{ width: `${progressPercent}%` }}
@@ -547,9 +741,11 @@ export default function LiveQuizPage() {
   }
 
   // 7. Live Quiz Screen: Break Between Questions
-  if (session.state === 'started' && session.phaseData?.phase === 'between') {
-    const breakRemainingSec = Math.ceil((session.phaseData?.timeRemainingMs || 0) / 1000)
-    const nextQNum = (session.phaseData?.questionIndex ?? 0) + 2
+  if (session.state === 'started' && (syncedTiming.phase === 'between' || session.phaseData?.phase === 'between') && !syncedTiming.finishedByClock) {
+    const breakRemainingMs = syncedTiming.phase === 'between' ? syncedTiming.timeRemainingMs : (session.phaseData?.timeRemainingMs || 0)
+    const breakRemainingSec = Math.max(0, Math.ceil(breakRemainingMs / 1000))
+    const breakQIndex = syncedTiming.phase === 'between' ? syncedTiming.questionIndex : (session.phaseData?.questionIndex ?? 0)
+    const nextQNum = breakQIndex + 2
 
     return (
       <div className="flex-1 flex flex-col items-center justify-center p-4 sm:p-6 text-center max-w-md mx-auto">
@@ -558,7 +754,7 @@ export default function LiveQuizPage() {
             <Clock size={28} />
           </div>
 
-          <h3 className="text-xl font-headline font-bold text-white">Time's Up for Question {(session.phaseData?.questionIndex ?? 0) + 1}!</h3>
+          <h3 className="text-xl font-headline font-bold text-white">Time's Up for Question {breakQIndex + 1}!</h3>
           <p className="text-xs text-slate-400 mt-1">
             {lockedOption !== null ? 'Your selection was locked in.' : 'No answer was submitted for this question.'}
           </p>

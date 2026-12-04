@@ -39,6 +39,7 @@ export interface Quiz {
   id: string;
   title: string;
   description: string;
+  starting_time: number; // in seconds (countdown after Start before Question 1, default 20)
   time_per_question: number; // in seconds
   time_between_questions: number; // in seconds (countdown between questions)
   state: QuizState;

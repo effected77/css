@@ -40,10 +40,16 @@ export async function PUT(
     }
 
     const current = quizzes[index];
+    const parsedStarting =
+      body.starting_time !== undefined && body.starting_time !== '' && Number.isFinite(Number(body.starting_time))
+        ? Math.min(300, Math.max(0, Math.floor(Number(body.starting_time))))
+        : (current.starting_time ?? 20);
+
     const updated = {
       ...current,
       title: body.title !== undefined ? body.title : current.title,
       description: body.description !== undefined ? body.description : current.description,
+      starting_time: parsedStarting,
       time_per_question: body.time_per_question !== undefined ? Math.max(5, Number(body.time_per_question)) : current.time_per_question,
       time_between_questions: body.time_between_questions !== undefined ? Math.max(2, Number(body.time_between_questions)) : (current.time_between_questions ?? 5),
       is_active: body.is_active !== undefined ? Boolean(body.is_active) : current.is_active,

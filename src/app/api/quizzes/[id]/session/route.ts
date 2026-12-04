@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { getQuizzes, saveQuizzes, getQuizById, getQuizPhase, computeScores } from '@/utils/quizStorage';
 import { isAdminRequest } from '@/utils/adminAuth';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -32,21 +34,30 @@ export async function GET(
   // Only the host's explicit reveal action may publish the rankings.
   const isWinnersRevealed = Boolean(quiz.winners_revealed);
 
-  return NextResponse.json({
-    id: quiz.id,
-    title: quiz.title,
-    description: quiz.description,
-    time_per_question: quiz.time_per_question,
-    time_between_questions: quiz.time_between_questions ?? 5,
-    state: quiz.state,
-    quiz_started_at: quiz.quiz_started_at,
-    totalQuestions: quiz.questions.length,
-    registeredCount: (quiz.registered_players || []).length,
-    phaseData,
-    currentQuestion,
-    winners_revealed: isWinnersRevealed,
-    participants: isWinnersRevealed ? (quiz.participants?.length ? quiz.participants : computeScores(quiz, true)) : null,
-  });
+  return NextResponse.json(
+    {
+      id: quiz.id,
+      title: quiz.title,
+      description: quiz.description,
+      starting_time: quiz.starting_time ?? 20,
+      time_per_question: quiz.time_per_question,
+      time_between_questions: quiz.time_between_questions ?? 5,
+      state: quiz.state,
+      quiz_started_at: quiz.quiz_started_at,
+      serverTimeMs: Date.now(),
+      totalQuestions: quiz.questions.length,
+      registeredCount: (quiz.registered_players || []).length,
+      phaseData,
+      currentQuestion,
+      winners_revealed: isWinnersRevealed,
+      participants: isWinnersRevealed ? (quiz.participants?.length ? quiz.participants : computeScores(quiz, true)) : null,
+    },
+    {
+      headers: {
+        'Cache-Control': 'no-store, no-cache, must-revalidate',
+      },
+    }
+  );
 }
 
 // Player registration: players must register before quiz starts!

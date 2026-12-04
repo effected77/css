@@ -3,6 +3,15 @@ import { getQuizzes, saveQuizzes, computeScores } from '@/utils/quizStorage';
 import { Quiz } from '@/types/quiz';
 import { isAdminRequest } from '@/utils/adminAuth';
 
+export const dynamic = 'force-dynamic';
+
+function parseStartingTime(value: unknown, fallback = 20): number {
+  if (value === undefined || value === null || value === '') return fallback;
+  const n = Math.floor(Number(value));
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(300, Math.max(0, n));
+}
+
 export async function GET(request: Request) {
   if (!isAdminRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const quizzes = getQuizzes();
@@ -13,11 +22,13 @@ export async function GET(request: Request) {
       id: q.id,
       title: q.title,
       description: q.description,
+      starting_time: q.starting_time ?? 20,
       time_per_question: q.time_per_question,
       time_between_questions: q.time_between_questions ?? 5,
       state: q.state,
       is_active: q.is_active,
       created_at: q.created_at,
+      quiz_started_at: q.quiz_started_at ?? null,
       question_count: q.questions.length,
       registered_count: (q.registered_players || []).length,
       participant_count: scores.length,
@@ -34,7 +45,7 @@ export async function POST(request: Request) {
   if (!isAdminRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   try {
     const body = await request.json();
-    const { title, description, time_per_question, time_between_questions, questions } = body;
+    const { title, description, starting_time, time_per_question, time_between_questions, questions } = body;
 
     if (!title || !title.trim()) {
       return NextResponse.json({ error: 'Quiz title is required' }, { status: 400 });
@@ -51,6 +62,7 @@ export async function POST(request: Request) {
       id,
       title: title.trim(),
       description: (description || '').trim(),
+      starting_time: parseStartingTime(starting_time, 20),
       time_per_question: Math.max(5, parseInt(String(time_per_question), 10) || 20),
       time_between_questions: Math.max(2, parseInt(String(time_between_questions), 10) || 5),
       state: 'waiting',

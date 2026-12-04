@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getQuizzes, saveQuizzes, getQuizPhase } from '@/utils/quizStorage';
 
+export const dynamic = 'force-dynamic';
+
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -54,9 +56,10 @@ export async function POST(
 
     const is_correct = selected_option === question.correct_answer;
     const maxTimeMs = quiz.time_per_question * 1000;
+    const startingMs = Math.max(0, quiz.starting_time ?? 20) * 1000;
     // Base speed scoring on the server clock so clients cannot claim an artificially fast response.
     const startTime = new Date(quiz.quiz_started_at || 0).getTime();
-    const questionStart = startTime + question_index * (maxTimeMs + (quiz.time_between_questions ?? 5) * 1000);
+    const questionStart = startTime + startingMs + question_index * (maxTimeMs + (quiz.time_between_questions ?? 5) * 1000);
     const elapsedMs = Math.min(Math.max(0, Date.now() - questionStart), maxTimeMs);
     // Preserve answer speed in 10 ms (0.01 s) increments for both scoring and tiebreaks.
     const clampedTimeMs = Math.min(maxTimeMs, Math.round(elapsedMs / 10) * 10);
