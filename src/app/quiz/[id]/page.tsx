@@ -418,9 +418,16 @@ export default function LiveQuizPage() {
     )
   }
 
-  // 4. Registration / Entry Screen (player not registered yet)
-  if (!playerId) {
-    // If quiz is already started or finished, late joiners are NOT allowed!
+  // Determine whether the quiz has ended (finished, winners revealed, or all question time elapsed)
+  const isQuizEnded =
+    session.state === 'finished' ||
+    session.state === 'winners' ||
+    (session.state === 'started' &&
+      (syncedTiming.finishedByClock || session.phaseData?.state === 'finished'))
+
+  // 4. Registration / Entry Screen (player not registered yet & quiz has not ended)
+  if (!playerId && !isQuizEnded) {
+    // If quiz is currently in progress, late joiners cannot participate
     if (session.state !== 'waiting') {
       return (
         <div className="flex-1 flex flex-col items-center justify-center p-6 text-center max-w-md mx-auto">
@@ -429,10 +436,10 @@ export default function LiveQuizPage() {
           </div>
           <h2 className="text-2xl font-headline font-black text-white">{session.title}</h2>
           <span className="inline-block px-3 py-1 mt-2 rounded-full text-xs font-mono uppercase bg-amber-950 text-amber-300 border border-amber-800">
-            Registration Locked
+            Quiz In Progress
           </span>
           <p className="text-sm text-slate-300 mt-4 leading-relaxed">
-            The quiz has already started or concluded. Late arrivals cannot join once the session begins to preserve fair competitive synchronization.
+            The quiz has already started and is currently in progress. Late arrivals cannot join mid-session, but you can keep this page open to view the official results once the quiz ends.
           </p>
           <Link
             href="/"
@@ -793,9 +800,11 @@ export default function LiveQuizPage() {
           </div>
 
           <h2 className="text-2xl sm:text-3xl font-headline font-black text-white">
-            Thanks for participating in the quiz.
+            {playerId ? 'Thanks for participating in the quiz.' : 'Quiz Session Concluded'}
           </h2>
-          <p className="text-sm font-mono text-cyan-400 mt-1 font-bold">{playerName}</p>
+          {playerId && playerName && (
+            <p className="text-sm font-mono text-cyan-400 mt-1 font-bold">{playerName}</p>
+          )}
           <div className="my-6 p-6 bg-[#08121d] border border-slate-800 rounded-2xl flex flex-col items-center justify-center">
             <div className="w-10 h-10 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin mb-3" />
             <h4 className="font-headline font-bold text-white text-base">
@@ -910,7 +919,9 @@ export default function LiveQuizPage() {
 
           <div className="divide-y divide-slate-800/80">
             {participants.map((p, idx) => {
-              const isCurrentUser = p.id === playerId || p.name === playerName
+              const isCurrentUser =
+                Boolean(playerId) &&
+                (p.id === playerId || (Boolean(playerName) && p.name === playerName))
 
               return (
                 <div
