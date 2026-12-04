@@ -71,43 +71,79 @@ export function getEventEndTimestamp(dateStr: string, durationDays: number = 1, 
   return isNaN(endMs) ? startMs + days * 24 * 3600 * 1000 : endMs;
 }
 
-export type EventStatus = 'upcoming' | 'started' | 'completed';
+export type EventStatus = 'upcoming' | 'started' | 'completed' | 'unspecified';
+
+export function isIsoDate(dateStr?: string): boolean {
+  if (!dateStr) return false;
+  return /^\d{4}-\d{2}-\d{2}$/.test(dateStr.trim());
+}
+
+export function isDateUnspecified(dateStr?: string): boolean {
+  if (!dateStr) return false;
+  return dateStr.trim().toLowerCase() === 'unspecified';
+}
+
+export function isDateTbd(dateStr?: string): boolean {
+  if (!dateStr) return false;
+  const lower = dateStr.trim().toLowerCase();
+  return lower === 'tbd' || lower === 'to be determined';
+}
+
+export function formatEventDateDisplay(dateStr?: string): string {
+  if (!dateStr || isDateUnspecified(dateStr)) return '';
+  if (isDateTbd(dateStr)) return 'TO BE DETERMINED';
+  return dateStr;
+}
 
 /**
- * Automatically computes whether an event is 'upcoming', 'started', or 'completed'
- * based on current time evaluated against Africa/Algiers timezone (UTC+1).
+ * Computes event status based on Africa/Algiers timezone (UTC+1) and admin manual overrides.
  *
  * Rules:
- * 1. If now < eventStart in Algiers: 'upcoming'
- * 2. If now >= eventStart (passed the starting hour on that day in Algiers) and now <= eventEnd: 'started'
- * 3. If now > eventEnd: 'completed'
+ * 1. If manualStatus is 'unspecified', keep 'unspecified' (locked against dynamic triggers).
+ * 2. If date is non-ISO ('unspecified' or 'TO BE DETERMINED'), preserve manualStatus.
+ * 3. For ISO dates:
+ *    - Passed (ISO date + duration) -> trigger 'completed'
+ *    - Reached start time/day with duration > 0 -> trigger 'started'
+ *    - Otherwise preserve manualStatus (allows admin manual overrides before triggers fire)
  */
 export function calculateEventStatus(
   dateStr: string,
   timeStr?: string,
-  durationDays: number = 1,
+  durationDays: number = 0,
   manualStatus?: string
 ): EventStatus {
+  if (manualStatus === 'unspecified') {
+    return 'unspecified';
+  }
+
+  const fallbackStatus: EventStatus =
+    manualStatus === 'upcoming' || manualStatus === 'started' || manualStatus === 'completed'
+      ? manualStatus
+      : 'upcoming';
+
+  if (!isIsoDate(dateStr)) {
+    return fallbackStatus;
+  }
+
   const now = Date.now();
   const startMs = getEventStartTimestamp(dateStr, timeStr);
   const endMs = getEventEndTimestamp(dateStr, durationDays, timeStr);
 
   if (!startMs) {
-    return (manualStatus as EventStatus) || 'upcoming';
+    return fallbackStatus;
   }
 
-  // Before starting hour in Algiers
-  if (now < startMs) {
-    return 'upcoming';
+  // Finished once ISO date + duration has passed
+  if (now > endMs) {
+    return 'completed';
   }
 
-  // Passed starting hour on that day in Algiers and within event duration
-  if (now >= startMs && now <= endMs) {
+  // Trigger 'started' when duration > 0 and start time/day has arrived (unless manually completed)
+  if (now >= startMs && Number(durationDays) > 0 && fallbackStatus !== 'completed') {
     return 'started';
   }
 
-  // Passed event duration in Algiers
-  return 'completed';
+  return fallbackStatus;
 }
 
 /**

@@ -34,7 +34,7 @@ export async function GET() {
       const status = calculateEventStatus(
         event.date,
         event.start_time,
-        event.duration_days || 1,
+        event.duration_days !== undefined ? Number(event.duration_days) : 0,
         event.status
       );
 

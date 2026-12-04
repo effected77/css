@@ -172,10 +172,10 @@ export default function TestimonialsCarousel() {
 
               {/* Subheading */}
               <h3
-                className="text-2xl sm:text-3xl lg:text-[34px] font-bold font-headline tracking-tight leading-snug mb-8"
+                className="text-2xl sm:text-3xl lg:text-[34px] font-bold font-headline tracking-tight leading-snug mb-8 whitespace-pre-line"
                 style={{ color: '#0e1e2e' }}
               >
-                What our<br />participants are<br />saying
+                {t('testimonials.saying_heading', 'What our\nparticipants are\nsaying')}
               </h3>
             </div>
 

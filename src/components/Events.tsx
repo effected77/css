@@ -16,9 +16,13 @@ import {
   ArrowRight,
   GraduationCap,
   BookOpen,
+  QrCode,
+  Ticket,
 } from '@phosphor-icons/react'
 import ImageCarousel from './ImageCarousel'
+import { QrCodeModal } from '@/components/QrCodeWithLogo'
 import { useLanguage } from '@/context/LanguageContext'
+import { isDateUnspecified, isDateTbd } from '@/utils/algiersTime'
 
 interface Event {
   id: string
@@ -29,20 +33,26 @@ interface Event {
   location: string
   description: string
   images: string[]
-  status?: 'upcoming' | 'started' | 'completed'
+  status?: 'upcoming' | 'started' | 'completed' | 'unspecified'
   type?: 'workshop' | 'bootcamp' | 'news' | 'unclassified'
+  registration_enabled?: boolean
 }
 
 export default function Events() {
   const [events, setEvents] = useState<Event[]>([])
   const [activeIndex, setActiveIndex] = useState<number>(0)
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null)
+  const [qrModal, setQrModal] = useState<{ open: boolean; url: string; title: string }>({
+    open: false,
+    url: '',
+    title: '',
+  })
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<'all' | 'workshops' | 'bootcamps' | 'news' | 'unclassified'>('all')
   const [windowWidth, setWindowWidth] = useState<number>(1200)
   const timelineRef = useRef<HTMLDivElement>(null)
   const shouldReduceMotion = useReducedMotion()
-  const { t, language } = useLanguage()
+  const { t, language, isRTL } = useLanguage()
 
   useEffect(() => {
     // Track window width for fluid responsive carousel geometry
@@ -65,6 +75,23 @@ export default function Events() {
           // Default to the latest event (29 April 2025)
           if (cleanEvents.length > 0) {
             setActiveIndex(cleanEvents.length - 1)
+          }
+          // If linked via /?archive=<id>#events, select that event, open its popup modal, and scroll to #events
+          if (typeof window !== 'undefined') {
+            const archiveId = new URLSearchParams(window.location.search).get('archive')
+            if (archiveId) {
+              const targetIdx = cleanEvents.findIndex(
+                (ev: Event) => String(ev.id) === String(archiveId)
+              )
+              if (targetIdx !== -1) {
+                setFilter('all')
+                setActiveIndex(targetIdx)
+                setSelectedEvent(cleanEvents[targetIdx])
+                window.setTimeout(() => {
+                  document.getElementById('events')?.scrollIntoView({ behavior: 'smooth' })
+                }, 150)
+              }
+            }
           }
         }
         setLoading(false)
@@ -135,22 +162,33 @@ export default function Events() {
   }, [safeActiveIndex, currentEvents.length, selectedEvent])
 
   const getDayNumber = (dateString: string) => {
+    if (isDateUnspecified(dateString)) return '••'
+    if (isDateTbd(dateString)) return 'TBD'
     const parts = dateString.split('-')
     if (parts.length >= 3) return parts[2]
     const d = new Date(dateString)
-    return String(d.getDate()).padStart(2, '0')
+    return isNaN(d.getTime()) ? '••' : String(d.getDate()).padStart(2, '0')
   }
 
   const formatPillDate = (dateString: string) => {
+    if (isDateUnspecified(dateString)) return t('events.date_unspecified_pill', 'CSSC Event')
+    if (isDateTbd(dateString)) return t('events.tbd', 'TO BE DETERMINED')
     const d = new Date(dateString)
+    if (isNaN(d.getTime())) return dateString
+    const locale = language === 'fr' ? 'fr-FR' : language === 'ar' ? 'ar-DZ' : 'en-US'
     const day = String(d.getDate()).padStart(2, '0')
-    const month = d.toLocaleDateString('en-US', { month: 'short' })
+    const month = d.toLocaleDateString(locale, { month: 'short' })
     const year = d.getFullYear()
     return `${day} ${month} ${year}`
   }
 
   const formatFullDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
+    if (isDateUnspecified(dateString)) return ''
+    if (isDateTbd(dateString)) return t('events.tbd', 'TO BE DETERMINED')
+    const d = new Date(dateString)
+    if (isNaN(d.getTime())) return dateString
+    const locale = language === 'fr' ? 'fr-FR' : language === 'ar' ? 'ar-DZ' : 'en-US'
+    return d.toLocaleDateString(locale, {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
@@ -522,21 +560,23 @@ export default function Events() {
 
                         {/* Top Chips on Card */}
                         <div className="absolute top-4 left-4 flex items-center gap-1.5 flex-wrap z-10">
-                          <div className="bg-white/95 backdrop-blur-md border border-white/60 px-3 py-1 rounded-full text-xs font-mono font-semibold text-ink-heading shadow-xs flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-accent" />
-                            <span>{event.date}</span>
-                          </div>
-                          <div className={`px-2.5 py-1 rounded-full text-[11px] font-mono font-bold shadow-xs backdrop-blur-md border ${
-                            evType === 'bootcamp'
-                              ? 'bg-purple-950/85 text-purple-200 border-purple-400/50'
-                              : evType === 'news'
-                              ? 'bg-emerald-950/85 text-emerald-200 border-emerald-400/50'
-                              : evType === 'workshop'
-                              ? 'bg-cyan-950/85 text-cyan-200 border-cyan-400/50'
-                              : 'bg-slate-900/85 text-slate-200 border-slate-400/50'
-                          }`}>
-                            <span>{t(`events.type_${evType}`, evType)}</span>
-                          </div>
+                          {!isDateUnspecified(event.date) && (
+                            <div className="bg-white/95 backdrop-blur-md border border-white/60 px-3 py-1 rounded-full text-xs font-mono font-semibold text-ink-heading shadow-xs flex items-center gap-1.5">
+                              <span className="w-2 h-2 rounded-full bg-accent" />
+                              <span>{isDateTbd(event.date) ? 'TO BE DETERMINED' : event.date}</span>
+                            </div>
+                          )}
+                          {evType !== 'unclassified' && (
+                            <div className={`px-2.5 py-1 rounded-full text-[11px] font-mono font-bold shadow-xs backdrop-blur-md border ${
+                              evType === 'bootcamp'
+                                ? 'bg-purple-950/85 text-purple-200 border-purple-400/50'
+                                : evType === 'news'
+                                ? 'bg-emerald-950/85 text-emerald-200 border-emerald-400/50'
+                                : 'bg-cyan-950/85 text-cyan-200 border-cyan-400/50'
+                            }`}>
+                              <span>{t(`events.type_${evType}`, evType)}</span>
+                            </div>
+                          )}
                         </div>
 
                         {/* Bottom Info Card Container */}
@@ -561,17 +601,17 @@ export default function Events() {
                               <span>{event.location || 'Faculty of MIT'}</span>
                             </div>
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-bold border uppercase tracking-wider ${
-                                evType === 'bootcamp'
-                                  ? 'bg-purple-50 text-purple-700 border-purple-200'
-                                  : evType === 'news'
-                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                  : evType === 'workshop'
-                                  ? 'bg-cyan-50 text-cyan-700 border-cyan-200'
-                                  : 'bg-slate-100 text-slate-600 border-slate-200'
-                              }`}>
-                                {t(`events.type_${evType}`, evType)}
-                              </span>
+                              {evType !== 'unclassified' && (
+                                <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-bold border uppercase tracking-wider ${
+                                  evType === 'bootcamp'
+                                    ? 'bg-purple-50 text-purple-700 border-purple-200'
+                                    : evType === 'news'
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    : 'bg-cyan-50 text-cyan-700 border-cyan-200'
+                                }`}>
+                                  {t(`events.type_${evType}`, evType)}
+                                </span>
+                              )}
                               {event.status === 'started' && (
                                 <span className="inline-flex items-center gap-1 text-amber-900 font-mono text-[10px] bg-amber-100 px-2 py-0.5 rounded-full border border-amber-300 font-bold animate-pulse">
                                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
@@ -629,9 +669,11 @@ export default function Events() {
                           style={{ pointerEvents: isCurrent ? 'none' : 'auto' }}
                           className="absolute bottom-4 left-4 right-4 bg-black/60 backdrop-blur-sm rounded-xl p-3 text-white text-left"
                         >
-                          <span className="text-[11px] font-semibold text-slate-300 block">
-                            {formatFullDate(event.date)}
-                          </span>
+                          {!isDateUnspecified(event.date) && (
+                            <span className="text-[11px] font-semibold text-slate-300 block">
+                              {formatFullDate(event.date)}
+                            </span>
+                          )}
                           <span className="text-xs font-bold font-headline truncate block text-white">
                             {event.title}
                           </span>
@@ -759,32 +801,61 @@ export default function Events() {
               className="bg-white border border-slate-200 rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-2xl relative p-6 sm:p-8"
               onClick={(e) => e.stopPropagation()}
             >
-              {/* Close Button */}
-              <button
-                onClick={() => setSelectedEvent(null)}
-                className="absolute top-5 right-5 text-ink-muted hover:text-ink-heading bg-slate-100 hover:bg-slate-200 p-2 rounded-lg border border-slate-200 transition-colors z-20 cursor-pointer"
-                aria-label="Close modal"
-              >
-                <X size={18} weight="bold" />
-              </button>
+              {/* Top Actions: QR Code Icon + Standalone Page Icon + Close Button (flips to left in RTL) */}
+              <div className={`absolute top-5 flex items-center gap-2 z-20 ${isRTL ? 'left-5' : 'right-5'}`}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const origin =
+                      typeof window !== 'undefined'
+                        ? window.location.origin
+                        : 'https://css-club.univ-saida.dz'
+                    setQrModal({
+                      open: true,
+                      url: `${origin}/?archive=${selectedEvent.id}#events`,
+                      title: selectedEvent.title,
+                    })
+                  }}
+                  className="text-[#0e3f82] hover:bg-blue-50 bg-slate-100 p-2 rounded-lg border border-slate-200 hover:border-blue-200 transition-colors cursor-pointer"
+                  aria-label={t('events.qr_show_archive', 'Show standalone archive QR code')}
+                  title={t('events.qr_show_archive', 'Show standalone archive QR code')}
+                >
+                  <QrCode size={18} weight="bold" />
+                </button>
+                <Link
+                  href={`/events/${selectedEvent.id}`}
+                  className="text-ink-muted hover:text-[#0e7490] bg-slate-100 hover:bg-cyan-50 p-2 rounded-lg border border-slate-200 hover:border-cyan-200 transition-colors cursor-pointer"
+                  aria-label={t('events.open_page', 'Open event page')}
+                  title={t('events.open_page', 'Open event page')}
+                >
+                  <ArrowSquareOut size={18} weight="bold" />
+                </Link>
+                <button
+                  onClick={() => setSelectedEvent(null)}
+                  className="text-ink-muted hover:text-ink-heading bg-slate-100 hover:bg-slate-200 p-2 rounded-lg border border-slate-200 transition-colors cursor-pointer"
+                  aria-label={t('events.close_modal', 'Close')}
+                >
+                  <X size={18} weight="bold" />
+                </button>
+              </div>
 
               {/* Modal Header */}
-              <div className="mb-6 pr-10">
+              <div className={`mb-6 ${isRTL ? 'pl-28' : 'pr-28'}`}>
                 <div className="flex items-center gap-2 mb-2 flex-wrap">
                   <span className="inline-block bg-accent/20 border border-accent/40 text-accent-dark font-semibold text-xs rounded-full py-0.5 px-3">
                     {t('events.badge_record', 'Curriculum Record')}
                   </span>
-                  <span className={`inline-block font-semibold text-xs rounded-full py-0.5 px-3 border ${
-                    getEventType(selectedEvent) === 'bootcamp'
-                      ? 'bg-purple-100 text-purple-800 border-purple-200'
-                      : getEventType(selectedEvent) === 'news'
-                      ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
-                      : getEventType(selectedEvent) === 'workshop'
-                      ? 'bg-cyan-100 text-cyan-800 border-cyan-200'
-                      : 'bg-slate-100 text-slate-700 border-slate-200'
-                  }`}>
-                    {t(`events.type_${getEventType(selectedEvent)}`, getEventType(selectedEvent))}
-                  </span>
+                  {getEventType(selectedEvent) !== 'unclassified' && (
+                    <span className={`inline-block font-semibold text-xs rounded-full py-0.5 px-3 border ${
+                      getEventType(selectedEvent) === 'bootcamp'
+                        ? 'bg-purple-100 text-purple-800 border-purple-200'
+                        : getEventType(selectedEvent) === 'news'
+                        ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                        : 'bg-cyan-100 text-cyan-800 border-cyan-200'
+                    }`}>
+                      {t(`events.type_${getEventType(selectedEvent)}`, getEventType(selectedEvent))}
+                    </span>
+                  )}
                 </div>
 
                 <h3 className="text-2xl sm:text-3xl font-bold font-headline text-ink-heading mb-3">
@@ -799,10 +870,12 @@ export default function Events() {
                     </div>
                   )}
 
-                  <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg text-ink-heading font-medium">
-                    <CalendarBlank size={15} className="text-accent-dark" />
-                    <span>{formatFullDate(selectedEvent.date)}</span>
-                  </div>
+                  {!isDateUnspecified(selectedEvent.date) && (
+                    <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg text-ink-heading font-medium">
+                      <CalendarBlank size={15} className="text-accent-dark" />
+                      <span>{formatFullDate(selectedEvent.date)}</span>
+                    </div>
+                  )}
 
                   {selectedEvent.status === 'upcoming' && selectedEvent.start_time && (
                     <div className="flex items-center gap-1.5 bg-cyan-50 border border-cyan-200 px-3 py-1.5 rounded-lg text-[#0e7490] font-semibold font-mono">
@@ -829,6 +902,19 @@ export default function Events() {
                     </div>
                   )}
                 </div>
+
+                {selectedEvent.registration_enabled && (
+                  <div className="mt-4">
+                    <Link
+                      href={`/events/${selectedEvent.id}/register`}
+                      className="btn-primary-action inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider px-5 py-2.5 shadow-sm"
+                    >
+                      <Ticket size={16} weight="bold" />
+                      <span>{t('spotlight.register_btn', 'Register for Event')}</span>
+                      <ArrowRight size={15} weight="bold" />
+                    </Link>
+                  </div>
+                )}
               </div>
 
               {/* Event Description */}
@@ -858,15 +944,7 @@ export default function Events() {
               )}
 
               {/* Modal Footer */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-5 border-t border-slate-200">
-                <Link
-                  href={`/events/${selectedEvent.id}`}
-                  className="text-accent-dark hover:underline text-xs inline-flex items-center gap-1 font-semibold"
-                >
-                  <span>{t('events.standalone_page')}</span>
-                  <ArrowSquareOut size={14} />
-                </Link>
-
+              <div className="flex flex-wrap items-center justify-end gap-3 pt-5 border-t border-slate-200">
                 <button
                   onClick={() => setSelectedEvent(null)}
                   className="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-ink-heading text-xs font-semibold transition-colors cursor-pointer"
@@ -878,6 +956,14 @@ export default function Events() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <QrCodeModal
+        isOpen={qrModal.open}
+        onClose={() => setQrModal((prev) => ({ ...prev, open: false }))}
+        url={qrModal.url}
+        title={qrModal.title}
+        subtitle={t('events.qr_scan_archive', 'Scan QR code to view the standalone archive page')}
+      />
     </section>
   )
 }

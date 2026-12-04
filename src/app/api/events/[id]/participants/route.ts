@@ -63,7 +63,7 @@ export async function POST(
 
     const event = eventsData.events[eventIndex];
     const body = await request.json();
-    const { name, degree, email } = body;
+    const { name, degree, email, caption } = body;
 
     if (!name || typeof name !== 'string' || !name.trim()) {
       return NextResponse.json({ error: 'Participant name is required' }, { status: 400 });
@@ -78,11 +78,14 @@ export async function POST(
       return NextResponse.json({ error: 'Please enter a valid email address or leave it empty' }, { status: 400 });
     }
 
+    const cleanCaption = typeof caption === 'string' ? caption.trim().slice(0, 300) : '';
+
     const newParticipant = {
       id: `part_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
       name: name.trim(),
       degree: degree.trim(),
       email: rawEmail,
+      caption: cleanCaption,
       registered_at: new Date().toISOString(),
     };
 

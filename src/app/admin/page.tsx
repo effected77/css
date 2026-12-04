@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import logo from '@/assets/logo.png'
-import { isValidStrictTime } from '@/utils/algiersTime'
+import { isValidStrictTime, isDateUnspecified, isDateTbd } from '@/utils/algiersTime'
 import {
   CalendarBlank,
   Users,
@@ -116,6 +116,7 @@ interface EventParticipant {
   name: string
   degree: string
   email: string
+  caption?: string
   registered_at: string
 }
 
@@ -128,7 +129,7 @@ interface EventItem {
   location: string
   description: string
   folder?: string
-  status?: 'upcoming' | 'started' | 'completed'
+  status?: 'upcoming' | 'started' | 'completed' | 'unspecified'
   type?: 'workshop' | 'bootcamp' | 'news' | 'unclassified'
   images?: string[]
   registration_enabled?: boolean
@@ -220,6 +221,7 @@ export default function AdminPage() {
   const [editingEvent, setEditingEvent] = useState<EventItem | null>(null)
   const [eventForm, setEventForm] = useState({
     title: '',
+    date_mode: 'date' as 'date' | 'tbd' | 'unspecified',
     date: new Date().toISOString().split('T')[0],
     has_start_time: false,
     start_time: '10:00 AM',
@@ -227,7 +229,7 @@ export default function AdminPage() {
     location: 'Faculty of MIT Rooms',
     description: '',
     folder: '',
-    status: 'upcoming' as 'upcoming' | 'started' | 'completed',
+    status: 'upcoming' as 'upcoming' | 'started' | 'completed' | 'unspecified',
     type: 'workshop' as 'workshop' | 'bootcamp' | 'news' | 'unclassified',
     registration_enabled: false,
   })
@@ -247,6 +249,7 @@ export default function AdminPage() {
     name: '',
     degree: '',
     email: '',
+    caption: '',
   })
   const [addingParticipant, setAddingParticipant] = useState(false)
 
@@ -276,7 +279,7 @@ export default function AdminPage() {
 
   const [searchEvent, setSearchEvent] = useState('')
   const [searchMember, setSearchMember] = useState('')
-  const [eventFilter, setEventFilter] = useState<'all' | 'upcoming' | 'started' | 'completed'>('all')
+  const [eventFilter, setEventFilter] = useState<'all' | 'upcoming' | 'started' | 'completed' | 'unspecified'>('all')
   const [eventTypeFilter, setEventTypeFilter] = useState<'all' | 'workshop' | 'bootcamp' | 'news' | 'unclassified'>('all')
 
   // Top + Bottom synchronized horizontal scrollbars for Events table
@@ -733,6 +736,7 @@ export default function AdminPage() {
     setEditingEvent(null)
     setEventForm({
       title: '',
+      date_mode: 'date',
       date: new Date().toISOString().split('T')[0],
       has_start_time: false,
       start_time: '10:00 AM',
@@ -750,9 +754,15 @@ export default function AdminPage() {
 
   const openEditEventModal = (ev: EventItem) => {
     setEditingEvent(ev)
+    const detectedMode: 'date' | 'tbd' | 'unspecified' = isDateUnspecified(ev.date)
+      ? 'unspecified'
+      : isDateTbd(ev.date)
+      ? 'tbd'
+      : 'date'
     setEventForm({
       title: ev.title,
-      date: ev.date,
+      date_mode: detectedMode,
+      date: detectedMode === 'date' ? ev.date : new Date().toISOString().split('T')[0],
       has_start_time: Boolean(ev.start_time && ev.start_time.trim()),
       start_time: ev.start_time || '10:00 AM',
       duration_days: ev.duration_days !== undefined && ev.duration_days !== null && ev.duration_days > 0 ? String(ev.duration_days) : (ev.duration_days === 0 ? '0' : ''),
@@ -858,10 +868,24 @@ export default function AdminPage() {
         ? 0
         : Math.max(0, parseInt(String(rawDays), 10) || 0)
 
+    const resolvedDate =
+      eventForm.date_mode === 'unspecified'
+        ? 'unspecified'
+        : eventForm.date_mode === 'tbd'
+        ? 'TBD'
+        : eventForm.date
+
     const payload = {
-      ...eventForm,
+      title: eventForm.title,
+      date: resolvedDate,
       duration_days: parsedDays,
       start_time: eventForm.has_start_time ? eventForm.start_time.trim() : '',
+      location: eventForm.location,
+      description: eventForm.description,
+      folder: eventForm.folder,
+      status: eventForm.status,
+      type: eventForm.type,
+      registration_enabled: eventForm.registration_enabled,
     }
 
     try {
@@ -915,6 +939,10 @@ export default function AdminPage() {
   }
 
   const toggleEventStatus = async (ev: EventItem) => {
+    if (ev.status === 'unspecified') {
+      showNotification('Status is set to Unspecified. Open Edit Event to change it.', 'error')
+      return
+    }
     const statusCycle: Record<string, string> = {
       upcoming: 'started',
       started: 'completed',
@@ -942,7 +970,7 @@ export default function AdminPage() {
     setShowParticipantsModal(true)
     setLoadingParticipants(true)
     setShowAddParticipantForm(false)
-    setNewParticipantForm({ name: '', degree: '', email: '' })
+    setNewParticipantForm({ name: '', degree: '', email: '', caption: '' })
     try {
       const res = await fetch(`/api/events/${ev.id}/participants`)
       if (res.ok) {
@@ -1015,7 +1043,7 @@ export default function AdminPage() {
       const data = await res.json()
       if (res.ok && data.success) {
         setParticipantsList((prev) => [...prev, data.participant])
-        setNewParticipantForm({ name: '', degree: '', email: '' })
+        setNewParticipantForm({ name: '', degree: '', email: '', caption: '' })
         setShowAddParticipantForm(false)
         showNotification(`Attendee "${data.participant.name}" registered successfully!`)
         fetchData()
@@ -1168,30 +1196,55 @@ export default function AdminPage() {
   // Filter calculations
   const upcomingEvents = events.filter((e) => e.status === 'upcoming')
   const startedEvents = events.filter((e) => e.status === 'started')
-  const completedEvents = events.filter((e) => e.status === 'completed' || (!e.status && e.status !== 'started'))
+  const completedEvents = events.filter((e) => e.status === 'completed')
+  const unspecifiedEvents = events.filter((e) => e.status === 'unspecified')
 
-  const filteredEventsList = events.filter((e) => {
-    const matchesSearch =
-      (e.title || '').toLowerCase().includes(searchEvent.toLowerCase()) ||
-      (e.description || '').toLowerCase().includes(searchEvent.toLowerCase()) ||
-      (e.location || '').toLowerCase().includes(searchEvent.toLowerCase())
-    if (!matchesSearch) return false
+  const filteredEventsList = events
+    .filter((e) => {
+      const q = searchEvent.trim().toLowerCase()
+      if (q) {
+        const durDays = e.duration_days ?? 0
+        const durationLabel = durDays > 0 ? `${durDays} day ${durDays} days` : 'none 0'
+        const dateLabel = isDateTbd(e.date)
+          ? 'tbd to be determined'
+          : (e.date || '').toLowerCase()
+        const matchesSearch =
+          (e.title || '').toLowerCase().includes(q) ||
+          (e.description || '').toLowerCase().includes(q) ||
+          (e.location || '').toLowerCase().includes(q) ||
+          dateLabel.includes(q) ||
+          durationLabel.includes(q) ||
+          (e.status || '').toLowerCase().includes(q) ||
+          (e.type || '').toLowerCase().includes(q)
+        if (!matchesSearch) return false
+      }
 
-    if (eventFilter === 'upcoming' && e.status !== 'upcoming') return false
-    if (eventFilter === 'started' && e.status !== 'started') return false
-    if (eventFilter === 'completed' && e.status !== 'completed' && (!e.status || e.status === 'started')) return false
+      if (eventFilter === 'upcoming' && e.status !== 'upcoming') return false
+      if (eventFilter === 'started' && e.status !== 'started') return false
+      if (eventFilter === 'completed' && e.status !== 'completed') return false
+      if (eventFilter === 'unspecified' && e.status !== 'unspecified') return false
 
-    if (eventTypeFilter !== 'all') {
-      const eType = e.type || 'unclassified'
-      if (eType !== eventTypeFilter) return false
-    }
+      if (eventTypeFilter !== 'all') {
+        const eType = e.type || 'unclassified'
+        if (eType !== eventTypeFilter) return false
+      }
 
-    return true
-  }).sort((a, b) => {
-    const timeDiff = new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime()
-    if (!isNaN(timeDiff) && timeDiff !== 0) return timeDiff
-    return (Number(b.id) || 0) - (Number(a.id) || 0)
-  })
+      return true
+    })
+    .sort((a, b) => {
+      const aTbd = isDateTbd(a.date)
+      const bTbd = isDateTbd(b.date)
+      if (aTbd && !bTbd) return -1
+      if (!aTbd && bTbd) return 1
+      if (aTbd && bTbd) return (Number(b.id) || 0) - (Number(a.id) || 0)
+
+      const ta = Date.parse(a.date || '')
+      const tb = Date.parse(b.date || '')
+      if (!isNaN(ta) && !isNaN(tb) && ta !== tb) return tb - ta
+      if (!isNaN(tb) && isNaN(ta)) return 1
+      if (!isNaN(ta) && isNaN(tb)) return -1
+      return (Number(b.id) || 0) - (Number(a.id) || 0)
+    })
 
   // Keep the top horizontal scrollbar width synced with the actual Events table width
   useEffect(() => {
@@ -1651,12 +1704,12 @@ export default function AdminPage() {
                         type="text"
                         value={searchEvent}
                         onChange={(e) => setSearchEvent(e.target.value)}
-                        placeholder="Search events by title or location..."
-                        className="pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:border-cyan-500 w-64"
+                        placeholder="Search title, date, duration, location..."
+                        className="pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:border-cyan-500 w-72"
                       />
                     </div>
 
-                    <div className="flex items-center bg-slate-100 rounded-xl p-1 text-xs font-mono">
+                    <div className="flex flex-wrap items-center bg-slate-100 rounded-xl p-1 text-xs font-mono">
                       <button
                         onClick={() => setEventFilter('all')}
                         className={`px-3 py-1 rounded-lg font-semibold ${
@@ -1688,6 +1741,14 @@ export default function AdminPage() {
                         }`}
                       >
                         Completed ({completedEvents.length})
+                      </button>
+                      <button
+                        onClick={() => setEventFilter('unspecified')}
+                        className={`px-3 py-1 rounded-lg font-semibold ${
+                          eventFilter === 'unspecified' ? 'bg-white shadow-xs text-violet-700 font-bold' : 'text-slate-600'
+                        }`}
+                      >
+                        Unspecified ({unspecifiedEvents.length})
                       </button>
                     </div>
 
@@ -1766,65 +1827,96 @@ export default function AdminPage() {
                     <table ref={eventsTableRef} className="w-full text-left border-collapse">
                       <thead>
                         <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-mono uppercase text-slate-500">
-                          <th className="py-3 px-4">Actions</th>
-                          <th className="py-3 px-4">Photo</th>
-                          <th className="py-3 px-4">Event Title</th>
-                          <th className="py-3 px-4">Type</th>
-                          <th className="py-3 px-4">ISO Date</th>
-                          <th className="py-3 px-4">Duration</th>
-                          <th className="py-3 px-4">Location</th>
-                          <th className="py-3 px-4">Inscription</th>
-                          <th className="py-3 px-4">Status</th>
+                          <th className="py-2.5 px-3">Actions</th>
+                          <th className="py-2.5 px-3">Photo</th>
+                          <th className="py-2.5 px-3 max-w-[290px]">Event Title</th>
+                          <th className="py-2.5 px-3">Type</th>
+                          <th className="py-2.5 px-3">ISO Date</th>
+                          <th className="py-2.5 px-3 max-w-[140px]">Location</th>
+                          <th className="py-2.5 px-3">Inscription</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 text-xs">
                         {filteredEventsList.map((ev) => {
-                          const isUpcoming = ev.status === 'upcoming'
                           const thumb = ev.images && ev.images.length > 0 ? ev.images[0] : null
                           const participantCount = ev.registered_participant_count ?? (ev.registered_participants || []).length
+                          const upcomingSpotlightUrl = `${getBaseUrl()}/?event=${ev.id}#upcoming-event`
+                          const archivePopupUrl = `${getBaseUrl()}/?archive=${ev.id}#events`
+
                           return (
                             <tr key={ev.id} className="hover:bg-slate-50/70 transition-colors">
-                              <td className="py-3.5 px-4 whitespace-nowrap">
-                                <div className="inline-flex items-center gap-1.5">
+                              <td className="py-3 px-3 whitespace-nowrap align-top">
+                                <div className="grid grid-cols-2 gap-1 w-max">
                                   <button
                                     onClick={() => openParticipantsModal(ev)}
-                                    className="p-1.5 rounded-lg text-slate-600 hover:text-cyan-700 hover:bg-slate-100 transition-colors"
+                                    className="p-1.5 rounded-lg text-slate-600 hover:text-cyan-700 hover:bg-slate-100 transition-colors cursor-pointer"
                                     title="Manage Attendees"
                                   >
                                     <UsersThree size={16} />
                                   </button>
                                   <button
                                     onClick={() => openEditEventModal(ev)}
-                                    className="p-1.5 rounded-lg text-slate-600 hover:text-cyan-700 hover:bg-slate-100 transition-colors"
+                                    className="p-1.5 rounded-lg text-slate-600 hover:text-cyan-700 hover:bg-slate-100 transition-colors cursor-pointer"
                                     title="Edit Event"
                                   >
                                     <PencilSimple size={16} />
                                   </button>
+                                  {ev.status === 'upcoming' ? (
+                                    <button
+                                      onClick={() =>
+                                        openQrModal(
+                                          upcomingSpotlightUrl,
+                                          `${ev.title} (Upcoming)`,
+                                          'Scan QR code to view this upcoming event on the homepage'
+                                        )
+                                      }
+                                      className="p-1.5 rounded-lg text-slate-600 hover:text-cyan-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                                      title="Upcoming Event QR Code (CSSC Logo)"
+                                    >
+                                      <QrCode size={16} />
+                                    </button>
+                                  ) : (
+                                    <button
+                                      onClick={() =>
+                                        openQrModal(
+                                          archivePopupUrl,
+                                          `${ev.title} (Archive)`,
+                                          'Scan QR code to open this event archive popup on the website'
+                                        )
+                                      }
+                                      className="p-1.5 rounded-lg text-slate-600 hover:text-cyan-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                                      title="Archive Popup QR Code (CSSC Logo)"
+                                    >
+                                      <QrCode size={16} />
+                                    </button>
+                                  )}
                                   <button
                                     onClick={() => handleDeleteEvent(ev)}
-                                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                                     title="Delete Event"
                                   >
                                     <Trash size={16} />
                                   </button>
                                 </div>
                               </td>
-                              <td className="py-3 px-4">
-                                <div className="w-14 h-10 rounded-lg bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
+                              <td className="py-2.5 px-3 align-top">
+                                <div className="w-12 h-9 rounded-lg bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center shrink-0">
                                   {thumb ? (
                                     <img src={thumb} alt={ev.title} className="w-full h-full object-cover" />
                                   ) : (
-                                    <ImageIcon size={18} className="text-slate-400" />
+                                    <ImageIcon size={16} className="text-slate-400" />
                                   )}
                                 </div>
                               </td>
-                              <td className="py-3.5 px-4">
-                                <div className="font-bold text-slate-900">{ev.title}</div>
-                                <div className="text-[11px] text-slate-500 max-w-md truncate">
+                              <td className="py-3 px-3 align-top max-w-[290px] w-[290px]">
+                                <div className="font-bold text-slate-900 truncate" title={ev.title}>
+                                  {ev.title}
+                                </div>
+                                <div className="text-[11px] text-slate-500 truncate" title={ev.description}>
                                   {ev.description}
                                 </div>
                               </td>
-                              <td className="py-3.5 px-4 whitespace-nowrap">
+                              <td className="py-3 px-3 whitespace-nowrap align-top">
                                 <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold border ${
                                   ev.type === 'bootcamp'
                                     ? 'bg-purple-100 text-purple-800 border-purple-300'
@@ -1843,30 +1935,63 @@ export default function AdminPage() {
                                     : 'Unclassified'}
                                 </span>
                               </td>
-                              <td className="py-3.5 px-4 font-mono font-semibold text-slate-700 whitespace-nowrap">
-                                <div>{ev.date}</div>
-                                {ev.status === 'upcoming' && ev.start_time ? (
+                              <td className="py-3 px-3 font-mono whitespace-nowrap align-top space-y-1">
+                                <div className="font-semibold text-slate-800">
+                                  {isDateUnspecified(ev.date) ? (
+                                    <span className="text-slate-400 italic">Unspecified</span>
+                                  ) : isDateTbd(ev.date) ? (
+                                    <span className="text-amber-700 font-bold">TO BE DETERMINED</span>
+                                  ) : (
+                                    ev.date
+                                  )}
+                                </div>
+                                {ev.status === 'upcoming' && ev.start_time && (
                                   <div className="text-[11px] font-normal text-cyan-700">
                                     Starts {ev.start_time}
                                   </div>
-                                ) : ev.status === 'started' ? (
-                                  <div className="text-[11px] font-bold text-amber-600 flex items-center gap-1">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                                    <span>Started (Live)</span>
-                                  </div>
-                                ) : ev.status === 'completed' ? (
-                                  <div className="text-[11px] font-normal text-slate-400">
-                                    Completed
-                                  </div>
-                                ) : null}
+                                )}
+                                <div className="text-[11px] text-slate-500">
+                                  {ev.duration_days && ev.duration_days > 0
+                                    ? `Duration: ${ev.duration_days} day(s)`
+                                    : <span className="text-slate-400 italic">Duration: None</span>}
+                                </div>
+                                <div className="pt-0.5">
+                                  <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold border ${
+                                    ev.status === 'started'
+                                      ? 'bg-amber-100 text-amber-900 border-amber-300 font-bold'
+                                      : ev.status === 'upcoming'
+                                      ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                                      : ev.status === 'unspecified'
+                                      ? 'bg-violet-50 text-violet-700 border-violet-200'
+                                      : 'bg-slate-100 text-slate-700 border-slate-300'
+                                  }`}>
+                                    {ev.status === 'started' ? (
+                                      <>
+                                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                                        <span>Started</span>
+                                      </>
+                                    ) : ev.status === 'upcoming' ? (
+                                      <>
+                                        <Clock size={11} />
+                                        <span>Upcoming</span>
+                                      </>
+                                    ) : ev.status === 'unspecified' ? (
+                                      <span>Unspecified</span>
+                                    ) : (
+                                      <>
+                                        <CheckCircle size={11} />
+                                        <span>Completed</span>
+                                      </>
+                                    )}
+                                  </span>
+                                </div>
                               </td>
-                              <td className="py-3.5 px-4 font-mono text-slate-600 whitespace-nowrap">
-                                {ev.duration_days && ev.duration_days > 0 ? `${ev.duration_days} day(s)` : <span className="text-slate-400 italic">None</span>}
+                              <td className="py-3 px-3 text-slate-600 font-mono text-[11px] align-top max-w-[140px]">
+                                <div className="truncate" title={ev.location}>
+                                  {ev.location}
+                                </div>
                               </td>
-                              <td className="py-3.5 px-4 text-slate-600 font-mono text-[11px]">
-                                {ev.location}
-                              </td>
-                              <td className="py-3.5 px-4 whitespace-nowrap">
+                              <td className="py-3 px-3 whitespace-nowrap align-top">
                                 {ev.registration_enabled ? (
                                   <div className="flex items-center gap-1.5">
                                     <button
@@ -1909,42 +2034,12 @@ export default function AdminPage() {
                                   </button>
                                 )}
                               </td>
-                              <td className="py-3.5 px-4">
-                                <button
-                                  onClick={() => toggleEventStatus(ev)}
-                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold transition-transform active:scale-95 ${
-                                    ev.status === 'started'
-                                      ? 'bg-amber-100 text-amber-900 border border-amber-300 shadow-2xs font-bold'
-                                      : ev.status === 'upcoming'
-                                      ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                                      : 'bg-slate-100 text-slate-700 border border-slate-300'
-                                  }`}
-                                  title="Click to cycle status: Upcoming -> Started -> Completed"
-                                >
-                                  {ev.status === 'started' ? (
-                                    <>
-                                      <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-                                      <span>Started</span>
-                                    </>
-                                  ) : ev.status === 'upcoming' ? (
-                                    <>
-                                      <Clock size={12} />
-                                      <span>Upcoming</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <CheckCircle size={12} />
-                                      <span>Completed</span>
-                                    </>
-                                  )}
-                                </button>
-                              </td>
                             </tr>
                           )
                         })}
                         {filteredEventsList.length === 0 && (
                           <tr>
-                            <td colSpan={9} className="py-10 text-center text-slate-500 italic font-mono">
+                            <td colSpan={7} className="py-10 text-center text-slate-500 italic font-mono">
                               No events matched your search or filter.
                             </td>
                           </tr>
@@ -2920,15 +3015,26 @@ export default function AdminPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1">
-                    ISO Date *
+                    ISO Date Mode *
                   </label>
-                  <input
-                    type="date"
-                    required
-                    value={eventForm.date}
-                    onChange={(e) => setEventForm({ ...eventForm, date: e.target.value })}
-                    className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm font-mono focus:outline-none focus:border-cyan-500"
-                  />
+                  <select
+                    value={eventForm.date_mode}
+                    onChange={(e) => setEventForm({ ...eventForm, date_mode: e.target.value as any })}
+                    className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm font-mono focus:outline-none focus:border-cyan-500 bg-white mb-2"
+                  >
+                    <option value="date">Specific ISO Date (YYYY-MM-DD)</option>
+                    <option value="tbd">TO BE DETERMINED</option>
+                    <option value="unspecified">Unspecified (Hide date tag on site)</option>
+                  </select>
+                  {eventForm.date_mode === 'date' && (
+                    <input
+                      type="date"
+                      required
+                      value={eventForm.date}
+                      onChange={(e) => setEventForm({ ...eventForm, date: e.target.value })}
+                      className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm font-mono focus:outline-none focus:border-cyan-500"
+                    />
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1">
@@ -3046,6 +3152,7 @@ export default function AdminPage() {
                     <option value="upcoming">Upcoming (Scheduled)</option>
                     <option value="started">Started (In Progress)</option>
                     <option value="completed">Completed (Finished)</option>
+                    <option value="unspecified">Unspecified (Hidden on site & locked)</option>
                   </select>
                 </div>
               </div>
@@ -3611,7 +3718,7 @@ export default function AdminPage() {
                 <h3 className="text-xs font-mono uppercase font-bold text-cyan-900">
                   Register Attendee to this Specific Event
                 </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-mono text-slate-600 mb-1">Full Name *</label>
                     <input
@@ -3642,6 +3749,16 @@ export default function AdminPage() {
                       onChange={(e) => setNewParticipantForm({ ...newParticipantForm, email: e.target.value })}
                       placeholder="student@univ-saida.dz (optional)"
                       className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono focus:outline-none focus:border-cyan-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-mono text-slate-600 mb-1">Caption / Note (Optional)</label>
+                    <input
+                      type="text"
+                      value={newParticipantForm.caption}
+                      onChange={(e) => setNewParticipantForm({ ...newParticipantForm, caption: e.target.value })}
+                      placeholder="e.g. Guest speaker / VIP / Walk-in note"
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs focus:outline-none focus:border-cyan-500"
                     />
                   </div>
                 </div>
@@ -3680,6 +3797,7 @@ export default function AdminPage() {
                       <th className="py-2.5 px-3.5">Attendee Name</th>
                       <th className="py-2.5 px-3.5">Degree / Level</th>
                       <th className="py-2.5 px-3.5">University Email</th>
+                      <th className="py-2.5 px-3.5">Caption</th>
                       <th className="py-2.5 px-3.5">Registered At</th>
                       <th className="py-2.5 px-3.5 text-right">Action</th>
                     </tr>
@@ -3691,7 +3809,8 @@ export default function AdminPage() {
                         return (
                           (p.name || '').toLowerCase().includes(q) ||
                           (p.degree || '').toLowerCase().includes(q) ||
-                          (p.email || '').toLowerCase().includes(q)
+                          (p.email || '').toLowerCase().includes(q) ||
+                          (p.caption || '').toLowerCase().includes(q)
                         )
                       })
                       .map((p, idx) => (
@@ -3701,6 +3820,9 @@ export default function AdminPage() {
                           <td className="py-2.5 px-3.5 text-slate-700 font-medium">{p.degree}</td>
                           <td className="py-2.5 px-3.5 text-cyan-800 font-semibold">
                             {p.email ? p.email : <span className="text-slate-400 font-normal italic">Not provided</span>}
+                          </td>
+                          <td className="py-2.5 px-3.5 text-slate-600 font-sans text-xs">
+                            {p.caption ? p.caption : <span className="text-slate-300">—</span>}
                           </td>
                           <td className="py-2.5 px-3.5 text-slate-500 text-[11px]">
                             {p.registered_at ? p.registered_at.split('T')[0] : 'N/A'}
