@@ -35,3 +35,7 @@ next-env.d.ts
 
 # Local Next.js build output
 /.next-*/
+
+# Runtime registration verification state
+/src/anti-spam-records.json
+/src/anti-spam-settings.json

@@ -5,6 +5,14 @@ import { isAdminRequest } from '@/utils/adminAuth';
 
 export const dynamic = 'force-dynamic';
 
+interface MemberPointHistoryEntry {
+  id: string;
+  previous_points: number;
+  new_points: number;
+  delta: number;
+  changed_at: string;
+}
+
 interface MemberItem {
   id: number;
   name: string;
@@ -13,6 +21,9 @@ interface MemberItem {
   description: string;
   image?: string;
   board?: 'executive' | 'normal';
+  points?: number;
+  notes?: string;
+  point_history?: MemberPointHistoryEntry[];
   [key: string]: any;
 }
 
@@ -44,10 +55,26 @@ function saveMembers(members: MemberItem[]) {
   });
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const members = readMembers();
-    return NextResponse.json(members);
+    const adminView = isAdminRequest(request);
+
+    if (adminView) {
+      return NextResponse.json(
+        members.map((m) => ({
+          ...m,
+          points: Number.isFinite(Number(m.points)) ? Math.round(Number(m.points)) : 0,
+          notes: typeof m.notes === 'string' ? m.notes : '',
+          point_history: Array.isArray(m.point_history) ? m.point_history : [],
+        }))
+      );
+    }
+
+    // Never expose admin-only points, notes, or point history on public endpoints
+    return NextResponse.json(
+      members.map(({ points: _points, notes: _notes, point_history: _ph, ...publicMember }) => publicMember)
+    );
   } catch (error) {
     console.error('Error reading members:', error);
     return NextResponse.json({ error: 'Failed to load members' }, { status: 500 });
@@ -58,7 +85,7 @@ export async function POST(request: Request) {
   if (!isAdminRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   try {
     const body = await request.json();
-    const { name, email, position, postion, description, image, board } = body;
+    const { name, email, position, postion, description, image, board, points, notes } = body;
 
     if (!name) {
       return NextResponse.json({ error: 'Name is required' }, { status: 400 });
@@ -71,6 +98,8 @@ export async function POST(request: Request) {
     const newId = maxId + 1;
 
     const resolvedBoard: 'executive' | 'normal' = board === 'executive' ? 'executive' : 'normal';
+    const parsedPoints = Number.isFinite(Number(points)) ? Math.round(Number(points)) : 0;
+    const cleanNotes = typeof notes === 'string' ? notes.trim().slice(0, 1000) : '';
 
     const newMember: MemberItem = {
       id: newId,
@@ -81,6 +110,20 @@ export async function POST(request: Request) {
       description: description || '',
       image: image || `/images/members/${newId}.jpg`,
       board: resolvedBoard,
+      points: parsedPoints,
+      notes: cleanNotes,
+      point_history:
+        parsedPoints !== 0
+          ? [
+              {
+                id: `ph_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                previous_points: 0,
+                new_points: parsedPoints,
+                delta: parsedPoints,
+                changed_at: new Date().toISOString(),
+              },
+            ]
+          : [],
     };
 
     members.push(newMember);

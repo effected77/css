@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { calculateEventStatus } from '@/utils/algiersTime';
 import { isAdminRequest } from '@/utils/adminAuth';
+import { getEventRegistrationFields, sanitizeRegistrationFields } from '@/utils/registrationForm';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,6 +18,7 @@ interface EventItem {
   folder?: string;
   status?: 'upcoming' | 'started' | 'completed' | 'unspecified';
   registration_enabled?: boolean;
+  registration_fields?: any[];
   registration_code?: string;
   registered_participants?: Array<{
     id: string;
@@ -74,6 +76,8 @@ export async function GET() {
         id: String(index),
         status,
         images,
+        max_seats: event.max_seats !== undefined ? Math.max(1, Number(event.max_seats) || 60) : 60,
+        registration_fields: getEventRegistrationFields(event),
       };
     });
 
@@ -88,7 +92,7 @@ export async function POST(request: Request) {
   if (!isAdminRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   try {
     const body = await request.json();
-    const { title, date, type, start_time, duration_days, location, description, folder, status, registration_enabled } = body;
+    const { title, date, type, start_time, duration_days, location, description, folder, status, registration_enabled, max_seats, registration_fields } = body;
 
     if (!title || !date) {
       return NextResponse.json({ error: 'Title and date are required' }, { status: 400 });
@@ -113,6 +117,8 @@ export async function POST(request: Request) {
       folder: folder || '',
       status: status || 'upcoming',
       registration_enabled: Boolean(registration_enabled),
+      max_seats: max_seats !== undefined && max_seats !== '' ? Math.max(1, Math.floor(Number(max_seats)) || 60) : 60,
+      registration_fields: registration_fields ? sanitizeRegistrationFields(registration_fields) : undefined,
       registered_participants: [],
     };
 

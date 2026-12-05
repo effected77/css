@@ -18,6 +18,8 @@ import {
 } from '@phosphor-icons/react'
 import { useLanguage } from '@/context/LanguageContext'
 import { useParams } from 'next/navigation'
+import { RegistrationField, DEFAULT_REGISTRATION_FIELDS, isEmailLabel, isEmailRegistrationField } from '@/utils/registrationForm'
+import { QrCodeWithLogo, QrCodeModal } from '@/components/QrCodeWithLogo'
 
 interface EventDetail {
   id: string
@@ -29,6 +31,13 @@ interface EventDetail {
   description: string
   status?: 'upcoming' | 'started' | 'completed'
   registration_enabled: boolean
+  max_seats?: number
+  registered_count?: number
+  is_full?: boolean
+  registration_fields?: RegistrationField[]
+  anti_spam_mode?: 'cookie_ip' | 'university_email_otp' | 'none'
+  otp_domains?: string[]
+  existing_registration?: any
 }
 
 export default function EventRegisterPage() {
@@ -38,22 +47,56 @@ export default function EventRegisterPage() {
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
 
-  const [form, setForm] = useState({
-    name: '',
-    degree: '',
-    email: '',
-  })
+  const [formValues, setFormValues] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
   const [registeredData, setRegisteredData] = useState<any | null>(null)
+  const [registrationAlreadyExists, setRegistrationAlreadyExists] = useState(false)
+  const [qrOpen, setQrOpen] = useState(false)
+  const [verificationEmail, setVerificationEmail] = useState('')
+  const [verifiedEmail, setVerifiedEmail] = useState('')
+  const [otpCode, setOtpCode] = useState('')
+  const [otpSentFor, setOtpSentFor] = useState('')
+  const [sendingOtp, setSendingOtp] = useState(false)
+  const [resendAvailableAt, setResendAvailableAt] = useState(0)
+  const [resendCountdown, setResendCountdown] = useState(0)
+
+  useEffect(() => {
+    if (!resendAvailableAt) {
+      setResendCountdown(0)
+      return
+    }
+    let timeout: number | undefined
+    const updateCountdown = () => {
+      const seconds = Math.max(0, Math.ceil((resendAvailableAt - Date.now()) / 1000))
+      setResendCountdown(seconds)
+      if (seconds > 0) timeout = window.setTimeout(updateCountdown, Math.min(1000, seconds * 1000))
+    }
+    updateCountdown()
+    return () => {
+      if (timeout !== undefined) window.clearTimeout(timeout)
+    }
+  }, [resendAvailableAt])
 
   useEffect(() => {
     async function loadEvent() {
       try {
         const res = await fetch(`/api/events/${params.id}/register`)
         if (res.ok) {
-          const data = await res.json()
+          const data: EventDetail = await res.json()
           setEvent(data)
+          const fields =
+            data.registration_fields && data.registration_fields.length > 0
+              ? data.registration_fields
+              : DEFAULT_REGISTRATION_FIELDS
+          const initial: Record<string, string> = {}
+          fields.forEach((f) => {
+            initial[f.id] = ''
+          })
+          setFormValues(initial)
+          if (data.existing_registration) {
+            setRegisteredData({ ...data.existing_registration, already_registered: true })
+          }
         } else {
           setNotFound(true)
         }
@@ -66,23 +109,180 @@ export default function EventRegisterPage() {
     loadEvent()
   }, [params.id])
 
+  const fields =
+    event?.registration_fields && event.registration_fields.length > 0
+      ? event.registration_fields
+      : DEFAULT_REGISTRATION_FIELDS
+
+  const getFieldTitleKind = (label: string): 'fullname' | 'degree' | 'email' | 'custom' => {
+    const normalized = label.trim().toLowerCase()
+    if (normalized === 'full name') return 'fullname'
+    if (normalized === 'academic degree / field' || normalized === 'academic degree') return 'degree'
+    if (isEmailLabel(label)) return 'email'
+    return 'custom'
+  }
+
+  const resolveFieldLabel = (field: RegistrationField) => {
+    const kind = getFieldTitleKind(field.label)
+    if (kind === 'fullname') return t('register.fullname')
+    if (kind === 'degree') return t('register.degree')
+    if (kind === 'email') return t('register.email')
+    return field.label
+  }
+
+  const emailField = fields.find(isEmailRegistrationField)
+  const firstEmailFieldId = emailField?.id
+  const otpEmail = verificationEmail.trim().toLowerCase()
+  const emailOtpEnabled = event?.anti_spam_mode === 'university_email_otp'
+  const codeSentForCurrentEmail = Boolean(otpEmail && otpSentFor === otpEmail)
+  const otpDomains = event?.otp_domains?.length ? event.otp_domains : ['@stu.univ-saida.dz', '@gmail.com']
+  const allowedEmailServices = otpDomains.join(', ')
+  const isAllowedOtpEmail = (email: string) => otpDomains.some((domain) => email.endsWith(domain.toLowerCase()))
+
+  useEffect(() => {
+    if (!emailOtpEnabled || !otpEmail || !isAllowedOtpEmail(otpEmail)) return
+
+    const controller = new AbortController()
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/events/${params.id}/register/otp`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: otpEmail, action: 'cooldown_status' }),
+          signal: controller.signal,
+        })
+        const data = await res.json()
+        if (!controller.signal.aborted && res.ok && data.success) {
+          const retryAfter = Math.max(0, Math.ceil(Number(data.retry_after_seconds) || 0))
+          if (data.code_sent) setOtpSentFor(otpEmail)
+          if (data.verified) {
+            setVerifiedEmail(otpEmail)
+            if (emailField) setFormValues((prev) => ({ ...prev, [emailField.id]: otpEmail }))
+          }
+          setResendAvailableAt(retryAfter > 0 ? Date.now() + retryAfter * 1000 : 0)
+        }
+      } catch {
+        // Sending a new code remains server-checked if this status lookup is unavailable.
+      }
+    }, 300)
+
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [emailField?.id, emailOtpEnabled, event?.otp_domains, otpEmail, params.id])
+
+  const handleSendOtp = async () => {
+    setErrorMsg('')
+    if (!otpEmail || !isAllowedOtpEmail(otpEmail)) {
+      setErrorMsg(`Use an e-mail address from one of the allowed services: ${allowedEmailServices}.`)
+      return
+    }
+
+    setSendingOtp(true)
+    try {
+      const res = await fetch(`/api/events/${params.id}/register/otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: otpEmail }),
+      })
+      const data = await res.json()
+      if (data.code === 'OTP_RESEND_COOLDOWN' && Number(data.retry_after_seconds) > 0) {
+        const retryAfter = Math.max(1, Math.ceil(Number(data.retry_after_seconds)))
+        setOtpSentFor(otpEmail)
+        setResendAvailableAt(Date.now() + retryAfter * 1000)
+        setErrorMsg('')
+        return
+      }
+      if (!res.ok || !data.success) {
+        setErrorMsg(data.error || 'Could not send the verification code.')
+        return
+      }
+      setOtpSentFor(otpEmail)
+      setOtpCode('')
+      setResendAvailableAt(Date.now() + Math.max(1, Number(data.resend_after_seconds) || 30) * 1000)
+      setErrorMsg('')
+    } catch {
+      setErrorMsg('Could not reach the e-mail verification service. Please try again.')
+    } finally {
+      setSendingOtp(false)
+    }
+  }
+
+  const handleVerifyOtp = async () => {
+    setErrorMsg('')
+    if (!otpEmail || !isAllowedOtpEmail(otpEmail)) {
+      setErrorMsg(`Use an e-mail address from one of the allowed services: ${allowedEmailServices}.`)
+      return
+    }
+    if (otpSentFor !== otpEmail || !/^\d{6}$/.test(otpCode)) {
+      setErrorMsg('Enter the 6-digit code sent to your e-mail first.')
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      const res = await fetch(`/api/events/${params.id}/register/otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: otpEmail, action: 'verify', code: otpCode }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.success) {
+        setErrorMsg(data.error || 'Could not verify this e-mail.')
+        return
+      }
+      if (data.participant) {
+        setRegisteredData({ ...data.participant, already_registered: true })
+        setRegistrationAlreadyExists(false)
+        return
+      }
+
+      setVerifiedEmail(otpEmail)
+      if (emailField) setFormValues((prev) => ({ ...prev, [emailField.id]: otpEmail }))
+      setOtpCode('')
+      setErrorMsg('')
+    } catch {
+      setErrorMsg('Network or server error. Please try again.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMsg('')
+    if (emailOtpEnabled && (!verifiedEmail || verifiedEmail !== otpEmail)) {
+      setErrorMsg('Verify your e-mail before continuing.')
+      return
+    }
     setSubmitting(true)
 
     try {
       const res = await fetch(`/api/events/${params.id}/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          values: formValues,
+          ...(emailOtpEnabled ? { verified_email: verifiedEmail } : {}),
+        }),
       })
       const data = await res.json()
 
-      if (res.ok && data.success) {
-        setRegisteredData(data.participant)
+      if (res.ok && data.success && data.participant) {
+        setRegistrationAlreadyExists(false)
+        setRegisteredData({ ...data.participant, already_registered: Boolean(data.already_registered) })
+      } else if (res.ok && data.already_registered) {
+        setRegistrationAlreadyExists(true)
       } else {
-        setErrorMsg(data.error || 'Failed to submit registration. Please check your information.')
+        if (data.code === 'PLACES_FULL') {
+          setEvent((prev) => (prev ? { ...prev, is_full: true } : prev))
+          setErrorMsg(t('register.places_full_desc', 'All available seats for this event have been filled.'))
+        } else if (data.code === 'IP_LIMIT' || data.code === 'GLOBAL_IP_LIMIT') {
+          setErrorMsg(t('register.ip_limit_error', data.error))
+        } else {
+          setErrorMsg(data.error || 'Failed to submit registration. Please check your information.')
+        }
       }
     } catch {
       setErrorMsg('Network or server error. Please try again.')
@@ -147,38 +347,88 @@ export default function EventRegisterPage() {
         </div>
 
         {/* Success Confirmation Card */}
-        {registeredData ? (
+        {registrationAlreadyExists ? (
           <div className="bg-white rounded-2xl border border-emerald-200 p-8 shadow-xl text-center animate-fadeIn">
-            <div className="w-16 h-16 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-4 border border-emerald-200">
+            <div className="w-16 h-16 rounded-full bg-emerald-500/10 text-emerald-600 flex items-center justify-center mx-auto mb-4 border-2 border-emerald-400">
               <CheckCircle size={36} weight="fill" />
+            </div>
+            <h1 className="text-2xl font-headline font-bold text-slate-900 mb-2">{t('register.already_registered_title', 'You are already registered')}</h1>
+            <p className="text-sm text-slate-600 max-w-md mx-auto">
+              {t('register.duplicate_private_notice', 'This e-mail is registered for this event. For privacy, open the confirmation on the browser used to register or enable e-mail OTP to verify ownership and retrieve the pass QR code.')}
+            </p>
+          </div>
+        ) : registeredData ? (() => {
+          const regTimeText = registeredData.registered_at
+            ? new Date(registeredData.registered_at).toLocaleString()
+            : ''
+          const qrPassPayload = [
+            'CSSC Event Registration Pass',
+            `Event: ${event.title}`,
+            `Registration ID: ${registeredData.id}`,
+            `Time: ${regTimeText}`,
+            ...(!emailField && registeredData.email ? [`E-mail: ${registeredData.email}`] : []),
+            ...fields
+              .map((field) => {
+                const v = registeredData.custom_fields?.[field.id] ?? registeredData[field.id] ?? ''
+                return v ? `${field.label}: ${v}` : ''
+              })
+              .filter(Boolean),
+          ].join('\n')
+
+          return (
+          <div className="bg-white rounded-2xl border border-emerald-200 p-8 shadow-xl text-center animate-fadeIn">
+            <div className="w-16 h-16 rounded-full bg-emerald-500/10 text-emerald-600 flex items-center justify-center mx-auto mb-4 border-2 border-emerald-400">
+              <CheckCircle size={36} weight="fill" className="animate-pulse" />
             </div>
 
             <span className="text-[11px] font-mono uppercase tracking-widest text-emerald-700 font-bold bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
-              {t('register.confirmed_title')}
+              {t('register.registered_event', 'Registered Event')}: {event.title}
             </span>
 
             <h1 className="text-2xl font-headline font-bold text-slate-900 mt-4 mb-2">
-              {t('register.confirmed_title')}
+              {registeredData.already_registered
+                ? t('register.already_registered_title', 'You are already registered')
+                : t('register.confirmed_title')}
             </h1>
             <p className="text-sm text-slate-600 max-w-md mx-auto mb-6">
-              Thank you, <strong className="text-slate-900">{registeredData.name}</strong>. Your seat for{' '}
-              <strong className="text-cyan-700">{event.title}</strong> has been successfully booked.
+              {registeredData.already_registered
+                ? t('register.already_registered_subtitle', 'Your registration has been updated below. Your saved details and QR code are shown here.')
+                : t('register.confirmed_subtitle', 'Your registration is confirmed. Save your pass details below.')}
             </p>
 
             {/* Registration Ticket / Pass */}
             <div className="bg-slate-50 rounded-xl border border-slate-200 p-5 text-left font-mono text-xs space-y-2 mb-6 max-w-lg mx-auto">
-              <div className="flex justify-between border-b border-slate-200 pb-2">
-                <span className="text-slate-500">{t('register.attendee')}:</span>
-                <span className="font-bold text-slate-900">{registeredData.name}</span>
+              <div className="flex justify-between gap-4 border-b border-slate-200 pb-2">
+                <span className="text-slate-500 shrink-0">{t('register.registered_event', 'Registered Event')}:</span>
+                <span className="font-bold text-cyan-700 text-right">{event.title}</span>
               </div>
-              <div className="flex justify-between border-b border-slate-200 pb-2">
-                <span className="text-slate-500">{t('register.degree_level')}:</span>
-                <span className="font-semibold text-slate-800">{registeredData.degree}</span>
+              <div className="flex justify-between gap-4 border-b border-slate-200 pb-2">
+                <span className="text-slate-500 shrink-0">{t('register.conf_id')}:</span>
+                <span className="font-bold text-slate-900 text-right break-all">{registeredData.id}</span>
               </div>
-              <div className="flex justify-between border-b border-slate-200 pb-2">
-                <span className="text-slate-500">{t('register.email')}:</span>
-                <span className="font-semibold text-slate-800">{registeredData.email}</span>
+              <div className="flex justify-between gap-4 border-b border-slate-200 pb-2">
+                <span className="text-slate-500 shrink-0">{t('register.registration_time', 'Registration Time')}:</span>
+                <span className="font-semibold text-slate-800 text-right">{regTimeText}</span>
               </div>
+              {!emailField && registeredData.email && (
+                <div className="flex justify-between gap-4 border-b border-slate-200 pb-2">
+                  <span className="text-slate-500 shrink-0">{t('register.email', 'E-mail')}:</span>
+                  <span className="font-semibold text-slate-900 text-right break-words">{registeredData.email}</span>
+                </div>
+              )}
+              {fields.map((field) => {
+                const val =
+                  registeredData.custom_fields?.[field.id] ??
+                  registeredData[field.id] ??
+                  ''
+                if (!val) return null
+                return (
+                  <div key={field.id} className="flex justify-between gap-4 border-b border-slate-200 pb-2">
+                    <span className="text-slate-500 shrink-0">{resolveFieldLabel(field)}:</span>
+                    <span className="font-semibold text-slate-900 text-right break-words">{val}</span>
+                  </div>
+                )
+              })}
               <div className="flex justify-between border-b border-slate-200 pb-2">
                 <span className="text-slate-500">{t('register.workshop_datetime')}:</span>
                 <span className="font-bold text-cyan-700">
@@ -186,14 +436,29 @@ export default function EventRegisterPage() {
                   {event.status === 'upcoming' && event.start_time ? ` · ${t('spotlight.starts')} ${event.start_time}` : ''}
                 </span>
               </div>
-              <div className="flex justify-between border-b border-slate-200 pb-2">
+              <div className="flex justify-between pt-1">
                 <span className="text-slate-500">{t('register.location')}:</span>
                 <span className="text-slate-800">{event.location}</span>
               </div>
-              <div className="flex justify-between pt-1 text-[11px]">
-                <span className="text-slate-400">{t('register.conf_id')}:</span>
-                <span className="text-slate-500">{registeredData.id}</span>
-              </div>
+            </div>
+
+            {/* Pass QR Code (Click to enlarge in standard QR Modal) */}
+            <div className="flex flex-col items-center mb-6">
+              <button
+                type="button"
+                onClick={() => setQrOpen(true)}
+                className="cursor-pointer transition-transform hover:scale-[1.03] focus:outline-none"
+                title={t('events.qr_click_enlarge', 'Click to enlarge QR code')}
+              >
+                <QrCodeWithLogo
+                  url={qrPassPayload}
+                  size={200}
+                  filename={`pass-${registeredData.id}.png`}
+                />
+              </button>
+              <p className="text-xs font-mono text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2 mt-3 max-w-md">
+                {t('register.qr_save_hint', 'It is recommended to save or download this QR code, just in case.')}
+              </p>
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-3">
@@ -204,8 +469,17 @@ export default function EventRegisterPage() {
                 {t('register.return_home')}
               </Link>
             </div>
+
+            <QrCodeModal
+              isOpen={qrOpen}
+              onClose={() => setQrOpen(false)}
+              url={qrPassPayload}
+              title={event.title}
+              subtitle={t('register.qr_pass_subtitle', 'Official event registration pass QR code')}
+            />
           </div>
-        ) : (
+          )
+        })() : (
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden">
             {/* Event Header Banner */}
             <div className="bg-[#0e1e2e] text-white p-6 sm:p-8 relative">
@@ -217,7 +491,10 @@ export default function EventRegisterPage() {
                   <span>{t('register.official_badge')}</span>
                 </div>
 
-                <h1 className="text-2xl sm:text-3xl font-headline font-black tracking-tight mb-3">
+                <h1
+                  className="text-2xl sm:text-3xl font-headline font-black tracking-tight mb-3 text-white"
+                  style={{ color: '#ffffff' }}
+                >
                   {event.title}
                 </h1>
 
@@ -257,7 +534,7 @@ export default function EventRegisterPage() {
               </div>
             </div>
 
-            {/* Registration Form / Closed Banner */}
+            {/* Registration Form / Closed / Full Banner */}
             <div className="p-6 sm:p-8">
               {!event.registration_enabled ? (
                 <div className="p-6 rounded-xl bg-amber-50 border border-amber-200 text-center">
@@ -269,15 +546,28 @@ export default function EventRegisterPage() {
                     {t('register.closed_desc')}
                   </p>
                 </div>
-              ) : (
-                <form onSubmit={handleSubmit} className="space-y-4">
-                  <div className="border-b border-slate-100 pb-3">
-                    <h2 className="text-lg font-headline font-bold text-slate-900">
-                      {t('register.title')}
-                    </h2>
-                    <p className="text-xs text-slate-500 font-mono">
-                      {t('register.subtitle')}
-                    </p>
+              ) : event.is_full && event.anti_spam_mode !== 'university_email_otp' ? (
+                <div className="p-6 rounded-xl bg-rose-50 border border-rose-200 text-center">
+                  <WarningCircle size={32} className="text-rose-600 mx-auto mb-2" />
+                  <h3 className="text-base font-headline font-bold text-rose-900 mb-1">
+                    {t('register.places_full_title', 'Places Are Full')}
+                  </h3>
+                  <p className="text-xs text-rose-700 font-mono">
+                    {t('register.places_full_desc', 'All available seats for this event have been filled.')}
+                  </p>
+                </div>
+              ) : emailOtpEnabled && !verifiedEmail ? (
+                <div className="max-w-xl mx-auto space-y-5">
+                  <div className="rounded-xl border border-cyan-200 bg-cyan-50 p-5">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-cyan-700 border border-cyan-200">
+                        <EnvelopeSimple size={20} />
+                      </div>
+                      <div>
+                        <h2 className="text-base font-headline font-bold text-slate-900">Step 1 of 2: Verify your e-mail</h2>
+                        <p className="mt-1 text-xs font-mono text-slate-600">Verify your e-mail first, then complete the event registration form.</p>
+                      </div>
+                    </div>
                   </div>
 
                   {errorMsg && (
@@ -287,71 +577,310 @@ export default function EventRegisterPage() {
                     </div>
                   )}
 
-                  {/* Full Name */}
                   <div>
-                    <label className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1">
-                      {t('register.fullname')} *
-                    </label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                    <label htmlFor="registration-verification-email" className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1.5">E-mail address *</label>
+                    <input
+                      id="registration-verification-email"
+                      type="email"
+                      required
+                      autoComplete="email"
+                      value={verificationEmail}
+                      onChange={(e) => {
+                        setVerificationEmail(e.target.value)
+                        setOtpSentFor('')
+                        setOtpCode('')
+                        setResendAvailableAt(0)
+                        setErrorMsg('')
+                      }}
+                      placeholder="you@example.com"
+                      className="w-full px-3.5 py-3 border border-slate-300 rounded-xl text-sm font-mono focus:outline-none focus:border-cyan-500 bg-white"
+                    />
+                    <p className="mt-1 text-[11px] font-mono text-slate-500">Allowed e-mail services: {allowedEmailServices}.</p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={handleSendOtp}
+                      disabled={sendingOtp || !otpEmail || (codeSentForCurrentEmail && resendCountdown > 0)}
+                      className="rounded-lg bg-slate-900 px-4 py-2.5 text-white text-xs font-mono font-bold hover:bg-slate-800 disabled:opacity-50"
+                    >
+                      {sendingOtp
+                        ? 'Sending code…'
+                        : codeSentForCurrentEmail && resendCountdown > 0
+                          ? `Resend in ${Math.floor(resendCountdown / 60)}:${String(resendCountdown % 60).padStart(2, '0')}`
+                          : codeSentForCurrentEmail
+                            ? 'Resend verification code'
+                            : 'Send verification code'}
+                    </button>
+                    {codeSentForCurrentEmail && <span className="text-xs text-emerald-700 font-mono">Check your inbox or spam. The code expires in 10 minutes.</span>}
+                  </div>
+
+                  {codeSentForCurrentEmail && (
+                    <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                      <div>
+                        <label htmlFor="registration-otp-code" className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1.5">E-mail verification code *</label>
+                        <input
+                          id="registration-otp-code"
+                          type="text"
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          pattern="[0-9]{6}"
+                          maxLength={6}
+                          required
+                          value={otpCode}
+                          onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                          placeholder="6-digit code"
+                          className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-mono tracking-[0.3em] focus:outline-none focus:border-cyan-500 bg-white"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleVerifyOtp}
+                        disabled={submitting || otpCode.length !== 6}
+                        className="w-full rounded-lg bg-cyan-700 px-4 py-2.5 text-white text-xs font-mono font-bold hover:bg-cyan-800 disabled:opacity-50"
+                      >
+                        {submitting ? 'Verifying…' : 'Verify e-mail and continue'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <form onSubmit={handleSubmit} noValidate={event.anti_spam_mode === 'university_email_otp'} className="space-y-4">
+                  <div className="border-b border-slate-100 pb-3 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-lg font-headline font-bold text-slate-900">
+                        {emailOtpEnabled ? 'Step 2 of 2: Complete your registration' : t('register.title')}
+                      </h2>
+                      <p className="text-xs text-slate-500 font-mono">
+                        {t('register.subtitle')}
+                      </p>
+                    </div>
+                  </div>
+
+                  {errorMsg && (
+                    <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-mono flex items-center gap-2">
+                      <WarningCircle size={18} className="shrink-0" />
+                      <span>{errorMsg}</span>
+                    </div>
+                  )}
+
+                  {emailOtpEnabled && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+                      <p className="text-xs font-mono text-emerald-800">Verified e-mail: <strong>{verifiedEmail}</strong></p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setVerifiedEmail('')
+                          setVerificationEmail('')
+                          setOtpSentFor('')
+                          setOtpCode('')
+                          setResendAvailableAt(0)
+                          setErrorMsg('')
+                        }}
+                        className="text-xs font-mono font-bold text-cyan-800 hover:underline"
+                      >
+                        Change e-mail
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Dynamic Event Registration Fields */}
+                  {fields.map((field) => {
+                    const kind = getFieldTitleKind(field.label)
+                    const labelText = resolveFieldLabel(field)
+                    const isEmailField = isEmailRegistrationField(field)
+                    const val = formValues[field.id] ?? ''
+                    const handleChange = (nextVal: string) =>
+                      setFormValues((prev) => ({ ...prev, [field.id]: nextVal }))
+
+                    const resolvedPlaceholder =
+                      kind === 'fullname'
+                        ? 'e.g. Amine BENALI'
+                        : kind === 'degree'
+                        ? 'e.g. L2 Informatique / M1 Intelligence Artificielle'
+                        : kind === 'email'
+                        ? 'you@example.com'
+                        : ''
+
+                    if (field.type === 'textarea') {
+                      return (
+                        <div key={field.id}>
+                          <label className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1">
+                            {labelText} {field.required ? '*' : ''}
+                          </label>
+                          <textarea
+                            rows={3}
+                            required={field.required}
+                            value={val}
+                            onChange={(e) => handleChange(e.target.value)}
+                            placeholder={resolvedPlaceholder}
+                            className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-cyan-500 bg-white"
+                          />
+                        </div>
+                      )
+                    }
+
+                    if (field.type === 'select') {
+                      const opts = field.options && field.options.length > 0 ? field.options : ['Option 1', 'Option 2']
+                      return (
+                        <div key={field.id}>
+                          <label className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1">
+                            {labelText} {field.required ? '*' : ''}
+                          </label>
+                          <select
+                            required={field.required}
+                            value={val}
+                            onChange={(e) => handleChange(e.target.value)}
+                            className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-cyan-500 bg-white"
+                          >
+                            <option value="">{t('register.select_placeholder', 'Select an option...')}</option>
+                            {opts.map((opt, oIdx) => (
+                              <option key={oIdx} value={opt}>
+                                {opt}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )
+                    }
+
+                    if (field.type === 'radio') {
+                      const opts = field.options && field.options.length > 0 ? field.options : ['Option 1', 'Option 2']
+                      return (
+                        <div key={field.id}>
+                          <label className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1.5">
+                            {labelText} {field.required ? '*' : ''}
+                          </label>
+                          <div className="space-y-2">
+                            {opts.map((opt, oIdx) => (
+                              <label
+                                key={oIdx}
+                                className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-sm cursor-pointer transition-colors ${
+                                  val === opt
+                                    ? 'bg-cyan-50 border-cyan-400 text-cyan-900 font-semibold'
+                                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                                }`}
+                              >
+                                <input
+                                  type="radio"
+                                  name={`reg_${field.id}`}
+                                  value={opt}
+                                  required={field.required && oIdx === 0}
+                                  checked={val === opt}
+                                  onChange={() => handleChange(opt)}
+                                  className="accent-cyan-600"
+                                />
+                                <span>{opt}</span>
+                              </label>
+                            ))}
+                          </div>
+                        </div>
+                      )
+                    }
+
+                    if (field.type === 'checkbox') {
+                      const opts = field.options || []
+                      if (opts.length === 0) {
+                        const checked = val === 'Yes'
+                        return (
+                          <div key={field.id}>
+                            <label className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-sm text-slate-800 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                required={field.required}
+                                checked={checked}
+                                onChange={(e) => handleChange(e.target.checked ? 'Yes' : '')}
+                                className="accent-cyan-600 w-4 h-4"
+                              />
+                              <span className="font-semibold text-xs font-mono uppercase text-slate-700">
+                                {labelText} {field.required ? '*' : ''}
+                              </span>
+                            </label>
+                          </div>
+                        )
+                      }
+
+                      const selectedArr = val
+                        ? val.split(',').map((s) => s.trim()).filter(Boolean)
+                        : []
+
+                      return (
+                        <div key={field.id}>
+                          <label className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1.5">
+                            {labelText} {field.required ? '*' : ''}
+                          </label>
+                          <div className="space-y-2">
+                            {opts.map((opt, oIdx) => {
+                              const isChecked = selectedArr.includes(opt)
+                              return (
+                                <label
+                                  key={oIdx}
+                                  className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-sm cursor-pointer transition-colors ${
+                                    isChecked
+                                      ? 'bg-cyan-50 border-cyan-400 text-cyan-900 font-semibold'
+                                      : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                                  }`}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={isChecked}
+                                    onChange={(e) => {
+                                      const next = e.target.checked
+                                        ? [...selectedArr, opt]
+                                        : selectedArr.filter((x) => x !== opt)
+                                      handleChange(next.join(', '))
+                                    }}
+                                    className="accent-cyan-600 w-4 h-4"
+                                  />
+                                  <span>{opt}</span>
+                                </label>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      )
+                    }
+
+                    const leftIcon =
+                      kind === 'fullname' ? (
                         <User size={18} />
-                      </div>
-                      <input
-                        type="text"
-                        required
-                        value={form.name}
-                        onChange={(e) => setForm({ ...form, name: e.target.value })}
-                        placeholder="e.g. Amine BENALI"
-                        className="w-full pl-10 pr-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-cyan-500 bg-white"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Degree / Academic Level */}
-                  <div>
-                    <label className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1">
-                      {t('register.degree')} *
-                    </label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                      ) : kind === 'degree' ? (
                         <GraduationCap size={18} />
-                      </div>
-                      <input
-                        type="text"
-                        required
-                        value={form.degree}
-                        onChange={(e) => setForm({ ...form, degree: e.target.value })}
-                        placeholder="e.g. L2 Informatique / M1 Intelligence Artificielle / Telecom"
-                        className="w-full pl-10 pr-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-cyan-500 bg-white"
-                      />
-                    </div>
-                    <p className="text-[11px] text-slate-400 font-mono mt-1">
-                      {t('register.degree_hint')}
-                    </p>
-                  </div>
-
-                  {/* University Email */}
-                  <div>
-                    <label className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1">
-                      {t('register.email')} *
-                    </label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                      ) : kind === 'email' ? (
                         <EnvelopeSimple size={18} />
+                      ) : null
+
+                    return (
+                      <div key={field.id}>
+                        <label className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1">
+                          {labelText} {field.required ? '*' : ''}
+                        </label>
+                        <div className="relative">
+                          {leftIcon && (
+                            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                              {leftIcon}
+                            </div>
+                          )}
+                          <input
+                            type={isEmailField ? 'email' : 'text'}
+                            required={field.required}
+                            value={val}
+                            onChange={(e) => handleChange(e.target.value)}
+                            placeholder={resolvedPlaceholder}
+                            className={`w-full ${leftIcon ? 'pl-10' : 'pl-3.5'} pr-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-cyan-500 bg-white ${
+                              isEmailField ? 'font-mono' : ''
+                            }`}
+                          />
+                        </div>
+                        {kind === 'degree' && (
+                          <p className="text-[11px] text-slate-400 font-mono mt-1">
+                            {t('register.degree_hint')}
+                          </p>
+                        )}
                       </div>
-                      <input
-                        type="email"
-                        required
-                        value={form.email}
-                        onChange={(e) => setForm({ ...form, email: e.target.value })}
-                        placeholder="student.name@univ-saida.dz"
-                        className="w-full pl-10 pr-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-cyan-500 bg-white font-mono"
-                      />
-                    </div>
-                    <p className="text-[11px] text-slate-400 font-mono mt-1">
-                      {t('register.email_hint')}
-                    </p>
-                  </div>
+                    )
+                  })}
 
                   {/* Submission Notice & Button */}
                   <div className="pt-3">

@@ -6,6 +6,11 @@ import Image from 'next/image'
 import logo from '@/assets/logo.png'
 import { isValidStrictTime, isDateUnspecified, isDateTbd } from '@/utils/algiersTime'
 import {
+  RegistrationField,
+  RegistrationFieldType,
+  cloneDefaultRegistrationFields,
+} from '@/utils/registrationForm'
+import {
   CalendarBlank,
   Users,
   ShieldCheck,
@@ -49,6 +54,7 @@ import {
   CaretDown,
   CaretUp,
   Hourglass,
+  ClockCounterClockwise,
 } from '@phosphor-icons/react'
 import { QrCodeWithLogo, QrCodeModal } from '@/components/QrCodeWithLogo'
 
@@ -120,6 +126,7 @@ interface EventParticipant {
   degree: string
   email: string
   caption?: string
+  custom_fields?: Record<string, string>
   registered_at: string
 }
 
@@ -136,8 +143,18 @@ interface EventItem {
   type?: 'workshop' | 'bootcamp' | 'news' | 'unclassified'
   images?: string[]
   registration_enabled?: boolean
+  max_seats?: number
+  registration_fields?: RegistrationField[]
   registered_participants?: EventParticipant[]
   registered_participant_count?: number
+}
+
+interface MemberPointHistoryEntry {
+  id: string
+  previous_points: number
+  new_points: number
+  delta: number
+  changed_at: string
 }
 
 interface MemberItem {
@@ -149,6 +166,9 @@ interface MemberItem {
   description: string
   image?: string
   board?: 'executive' | 'normal'
+  points?: number
+  notes?: string
+  point_history?: MemberPointHistoryEntry[]
 }
 
 const AVAILABLE_EVENT_FOLDERS = [
@@ -168,7 +188,32 @@ export default function AdminPage() {
   const [loginError, setLoginError] = useState('')
   const [isLoggingIn, setIsLoggingIn] = useState(false)
 
-  const [activeTab, setActiveTab] = useState<'events' | 'members' | 'overview' | 'quizzes' | 'messages' | 'recruitment'>('overview')
+  const [activeTab, setActiveTab] = useState<'events' | 'members' | 'overview' | 'quizzes' | 'messages' | 'recruitment' | 'antispam'>('overview')
+
+  // ─── Anti-Spam Registration state ─────────────────────────────
+  const [antiSpamSettings, setAntiSpamSettings] = useState({
+    enabled: true,
+    mode: 'cookie_ip' as 'cookie_ip' | 'university_email_otp',
+    otp_domains: ['@stu.univ-saida.dz', '@gmail.com'],
+    otp_ip_hourly_limit: 30,
+    per_event: {
+      cookie_max: 1,
+      cookie_duration: '5d',
+      ip_max: 10,
+      ip_duration: '1d',
+    },
+    all_events: {
+      cookie_enabled: true,
+      cookie_max: 5,
+      cookie_duration: '7d',
+      ip_enabled: true,
+      ip_max: 25,
+      ip_duration: '1d',
+    },
+  })
+  const [newOtpDomain, setNewOtpDomain] = useState('')
+  const [antiSpamStats, setAntiSpamStats] = useState({ cookie_records_count: 0, ip_records_count: 0 })
+  const [savingAntiSpam, setSavingAntiSpam] = useState(false)
 
   // ─── Quiz state ───────────────────────────────────────────────
   const [quizzes, setQuizzes] = useState<QuizItem[]>([])
@@ -237,6 +282,8 @@ export default function AdminPage() {
     status: 'upcoming' as 'upcoming' | 'started' | 'completed' | 'unspecified',
     type: 'workshop' as 'workshop' | 'bootcamp' | 'news' | 'unclassified',
     registration_enabled: false,
+    max_seats: 60 as number | string,
+    registration_fields: cloneDefaultRegistrationFields(),
   })
   const [uploadingEventImg, setUploadingEventImg] = useState(false)
   const [currentEventImages, setCurrentEventImages] = useState<string[]>([])
@@ -250,13 +297,11 @@ export default function AdminPage() {
   const [copiedLink, setCopiedLink] = useState(false)
   const [searchParticipant, setSearchParticipant] = useState('')
   const [showAddParticipantForm, setShowAddParticipantForm] = useState(false)
-  const [newParticipantForm, setNewParticipantForm] = useState({
-    name: '',
-    degree: '',
-    email: '',
-    caption: '',
-  })
+  const [newParticipantValues, setNewParticipantValues] = useState<Record<string, string>>({})
+  const [newParticipantCaption, setNewParticipantCaption] = useState('')
   const [addingParticipant, setAddingParticipant] = useState(false)
+  const [viewingParticipant, setViewingParticipant] = useState<EventParticipant | null>(null)
+  const [viewingLongField, setViewingLongField] = useState<{ label: string; value: string } | null>(null)
 
   const [showMemberModal, setShowMemberModal] = useState(false)
   const [editingMember, setEditingMember] = useState<MemberItem | null>(null)
@@ -267,7 +312,13 @@ export default function AdminPage() {
     description: '',
     image: '',
     board: 'normal' as 'executive' | 'normal',
+    points: 0,
+    notes: '',
   })
+  const [memberPointDrafts, setMemberPointDrafts] = useState<Record<number, string>>({})
+  const [memberNoteDrafts, setMemberNoteDrafts] = useState<Record<number, string>>({})
+  const [savingMemberQuickId, setSavingMemberQuickId] = useState<number | null>(null)
+  const [pointHistoryMember, setPointHistoryMember] = useState<MemberItem | null>(null)
   const [uploadingMemberImg, setUploadingMemberImg] = useState(false)
   const [membersConfirmed, setMembersConfirmed] = useState(true)
   const [togglingMembersConfirmed, setTogglingMembersConfirmed] = useState(false)
@@ -320,6 +371,71 @@ export default function AdminPage() {
   }, [])
 
   // Fetch events and members
+  const fetchAntiSpam = async () => {
+    try {
+      const res = await fetch('/api/anti-spam', { cache: 'no-store' })
+      if (res.ok) {
+        const data = await res.json()
+        if (data.settings) setAntiSpamSettings(data.settings)
+        if (data.stats) setAntiSpamStats(data.stats)
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  const handleSaveAntiSpam = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setSavingAntiSpam(true)
+    try {
+      const res = await fetch('/api/anti-spam', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(antiSpamSettings),
+      })
+      const data = await res.json()
+      if (res.ok && data.success) {
+        if (data.settings) setAntiSpamSettings(data.settings)
+        if (data.stats) setAntiSpamStats(data.stats)
+        showNotification('Anti-spam registration settings saved!')
+      } else {
+        showNotification(data.error || 'Failed to save anti-spam settings', 'error')
+      }
+    } catch {
+      showNotification('Error saving anti-spam settings', 'error')
+    } finally {
+      setSavingAntiSpam(false)
+    }
+  }
+
+  const handleAddOtpDomain = () => {
+    const value = newOtpDomain.trim().toLowerCase().replace(/^@+/, '')
+    const domain = `@${value}`
+    if (!/^@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(domain)) {
+      showNotification('Enter a valid email domain, such as @example.com.', 'error')
+      return
+    }
+    if (antiSpamSettings.otp_domains.includes(domain)) {
+      showNotification('That email domain is already allowed.', 'error')
+      return
+    }
+    setAntiSpamSettings((prev) => ({ ...prev, otp_domains: [...prev.otp_domains, domain] }))
+    setNewOtpDomain('')
+  }
+
+  const handleClearAntiSpamRecords = async () => {
+    if (!confirm('Clear all stored cookie & IP registration records from the database?')) return
+    try {
+      const res = await fetch('/api/anti-spam', { method: 'DELETE' })
+      if (res.ok) {
+        setAntiSpamStats({ cookie_records_count: 0, ip_records_count: 0 })
+        showNotification('Anti-spam tracking records cleared!')
+      }
+    } catch {
+      showNotification('Failed to clear anti-spam records', 'error')
+    }
+  }
+
   const fetchData = async () => {
     setLoading(true)
     try {
@@ -328,6 +444,7 @@ export default function AdminPage() {
         fetch('/api/members'),
         fetch('/api/members/settings'),
       ])
+      fetchAntiSpam()
       if (resEv.ok) {
         const evData = await resEv.json()
         if (Array.isArray(evData)) setEvents(evData)
@@ -753,6 +870,8 @@ export default function AdminPage() {
       status: 'upcoming',
       type: 'workshop',
       registration_enabled: false,
+      max_seats: 60,
+      registration_fields: cloneDefaultRegistrationFields(),
     })
     setCurrentEventImages([])
     setShowEventModal(true)
@@ -778,6 +897,11 @@ export default function AdminPage() {
       status: ev.status || 'upcoming',
       type: ev.type || 'unclassified',
       registration_enabled: Boolean(ev.registration_enabled),
+      max_seats: ev.max_seats ?? 60,
+      registration_fields:
+        ev.registration_fields && ev.registration_fields.length > 0
+          ? ev.registration_fields.map((f) => ({ ...f }))
+          : cloneDefaultRegistrationFields(),
     })
     setCurrentEventImages(ev.images || [])
     setShowEventModal(true)
@@ -892,6 +1016,8 @@ export default function AdminPage() {
       status: eventForm.status,
       type: eventForm.type,
       registration_enabled: eventForm.registration_enabled,
+      max_seats: Math.max(1, Math.floor(Number(eventForm.max_seats)) || 60),
+      registration_fields: eventForm.registration_fields,
     }
 
     try {
@@ -971,17 +1097,33 @@ export default function AdminPage() {
   }
 
   // Participants & Inscription Management Handlers
+  const getEmptyParticipantValues = (fields?: RegistrationField[]) => {
+    const resolved = fields && fields.length > 0 ? fields : cloneDefaultRegistrationFields()
+    const initial: Record<string, string> = {}
+    resolved.forEach((f) => {
+      initial[f.id] = ''
+    })
+    return initial
+  }
+
   const openParticipantsModal = async (ev: EventItem) => {
     setSelectedEventForParticipants(ev)
     setShowParticipantsModal(true)
     setLoadingParticipants(true)
     setShowAddParticipantForm(false)
-    setNewParticipantForm({ name: '', degree: '', email: '', caption: '' })
+    setNewParticipantValues(getEmptyParticipantValues(ev.registration_fields))
+    setNewParticipantCaption('')
     try {
       const res = await fetch(`/api/events/${ev.id}/participants`)
       if (res.ok) {
         const data = await res.json()
         setParticipantsList(data.participants || [])
+        if (Array.isArray(data.registration_fields)) {
+          setSelectedEventForParticipants((prev) =>
+            prev ? { ...prev, registration_fields: data.registration_fields } : prev
+          )
+          setNewParticipantValues(getEmptyParticipantValues(data.registration_fields))
+        }
       } else {
         setParticipantsList(ev.registered_participants || [])
       }
@@ -1039,19 +1181,30 @@ export default function AdminPage() {
   const handleAddParticipant = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!selectedEventForParticipants) return
+    const hasAnyValue =
+      Object.values(newParticipantValues).some((v) => v.trim().length > 0) ||
+      newParticipantCaption.trim().length > 0
+    if (!hasAnyValue) {
+      showNotification('Please fill in at least one field before adding an attendee.', 'error')
+      return
+    }
     setAddingParticipant(true)
     try {
       const res = await fetch(`/api/events/${selectedEventForParticipants.id}/participants`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newParticipantForm),
+        body: JSON.stringify({
+          values: newParticipantValues,
+          caption: newParticipantCaption,
+        }),
       })
       const data = await res.json()
       if (res.ok && data.success) {
         setParticipantsList((prev) => [...prev, data.participant])
-        setNewParticipantForm({ name: '', degree: '', email: '', caption: '' })
+        setNewParticipantValues(getEmptyParticipantValues(selectedEventForParticipants.registration_fields))
+        setNewParticipantCaption('')
         setShowAddParticipantForm(false)
-        showNotification(`Attendee "${data.participant.name}" registered successfully!`)
+        showNotification(`Attendee "${data.participant.name || 'Entry'}" registered successfully!`)
         fetchData()
       } else {
         showNotification(data.error || 'Failed to add attendee', 'error')
@@ -1095,6 +1248,8 @@ export default function AdminPage() {
       description: '',
       image: `/images/members/${nextId}.jpg`,
       board: 'normal',
+      points: 0,
+      notes: '',
     })
     setShowMemberModal(true)
   }
@@ -1114,8 +1269,48 @@ export default function AdminPage() {
       description: mem.description || '',
       image: mem.image || `/images/members/${mem.id}.jpg`,
       board: resolvedBoard,
+      points: Number.isFinite(Number(mem.points)) ? Math.round(Number(mem.points)) : 0,
+      notes: mem.notes || '',
     })
     setShowMemberModal(true)
+  }
+
+  const handleQuickUpdateMember = async (
+    mem: MemberItem,
+    patch: { points?: number; notes?: string },
+    toastMsg?: string
+  ) => {
+    setSavingMemberQuickId(mem.id)
+    try {
+      const res = await fetch(`/api/members/${mem.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      })
+      if (res.ok) {
+        const data = await res.json()
+        const updated = data.member
+        setMembers((prev) =>
+          prev.map((m) =>
+            m.id === mem.id
+              ? {
+                  ...m,
+                  points: updated.points ?? patch.points ?? m.points,
+                  notes: updated.notes ?? patch.notes ?? m.notes,
+                  point_history: Array.isArray(updated.point_history) ? updated.point_history : m.point_history,
+                }
+              : m
+          )
+        )
+        if (toastMsg) showNotification(toastMsg)
+      } else {
+        showNotification('Failed to update member', 'error')
+      }
+    } catch {
+      showNotification('Error updating member', 'error')
+    } finally {
+      setSavingMemberQuickId(null)
+    }
   }
 
   const handleMemberImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1513,6 +1708,27 @@ export default function AdminPage() {
                 recruitmentOpen ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'
               }`}>
                 {recruitmentOpen ? 'OPEN' : 'CLOSED'}
+              </span>
+            </span>
+          </button>
+          <button
+            onClick={() => {
+              setActiveTab('antispam')
+              fetchAntiSpam()
+            }}
+            className={`px-4 py-2.5 font-bold border-b-2 transition-colors flex items-center gap-1.5 ${
+              activeTab === 'antispam'
+                ? 'border-cyan-400 text-cyan-400'
+                : 'border-transparent text-slate-400 hover:text-white'
+            }`}
+          >
+            <LockKey size={16} />
+            <span>
+              Anti-Spam
+              <span className={`ml-1.5 inline-flex items-center px-1.5 py-0.2 rounded-full text-[9px] font-bold uppercase ${
+                antiSpamSettings.enabled ? 'bg-emerald-500/20 text-emerald-400' : 'bg-slate-600/30 text-slate-400'
+              }`}>
+                {antiSpamSettings.enabled ? 'ON' : 'OFF'}
               </span>
             </span>
           </button>
@@ -2197,9 +2413,107 @@ export default function AdminPage() {
                             )}
                           </div>
 
-                          <p className="text-xs text-slate-600 line-clamp-3 mb-4">
+                          <p className="text-xs text-slate-600 line-clamp-3 mb-3">
                             {mem.description || 'No description provided.'}
                           </p>
+
+                          {/* Admin-Only Points & Multi-Line Notes (No Box Container) */}
+                          <div className="mb-3 space-y-2.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-mono uppercase tracking-wider font-bold text-slate-600">
+                                Points
+                              </span>
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  disabled={savingMemberQuickId === mem.id}
+                                  onClick={() => {
+                                    const currentPts = Number.isFinite(Number(mem.points)) ? Math.round(Number(mem.points)) : 0
+                                    const nextPts = currentPts - 1
+                                    setMemberPointDrafts((prev) => ({ ...prev, [mem.id]: String(nextPts) }))
+                                    handleQuickUpdateMember(mem, { points: nextPts })
+                                  }}
+                                  className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-rose-50 border border-slate-200 hover:border-rose-300 text-slate-700 hover:text-rose-700 font-mono font-bold text-sm flex items-center justify-center transition-colors cursor-pointer"
+                                  title="Decrement points"
+                                >
+                                  -
+                                </button>
+                                <input
+                                  type="number"
+                                  value={
+                                    memberPointDrafts[mem.id] !== undefined
+                                      ? memberPointDrafts[mem.id]
+                                      : String(Number.isFinite(Number(mem.points)) ? Math.round(Number(mem.points)) : 0)
+                                  }
+                                  onChange={(e) =>
+                                    setMemberPointDrafts((prev) => ({ ...prev, [mem.id]: e.target.value }))
+                                  }
+                                  onBlur={() => {
+                                    const raw = memberPointDrafts[mem.id]
+                                    if (raw === undefined) return
+                                    const parsed = Math.round(Number(raw))
+                                    if (Number.isFinite(parsed) && parsed !== (mem.points ?? 0)) {
+                                      handleQuickUpdateMember(mem, { points: parsed })
+                                    }
+                                    setMemberPointDrafts((prev) => {
+                                      const next = { ...prev }
+                                      delete next[mem.id]
+                                      return next
+                                    })
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      ;(e.target as HTMLInputElement).blur()
+                                    }
+                                  }}
+                                  className="w-16 h-7 px-1.5 text-center bg-white border border-slate-200 rounded-lg text-xs font-mono font-bold text-[#0e1e2e] focus:outline-none focus:border-cyan-500"
+                                  title="Edit points directly and press Enter"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={savingMemberQuickId === mem.id}
+                                  onClick={() => {
+                                    const currentPts = Number.isFinite(Number(mem.points)) ? Math.round(Number(mem.points)) : 0
+                                    const nextPts = currentPts + 1
+                                    setMemberPointDrafts((prev) => ({ ...prev, [mem.id]: String(nextPts) }))
+                                    handleQuickUpdateMember(mem, { points: nextPts })
+                                  }}
+                                  className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 text-slate-700 hover:text-emerald-700 font-mono font-bold text-sm flex items-center justify-center transition-colors cursor-pointer"
+                                  title="Increment points"
+                                >
+                                  +
+                                </button>
+                              </div>
+                            </div>
+
+                            <div>
+                              <textarea
+                                rows={2}
+                                value={
+                                  memberNoteDrafts[mem.id] !== undefined
+                                    ? memberNoteDrafts[mem.id]
+                                    : mem.notes || ''
+                                }
+                                onChange={(e) =>
+                                  setMemberNoteDrafts((prev) => ({ ...prev, [mem.id]: e.target.value }))
+                                }
+                                onBlur={() => {
+                                  const draft = memberNoteDrafts[mem.id]
+                                  if (draft === undefined) return
+                                  if (draft.trim() !== (mem.notes || '').trim()) {
+                                    handleQuickUpdateMember(mem, { notes: draft }, `Saved note for ${mem.name}`)
+                                  }
+                                  setMemberNoteDrafts((prev) => {
+                                    const next = { ...prev }
+                                    delete next[mem.id]
+                                    return next
+                                  })
+                                }}
+                                placeholder="Admin note..."
+                                className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px] font-mono text-slate-700 placeholder-slate-400 focus:outline-none focus:border-cyan-500 resize-y"
+                              />
+                            </div>
+                          </div>
                         </div>
 
                         <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
@@ -2208,6 +2522,14 @@ export default function AdminPage() {
                           </span>
 
                           <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setPointHistoryMember(mem)}
+                              className="p-1.5 rounded-lg text-slate-600 hover:text-cyan-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                              title="View Points Edit History"
+                            >
+                              <ClockCounterClockwise size={15} />
+                            </button>
                             <button
                               onClick={() => openEditMemberModal(mem)}
                               className="p-1.5 rounded-lg text-slate-600 hover:text-cyan-700 hover:bg-slate-100 transition-colors"
@@ -3021,6 +3343,414 @@ export default function AdminPage() {
                 )}
               </div>
             )}
+
+            {/* ═══════════════════════════════════════════════════════════
+                TAB: ANTI-SPAM REGISTRATION SETTINGS
+            ════════════════════════════════════════════════════════════*/}
+            {activeTab === 'antispam' && (
+              <div className="space-y-6 max-w-4xl">
+                <form onSubmit={handleSaveAntiSpam} className="space-y-6">
+                  {/* Master Toggle Header */}
+                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <LockKey size={22} className="text-cyan-700" weight="fill" />
+                        <h2 className="text-xl font-headline font-black text-[#0e1e2e]">
+                          Anti-Spam Registration
+                        </h2>
+                      </div>
+                      <p className="text-xs font-mono text-slate-500 mt-1">
+                        Protect public event registration forms using long-lived browser cookies &amp; network IP rate limits. Use <strong>d</strong> for days and <strong>h</strong> for hours (e.g. <code>5d</code>, <code>1d</code>, <code>12h</code>).
+                      </p>
+                    </div>
+
+                    <label className="relative inline-flex items-center gap-3 cursor-pointer shrink-0">
+                      <span className={`text-xs font-mono font-bold ${antiSpamSettings.enabled ? 'text-emerald-700' : 'text-slate-500'}`}>
+                        {antiSpamSettings.enabled ? 'ENABLED' : 'DISABLED'}
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={antiSpamSettings.enabled}
+                        onChange={(e) =>
+                          setAntiSpamSettings((prev) => ({ ...prev, enabled: e.target.checked }))
+                        }
+                        className="sr-only peer"
+                      />
+                      <div className="w-12 h-6 bg-slate-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:right-[26px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600 relative"></div>
+                    </label>
+                  </div>
+
+                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                    <div>
+                      <h3 className="text-sm font-headline font-bold text-[#0e1e2e]">Registration verification method</h3>
+                      <p className="text-xs font-mono text-slate-500 mt-1">Choose one anti-spam method for public event registrations.</p>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <label className={`flex gap-3 p-4 rounded-xl border cursor-pointer transition-colors ${antiSpamSettings.mode === 'cookie_ip' ? 'border-cyan-500 bg-cyan-50' : 'border-slate-200 bg-white'}`}>
+                        <input
+                          type="radio"
+                          name="antiSpamMode"
+                          value="cookie_ip"
+                          checked={antiSpamSettings.mode === 'cookie_ip'}
+                          onChange={() => setAntiSpamSettings((prev) => ({ ...prev, mode: 'cookie_ip' }))}
+                          className="mt-1 accent-cyan-600"
+                        />
+                        <span>
+                          <strong className="block text-sm text-slate-900">IP + browser cookie limits</strong>
+                          <span className="block text-xs text-slate-500 mt-1">Use the limits configured below.</span>
+                        </span>
+                      </label>
+                      <label className={`flex gap-3 p-4 rounded-xl border cursor-pointer transition-colors ${antiSpamSettings.mode === 'university_email_otp' ? 'border-cyan-500 bg-cyan-50' : 'border-slate-200 bg-white'}`}>
+                        <input
+                          type="radio"
+                          name="antiSpamMode"
+                          value="university_email_otp"
+                          checked={antiSpamSettings.mode === 'university_email_otp'}
+                          onChange={() => setAntiSpamSettings((prev) => ({ ...prev, mode: 'university_email_otp' }))}
+                          className="mt-1 accent-cyan-600"
+                        />
+                        <span>
+                          <strong className="block text-sm text-slate-900">E-mail OTP</strong>
+                          <span className="block text-xs text-slate-500 mt-1">Verify e-mail in a separate first step. If an event form has an e-mail field, the verified address is filled in automatically.</span>
+                        </span>
+                      </label>
+                    </div>
+                    {antiSpamSettings.mode === 'university_email_otp' && (
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                        <div>
+                          <h4 className="text-xs font-mono font-bold uppercase text-slate-800">Allowed e-mail services</h4>
+                          <p className="mt-1 text-xs text-slate-500">Only addresses ending with one of these domains can receive a verification code.</p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {antiSpamSettings.otp_domains.map((domain) => (
+                            <span key={domain} className="inline-flex items-center gap-2 rounded-full border border-cyan-200 bg-white px-3 py-1.5 text-xs font-mono font-semibold text-cyan-900">
+                              {domain}
+                              <button
+                                type="button"
+                                disabled={antiSpamSettings.otp_domains.length <= 1}
+                                onClick={() => setAntiSpamSettings((prev) => ({
+                                  ...prev,
+                                  otp_domains: prev.otp_domains.filter((item) => item !== domain),
+                                }))}
+                                aria-label={`Remove ${domain}`}
+                                title={`Remove ${domain}`}
+                                className="text-slate-400 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-30"
+                              >
+                                <X size={14} weight="bold" />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <input
+                            type="text"
+                            value={newOtpDomain}
+                            onChange={(e) => setNewOtpDomain(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault()
+                                handleAddOtpDomain()
+                              }
+                            }}
+                            placeholder="@example.com"
+                            aria-label="Add allowed e-mail domain"
+                            className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono focus:border-cyan-500 focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleAddOtpDomain}
+                            className="inline-flex items-center justify-center gap-2 rounded-lg bg-cyan-700 px-4 py-2 text-xs font-mono font-bold text-white hover:bg-cyan-800"
+                          >
+                            <Plus size={15} weight="bold" /> Add service
+                          </button>
+                        </div>
+                        <div className="max-w-sm rounded-lg border border-slate-200 bg-white p-3">
+                          <label htmlFor="otp-network-hourly-limit" className="block text-xs font-mono font-bold text-slate-800">
+                            Verification requests per network each hour
+                          </label>
+                          <input
+                            id="otp-network-hourly-limit"
+                            type="number"
+                            min={1}
+                            max={500}
+                            step={1}
+                            value={antiSpamSettings.otp_ip_hourly_limit}
+                            onChange={(e) => setAntiSpamSettings((prev) => ({
+                              ...prev,
+                              otp_ip_hourly_limit: Math.max(1, Math.min(500, Math.floor(Number(e.target.value) || 1))),
+                            }))}
+                            className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:border-cyan-500 focus:outline-none"
+                          />
+                          <p className="mt-1 text-[11px] font-mono text-slate-500">Default: 30. Applies across OTP requests from the same network.</p>
+                        </div>
+                      </div>
+                    )}
+                    {antiSpamSettings.mode === 'university_email_otp' && (
+                      <p className="text-xs font-mono text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">
+                        E-mail delivery requires <code>BREVO_API_KEY</code>, <code>BREVO_SENDER_EMAIL</code>, and an active Brevo transactional-email account with an authenticated sender. Only the selected verification method is applied.
+                      </p>
+                    )}
+                  </div>
+
+                  {antiSpamSettings.mode === 'cookie_ip' && <>
+                  {/* Per-Event Limits */}
+                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                    <div>
+                      <h3 className="text-sm font-headline font-bold text-[#0e1e2e]">
+                        Per-Event Limits
+                      </h3>
+                      <p className="text-xs font-mono text-slate-500">
+                        Applied individually to each event. If Cookie Limit is set to 1, returning browsers automatically see their existing confirmation pass &amp; QR code.
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                        <div className="text-xs font-mono font-bold uppercase text-cyan-800">
+                          Browser Cookie Limit (Per Event)
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-[11px] font-mono text-slate-600 mb-1">
+                              Max Registrations
+                            </label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={100}
+                              value={antiSpamSettings.per_event.cookie_max}
+                              onChange={(e) =>
+                                setAntiSpamSettings((prev) => ({
+                                  ...prev,
+                                  per_event: { ...prev.per_event, cookie_max: Number(e.target.value) },
+                                }))
+                              }
+                              className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold focus:outline-none focus:border-cyan-500"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-mono text-slate-600 mb-1">
+                              Keep in DB (d / h)
+                            </label>
+                            <input
+                              type="text"
+                              value={antiSpamSettings.per_event.cookie_duration}
+                              onChange={(e) =>
+                                setAntiSpamSettings((prev) => ({
+                                  ...prev,
+                                  per_event: { ...prev.per_event, cookie_duration: e.target.value },
+                                }))
+                              }
+                              placeholder="5d"
+                              className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold focus:outline-none focus:border-cyan-500"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                        <div className="text-xs font-mono font-bold uppercase text-cyan-800">
+                          IP Network Limit (Per Event)
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-[11px] font-mono text-slate-600 mb-1">
+                              Max Persons / IP
+                            </label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={500}
+                              value={antiSpamSettings.per_event.ip_max}
+                              onChange={(e) =>
+                                setAntiSpamSettings((prev) => ({
+                                  ...prev,
+                                  per_event: { ...prev.per_event, ip_max: Number(e.target.value) },
+                                }))
+                              }
+                              className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold focus:outline-none focus:border-cyan-500"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-mono text-slate-600 mb-1">
+                              Keep in DB (d / h)
+                            </label>
+                            <input
+                              type="text"
+                              value={antiSpamSettings.per_event.ip_duration}
+                              onChange={(e) =>
+                                setAntiSpamSettings((prev) => ({
+                                  ...prev,
+                                  per_event: { ...prev.per_event, ip_duration: e.target.value },
+                                }))
+                              }
+                              placeholder="1d"
+                              className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold focus:outline-none focus:border-cyan-500"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* All-Events Global Limits */}
+                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                    <div>
+                      <h3 className="text-sm font-headline font-bold text-[#0e1e2e]">
+                        Global Limits (Across All Events)
+                      </h3>
+                      <p className="text-xs font-mono text-slate-500">
+                        Recommended defaults: max 5 registrations per browser over 7d, and max 25 per IP over 1d across all events combined.
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-mono font-bold uppercase text-slate-700">
+                            Global Cookie Limit
+                          </span>
+                          <input
+                            type="checkbox"
+                            checked={antiSpamSettings.all_events.cookie_enabled}
+                            onChange={(e) =>
+                              setAntiSpamSettings((prev) => ({
+                                ...prev,
+                                all_events: { ...prev.all_events, cookie_enabled: e.target.checked },
+                              }))
+                            }
+                            className="accent-cyan-600 w-4 h-4 cursor-pointer"
+                          />
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-[11px] font-mono text-slate-600 mb-1">
+                              Max Total Regs
+                            </label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={500}
+                              disabled={!antiSpamSettings.all_events.cookie_enabled}
+                              value={antiSpamSettings.all_events.cookie_max}
+                              onChange={(e) =>
+                                setAntiSpamSettings((prev) => ({
+                                  ...prev,
+                                  all_events: { ...prev.all_events, cookie_max: Number(e.target.value) },
+                                }))
+                              }
+                              className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold disabled:opacity-50 focus:outline-none focus:border-cyan-500"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-mono text-slate-600 mb-1">
+                              Keep in DB (d / h)
+                            </label>
+                            <input
+                              type="text"
+                              disabled={!antiSpamSettings.all_events.cookie_enabled}
+                              value={antiSpamSettings.all_events.cookie_duration}
+                              onChange={(e) =>
+                                setAntiSpamSettings((prev) => ({
+                                  ...prev,
+                                  all_events: { ...prev.all_events, cookie_duration: e.target.value },
+                                }))
+                              }
+                              placeholder="7d"
+                              className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold disabled:opacity-50 focus:outline-none focus:border-cyan-500"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-mono font-bold uppercase text-slate-700">
+                            Global IP Network Limit
+                          </span>
+                          <input
+                            type="checkbox"
+                            checked={antiSpamSettings.all_events.ip_enabled}
+                            onChange={(e) =>
+                              setAntiSpamSettings((prev) => ({
+                                ...prev,
+                                all_events: { ...prev.all_events, ip_enabled: e.target.checked },
+                              }))
+                            }
+                            className="accent-cyan-600 w-4 h-4 cursor-pointer"
+                          />
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-[11px] font-mono text-slate-600 mb-1">
+                              Max Total / IP
+                            </label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={2000}
+                              disabled={!antiSpamSettings.all_events.ip_enabled}
+                              value={antiSpamSettings.all_events.ip_max}
+                              onChange={(e) =>
+                                setAntiSpamSettings((prev) => ({
+                                  ...prev,
+                                  all_events: { ...prev.all_events, ip_max: Number(e.target.value) },
+                                }))
+                              }
+                              className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold disabled:opacity-50 focus:outline-none focus:border-cyan-500"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-mono text-slate-600 mb-1">
+                              Keep in DB (d / h)
+                            </label>
+                            <input
+                              type="text"
+                              disabled={!antiSpamSettings.all_events.ip_enabled}
+                              value={antiSpamSettings.all_events.ip_duration}
+                              onChange={(e) =>
+                                setAntiSpamSettings((prev) => ({
+                                  ...prev,
+                                  all_events: { ...prev.all_events, ip_duration: e.target.value },
+                                }))
+                              }
+                              placeholder="1d"
+                              className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold disabled:opacity-50 focus:outline-none focus:border-cyan-500"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  </>}
+
+                  {/* Active DB Records + Save Footer */}
+                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-4">
+                    <div className="text-xs font-mono text-slate-600">
+                      Active DB Records:{' '}
+                      <strong className="text-[#0e1e2e]">{antiSpamStats.cookie_records_count}</strong> cookies ·{' '}
+                      <strong className="text-[#0e1e2e]">{antiSpamStats.ip_records_count}</strong> IPs
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={handleClearAntiSpamRecords}
+                        className="px-4 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-mono font-bold transition-colors cursor-pointer"
+                      >
+                        Clear Tracking Logs
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={savingAntiSpam}
+                        className="px-5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-mono font-bold transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
+                      >
+                        {savingAntiSpam ? 'Saving...' : 'Save Anti-Spam Settings'}
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              </div>
+            )}
           </>
         )}
       </main>
@@ -3234,8 +3964,28 @@ export default function AdminPage() {
                     <div className="text-[11px] font-mono text-cyan-800 bg-cyan-50 border border-cyan-200 p-2.5 rounded-lg flex items-start gap-2">
                       <GraduationCap size={16} className="text-cyan-600 shrink-0 mt-0.5" />
                       <span>
-                        Students who open this invite link will fill out a form with their <strong>Full Name</strong>, <strong>Academic Degree</strong>, and <strong>University Email</strong>. Only admins can see and manage the registered participants.
+                        Students who open this invite link will fill out your configured registration form. Only admins can see and manage the registered participants.
                       </span>
+                    </div>
+
+                    {/* Max Seat Limit per Event (Default 60, preserved even if closed & reopened) */}
+                    <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <label className="text-[11px] font-mono uppercase text-slate-700 font-bold block">
+                          Event Seat Limit (Default: 60)
+                        </label>
+                        <p className="text-[11px] text-slate-500">
+                          Maximum attendees allowed to register online before showing &quot;Places are full&quot;.
+                        </p>
+                      </div>
+                      <input
+                        type="number"
+                        min={1}
+                        max={10000}
+                        value={eventForm.max_seats}
+                        onChange={(e) => setEventForm({ ...eventForm, max_seats: e.target.value })}
+                        className="w-24 px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-mono font-bold text-[#0e1e2e] focus:outline-none focus:border-cyan-500"
+                      />
                     </div>
 
                     {editingEvent && (
@@ -3295,6 +4045,294 @@ export default function AdminPage() {
                         </div>
                       </div>
                     )}
+
+                    {/* Dynamic Registration Form Builder */}
+                    <div className="pt-3 mt-2 border-t border-slate-200/80 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <label className="text-[11px] font-mono uppercase text-slate-700 font-bold block">
+                            Customize Registration Form ({eventForm.registration_fields.length} fields)
+                          </label>
+                          <p className="text-[11px] text-slate-500">
+                            Edit upper labels, switch between normal/long fields, toggle required/optional, or add/remove fields.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEventForm((prev) => ({
+                              ...prev,
+                              registration_fields: cloneDefaultRegistrationFields(),
+                            }))
+                          }
+                          className="text-[11px] font-mono font-semibold text-slate-500 hover:text-cyan-700 underline cursor-pointer"
+                        >
+                          Reset to Default
+                        </button>
+                      </div>
+
+                      <div className="space-y-2">
+                        {eventForm.registration_fields.map((field, idx) => {
+                          const hasOptions =
+                            field.type === 'radio' || field.type === 'select' || field.type === 'checkbox'
+                          const fieldOptions = field.options || []
+                          return (
+                          <div
+                            key={field.id}
+                            className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-2"
+                          >
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                              <div className="flex-1 min-w-0">
+                                <input
+                                  type="text"
+                                  value={field.label}
+                                  onChange={(e) => {
+                                    const next = [...eventForm.registration_fields]
+                                    next[idx] = { ...next[idx], label: e.target.value }
+                                    setEventForm({ ...eventForm, registration_fields: next })
+                                  }}
+                                  placeholder="Field upper label..."
+                                  className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold text-slate-800 focus:outline-none focus:border-cyan-500"
+                                />
+                              </div>
+                              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                                <select
+                                  value={field.type}
+                                  onChange={(e) => {
+                                    const nextType = e.target.value as RegistrationFieldType
+                                    const next = [...eventForm.registration_fields]
+                                    const needsDefaultOpts =
+                                      (nextType === 'radio' || nextType === 'select') &&
+                                      (!next[idx].options || next[idx].options!.length === 0)
+                                    next[idx] = {
+                                      ...next[idx],
+                                      type: nextType,
+                                      ...(needsDefaultOpts ? { options: ['Option 1', 'Option 2'] } : {}),
+                                    }
+                                    setEventForm({ ...eventForm, registration_fields: next })
+                                  }}
+                                  className="px-2 py-1.5 border border-slate-300 rounded-lg text-[11px] font-mono bg-slate-50 text-slate-700 focus:outline-none focus:border-cyan-500"
+                                >
+                                  <option value="text">Normal Field</option>
+                                  <option value="textarea">Long Field</option>
+                                  <option value="email">Email Field</option>
+                                  <option value="radio">Radio Choose</option>
+                                  <option value="select">Combo Box</option>
+                                  <option value="checkbox">Checkbox</option>
+                                </select>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const next = [...eventForm.registration_fields]
+                                    next[idx] = { ...next[idx], required: !next[idx].required }
+                                    setEventForm({ ...eventForm, registration_fields: next })
+                                  }}
+                                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-mono font-bold border transition-colors cursor-pointer ${
+                                    field.required
+                                      ? 'bg-cyan-50 text-cyan-800 border-cyan-300'
+                                      : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'
+                                  }`}
+                                  title="Toggle Required / Optional"
+                                >
+                                  {field.required ? 'Required *' : 'Optional'}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={eventForm.registration_fields.length <= 1}
+                                  onClick={() => {
+                                    if (eventForm.registration_fields.length <= 1) return
+                                    setEventForm({
+                                      ...eventForm,
+                                      registration_fields: eventForm.registration_fields.filter(
+                                        (_, i) => i !== idx
+                                      ),
+                                    })
+                                  }}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                                  title="Remove Field"
+                                >
+                                  <Trash size={14} />
+                                </button>
+                              </div>
+                            </div>
+
+                            {/* Options editor for Radio / Combo Box / Checkbox */}
+                            {hasOptions && (
+                              <div className="pt-2 border-t border-slate-100 space-y-1.5">
+                                <div className="flex items-center justify-between">
+                                  <span className="text-[10px] font-mono uppercase text-slate-500 font-semibold">
+                                    {field.type === 'checkbox'
+                                      ? 'Options (leave empty for single Yes/No checkbox)'
+                                      : 'Options'}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const next = [...eventForm.registration_fields]
+                                      const opts = [...(next[idx].options || [])]
+                                      opts.push(`Option ${opts.length + 1}`)
+                                      next[idx] = { ...next[idx], options: opts }
+                                      setEventForm({ ...eventForm, registration_fields: next })
+                                    }}
+                                    className="text-[10px] font-mono font-bold text-cyan-700 hover:text-cyan-800 inline-flex items-center gap-0.5 cursor-pointer"
+                                  >
+                                    <Plus size={11} weight="bold" /> Add Option
+                                  </button>
+                                </div>
+                                {fieldOptions.length > 0 && (
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                    {fieldOptions.map((opt, optIdx) => (
+                                      <div key={optIdx} className="flex items-center gap-1">
+                                        <input
+                                          type="text"
+                                          value={opt}
+                                          onChange={(e) => {
+                                            const next = [...eventForm.registration_fields]
+                                            const opts = [...(next[idx].options || [])]
+                                            opts[optIdx] = e.target.value
+                                            next[idx] = { ...next[idx], options: opts }
+                                            setEventForm({ ...eventForm, registration_fields: next })
+                                          }}
+                                          placeholder={`Option ${optIdx + 1}`}
+                                          className="flex-1 px-2 py-1 border border-slate-200 rounded-lg text-[11px] font-mono bg-slate-50 focus:bg-white focus:outline-none focus:border-cyan-500"
+                                        />
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            const next = [...eventForm.registration_fields]
+                                            const opts = (next[idx].options || []).filter((_, i) => i !== optIdx)
+                                            next[idx] = { ...next[idx], options: opts }
+                                            setEventForm({ ...eventForm, registration_fields: next })
+                                          }}
+                                          className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                                          title="Remove option"
+                                        >
+                                          <X size={12} />
+                                        </button>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                          )
+                        })}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEventForm({
+                              ...eventForm,
+                              registration_fields: [
+                                ...eventForm.registration_fields,
+                                {
+                                  id: `field_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                                  label: 'New Field',
+                                  type: 'text',
+                                  required: false,
+                                  placeholder: '',
+                                },
+                              ],
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-mono font-bold transition-colors cursor-pointer"
+                        >
+                          <Plus size={12} weight="bold" />
+                          <span>Normal</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEventForm({
+                              ...eventForm,
+                              registration_fields: [
+                                ...eventForm.registration_fields,
+                                {
+                                  id: `field_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                                  label: 'Additional Details',
+                                  type: 'textarea',
+                                  required: false,
+                                  placeholder: '',
+                                },
+                              ],
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-white text-[11px] font-mono font-bold transition-colors cursor-pointer"
+                        >
+                          <Plus size={12} weight="bold" />
+                          <span>Long</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEventForm({
+                              ...eventForm,
+                              registration_fields: [
+                                ...eventForm.registration_fields,
+                                {
+                                  id: `field_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                                  label: 'Choice',
+                                  type: 'radio',
+                                  required: false,
+                                  options: ['Option 1', 'Option 2'],
+                                },
+                              ],
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-600 text-white text-[11px] font-mono font-bold transition-colors cursor-pointer"
+                        >
+                          <Plus size={12} weight="bold" />
+                          <span>Radio</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEventForm({
+                              ...eventForm,
+                              registration_fields: [
+                                ...eventForm.registration_fields,
+                                {
+                                  id: `field_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                                  label: 'Select Option',
+                                  type: 'select',
+                                  required: false,
+                                  options: ['Option 1', 'Option 2'],
+                                },
+                              ],
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-600 text-white text-[11px] font-mono font-bold transition-colors cursor-pointer"
+                        >
+                          <Plus size={12} weight="bold" />
+                          <span>Combo Box</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEventForm({
+                              ...eventForm,
+                              registration_fields: [
+                                ...eventForm.registration_fields,
+                                {
+                                  id: `field_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                                  label: 'Agreement / Topics',
+                                  type: 'checkbox',
+                                  required: false,
+                                  options: ['Option 1', 'Option 2'],
+                                },
+                              ],
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-mono font-bold transition-colors cursor-pointer"
+                        >
+                          <Plus size={12} weight="bold" />
+                          <span>Checkbox</span>
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 )}
               </div>
@@ -3587,6 +4625,32 @@ export default function AdminPage() {
                 />
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1">
+                    Points (Admin Only)
+                  </label>
+                  <input
+                    type="number"
+                    value={memberForm.points}
+                    onChange={(e) => setMemberForm({ ...memberForm, points: Number(e.target.value) })}
+                    className="w-full px-3 py-2 border border-slate-300 bg-white rounded-xl text-sm font-mono font-bold focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1">
+                    Admin Note (Internal Only)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={memberForm.notes}
+                    onChange={(e) => setMemberForm({ ...memberForm, notes: e.target.value })}
+                    placeholder="Internal club note for this member..."
+                    className="w-full px-3 py-2 border border-slate-300 bg-white rounded-xl text-sm focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+              </div>
+
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
                 <button
                   type="button"
@@ -3603,6 +4667,68 @@ export default function AdminPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* MEMBER POINT EDIT HISTORY MODAL */}
+      {pointHistoryMember && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+          onClick={() => setPointHistoryMember(null)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 shadow-2xl relative my-8"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setPointHistoryMember(null)}
+              className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+            >
+              <X size={20} />
+            </button>
+
+            <div className="flex items-center gap-2 mb-1">
+              <ClockCounterClockwise size={20} className="text-cyan-700" />
+              <h2 className="text-lg font-headline font-bold text-[#0e1e2e]">
+                Points Edit History
+              </h2>
+            </div>
+            <p className="text-xs font-mono text-slate-500 mb-4">
+              {pointHistoryMember.name} · Current:{' '}
+              <strong className="text-[#0e1e2e]">{pointHistoryMember.points ?? 0} pts</strong>
+            </p>
+
+            {(!pointHistoryMember.point_history || pointHistoryMember.point_history.length === 0) ? (
+              <div className="py-8 text-center text-xs font-mono text-slate-400 border border-dashed border-slate-200 rounded-xl">
+                No point edits recorded yet for this member.
+              </div>
+            ) : (
+              <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
+                {pointHistoryMember.point_history.map((entry) => (
+                  <div key={entry.id} className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs font-mono">
+                    <div>
+                      <span className="text-slate-500">{entry.previous_points}</span>
+                      <span className="mx-1.5 text-slate-400">→</span>
+                      <span className="font-bold text-[#0e1e2e]">{entry.new_points}</span>
+                      <div className="text-[10px] text-slate-400 mt-0.5">
+                        {new Date(entry.changed_at).toLocaleString()}
+                      </div>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                        entry.delta > 0
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-rose-50 text-rose-700 border border-rose-200'
+                      }`}
+                    >
+                      {entry.delta > 0 ? `+${entry.delta}` : entry.delta}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -3746,7 +4872,7 @@ export default function AdminPage() {
                   type="text"
                   value={searchParticipant}
                   onChange={(e) => setSearchParticipant(e.target.value)}
-                  placeholder="Filter by name, degree, or email..."
+                  placeholder="Filter by ID, date, or any field..."
                   className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono focus:outline-none focus:border-cyan-500"
                 />
               </div>
@@ -3760,67 +4886,156 @@ export default function AdminPage() {
               </button>
             </div>
 
-            {/* Manual Add Participant Form */}
-            {showAddParticipantForm && (
-              <form onSubmit={handleAddParticipant} className="bg-cyan-50/60 border border-cyan-200 p-4 rounded-xl mb-5 space-y-3">
-                <h3 className="text-xs font-mono uppercase font-bold text-cyan-900">
-                  Register Attendee to this Specific Event
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-mono text-slate-600 mb-1">Full Name *</label>
-                    <input
-                      type="text"
-                      required
-                      value={newParticipantForm.name}
-                      onChange={(e) => setNewParticipantForm({ ...newParticipantForm, name: e.target.value })}
-                      placeholder="e.g. Yassine KADRI"
-                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs focus:outline-none focus:border-cyan-500"
-                    />
+            {/* Manual Add Participant Form (All fields optional for Admin, at least 1 non-empty) */}
+            {showAddParticipantForm && (() => {
+              const modalFields =
+                selectedEventForParticipants.registration_fields &&
+                selectedEventForParticipants.registration_fields.length > 0
+                  ? selectedEventForParticipants.registration_fields
+                  : cloneDefaultRegistrationFields()
+
+              return (
+                <form onSubmit={handleAddParticipant} className="bg-cyan-50/60 border border-cyan-200 p-4 rounded-xl mb-5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-xs font-mono uppercase font-bold text-cyan-900">
+                      Register Attendee to this Specific Event
+                    </h3>
+                    <span className="text-[11px] font-mono text-cyan-800">
+                      All fields optional for Admin (fill at least one)
+                    </span>
                   </div>
-                  <div>
-                    <label className="block text-[11px] font-mono text-slate-600 mb-1">Degree / Field *</label>
-                    <input
-                      type="text"
-                      required
-                      value={newParticipantForm.degree}
-                      onChange={(e) => setNewParticipantForm({ ...newParticipantForm, degree: e.target.value })}
-                      placeholder="e.g. L3 Informatique"
-                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs focus:outline-none focus:border-cyan-500"
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {modalFields.map((field) => {
+                      const val = newParticipantValues[field.id] || ''
+                      const setFieldVal = (nextVal: string) =>
+                        setNewParticipantValues((prev) => ({ ...prev, [field.id]: nextVal }))
+
+                      return (
+                      <div
+                        key={field.id}
+                        className={
+                          field.type === 'textarea' || field.type === 'radio' || field.type === 'checkbox'
+                            ? 'sm:col-span-2'
+                            : ''
+                        }
+                      >
+                        <label className="block text-[11px] font-mono text-slate-600 mb-1">
+                          {field.label} (Optional)
+                        </label>
+                        {field.type === 'textarea' ? (
+                          <textarea
+                            rows={2}
+                            value={val}
+                            onChange={(e) => setFieldVal(e.target.value)}
+                            placeholder={field.placeholder || `${field.label}...`}
+                            className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs focus:outline-none focus:border-cyan-500"
+                          />
+                        ) : field.type === 'select' ? (
+                          <select
+                            value={val}
+                            onChange={(e) => setFieldVal(e.target.value)}
+                            className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs focus:outline-none focus:border-cyan-500"
+                          >
+                            <option value="">-- Optional --</option>
+                            {(field.options || []).map((opt, oIdx) => (
+                              <option key={oIdx} value={opt}>
+                                {opt}
+                              </option>
+                            ))}
+                          </select>
+                        ) : field.type === 'radio' ? (
+                          <div className="flex flex-wrap gap-2">
+                            {(field.options || []).map((opt, oIdx) => (
+                              <label
+                                key={oIdx}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-xs cursor-pointer"
+                              >
+                                <input
+                                  type="radio"
+                                  name={`admin_manual_${field.id}`}
+                                  checked={val === opt}
+                                  onChange={() => setFieldVal(opt)}
+                                  className="accent-cyan-600"
+                                />
+                                <span>{opt}</span>
+                              </label>
+                            ))}
+                          </div>
+                        ) : field.type === 'checkbox' ? (
+                          (field.options || []).length === 0 ? (
+                            <label className="inline-flex items-center gap-2 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={val === 'Yes'}
+                                onChange={(e) => setFieldVal(e.target.checked ? 'Yes' : '')}
+                                className="accent-cyan-600"
+                              />
+                              <span>Yes</span>
+                            </label>
+                          ) : (
+                            <div className="flex flex-wrap gap-2">
+                              {(field.options || []).map((opt, oIdx) => {
+                                const selectedArr = val ? val.split(',').map((s) => s.trim()).filter(Boolean) : []
+                                const isChecked = selectedArr.includes(opt)
+                                return (
+                                  <label
+                                    key={oIdx}
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-xs cursor-pointer"
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={isChecked}
+                                      onChange={(e) => {
+                                        const next = e.target.checked
+                                          ? [...selectedArr, opt]
+                                          : selectedArr.filter((x) => x !== opt)
+                                        setFieldVal(next.join(', '))
+                                      }}
+                                      className="accent-cyan-600"
+                                    />
+                                    <span>{opt}</span>
+                                  </label>
+                                )
+                              })}
+                            </div>
+                          )
+                        ) : (
+                          <input
+                            type={field.type === 'email' ? 'email' : 'text'}
+                            value={val}
+                            onChange={(e) => setFieldVal(e.target.value)}
+                            placeholder={field.placeholder || `${field.label} (optional)`}
+                            className={`w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs focus:outline-none focus:border-cyan-500 ${
+                              field.type === 'email' ? 'font-mono' : ''
+                            }`}
+                          />
+                        )}
+                      </div>
+                      )
+                    })}
+                    <div className="sm:col-span-2">
+                      <label className="block text-[11px] font-mono text-slate-600 mb-1">Caption / Note (Optional)</label>
+                      <textarea
+                        rows={3}
+                        value={newParticipantCaption}
+                        onChange={(e) => setNewParticipantCaption(e.target.value)}
+                        placeholder="e.g. Guest speaker / VIP / Walk-in note..."
+                        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs focus:outline-none focus:border-cyan-500"
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <label className="block text-[11px] font-mono text-slate-600 mb-1">University Email (Optional)</label>
-                    <input
-                      type="email"
-                      value={newParticipantForm.email}
-                      onChange={(e) => setNewParticipantForm({ ...newParticipantForm, email: e.target.value })}
-                      placeholder="student@univ-saida.dz (optional)"
-                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono focus:outline-none focus:border-cyan-500"
-                    />
+                  <div className="flex justify-end gap-2 pt-1">
+                    <button
+                      type="submit"
+                      disabled={addingParticipant}
+                      className="px-4 py-1.5 bg-cyan-700 hover:bg-cyan-600 text-white rounded-lg text-xs font-mono font-bold transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
+                    >
+                      {addingParticipant ? 'Adding...' : 'Confirm Attendee Registration'}
+                    </button>
                   </div>
-                  <div>
-                    <label className="block text-[11px] font-mono text-slate-600 mb-1">Caption / Note (Optional)</label>
-                    <input
-                      type="text"
-                      value={newParticipantForm.caption}
-                      onChange={(e) => setNewParticipantForm({ ...newParticipantForm, caption: e.target.value })}
-                      placeholder="e.g. Guest speaker / VIP / Walk-in note"
-                      className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs focus:outline-none focus:border-cyan-500"
-                    />
-                  </div>
-                </div>
-                <div className="flex justify-end gap-2 pt-1">
-                  <button
-                    type="submit"
-                    disabled={addingParticipant}
-                    className="px-4 py-1.5 bg-cyan-700 hover:bg-cyan-600 text-white rounded-lg text-xs font-mono font-bold transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
-                  >
-                    {addingParticipant ? 'Adding...' : 'Confirm Attendee Registration'}
-                  </button>
-                </div>
-              </form>
-            )}
+                </form>
+              )
+            })()}
 
             {/* Participants Table */}
             {loadingParticipants ? (
@@ -3836,46 +5051,157 @@ export default function AdminPage() {
                   Share the invitation link above with students to collect inscriptions.
                 </p>
               </div>
-            ) : (
-              <div className="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-2xs">
+            ) : (() => {
+              const tableFields =
+                selectedEventForParticipants.registration_fields &&
+                selectedEventForParticipants.registration_fields.length > 0
+                  ? selectedEventForParticipants.registration_fields
+                  : cloneDefaultRegistrationFields()
+
+              return (
+              <div className="border border-slate-200 rounded-xl overflow-x-auto bg-white shadow-2xs">
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-mono uppercase text-slate-500">
-                      <th className="py-2.5 px-3.5">#</th>
-                      <th className="py-2.5 px-3.5">Attendee Name</th>
-                      <th className="py-2.5 px-3.5">Degree / Level</th>
-                      <th className="py-2.5 px-3.5">University Email</th>
-                      <th className="py-2.5 px-3.5">Caption</th>
-                      <th className="py-2.5 px-3.5">Registered At</th>
-                      <th className="py-2.5 px-3.5 text-right">Action</th>
+                      <th className="py-2.5 px-3">View</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Reg ID</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Date &amp; Time</th>
+                      {tableFields.map((field) => (
+                        <th key={field.id} className="py-2.5 px-3 whitespace-nowrap">
+                          {field.label}
+                        </th>
+                      ))}
+                      <th className="py-2.5 px-3">Caption</th>
+                      <th className="py-2.5 px-3 text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-xs font-mono">
                     {participantsList
                       .filter((p) => {
-                        const q = searchParticipant.toLowerCase()
+                        const q = searchParticipant.trim().toLowerCase()
+                        if (!q) return true
+                        const customMatch = Object.values(p.custom_fields || {}).some((v) =>
+                          (v || '').toLowerCase().includes(q)
+                        )
+                        const regDateTime = p.registered_at
+                          ? `${p.registered_at} ${new Date(p.registered_at).toLocaleString()}`.toLowerCase()
+                          : ''
                         return (
+                          customMatch ||
+                          (p.id || '').toLowerCase().includes(q) ||
+                          regDateTime.includes(q) ||
                           (p.name || '').toLowerCase().includes(q) ||
                           (p.degree || '').toLowerCase().includes(q) ||
                           (p.email || '').toLowerCase().includes(q) ||
                           (p.caption || '').toLowerCase().includes(q)
                         )
                       })
-                      .map((p, idx) => (
+                      .map((p) => {
+                        const regDateObj = p.registered_at ? new Date(p.registered_at) : null
+                        const regDateStr =
+                          regDateObj && !isNaN(regDateObj.getTime())
+                            ? regDateObj.toISOString().split('T')[0]
+                            : 'N/A'
+                        const regTimeStr =
+                          regDateObj && !isNaN(regDateObj.getTime())
+                            ? regDateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+                            : ''
+
+                        return (
                         <tr key={p.id} className="hover:bg-slate-50/70 transition-colors">
-                          <td className="py-2.5 px-3.5 text-slate-400 font-semibold">{idx + 1}</td>
-                          <td className="py-2.5 px-3.5 font-bold text-slate-900 font-sans">{p.name}</td>
-                          <td className="py-2.5 px-3.5 text-slate-700 font-medium">{p.degree}</td>
-                          <td className="py-2.5 px-3.5 text-cyan-800 font-semibold">
-                            {p.email ? p.email : <span className="text-slate-400 font-normal italic">Not provided</span>}
+                          <td className="py-2.5 px-3">
+                            <button
+                              type="button"
+                              onClick={() => setViewingParticipant(p)}
+                              className="p-1.5 rounded-lg text-slate-600 hover:text-cyan-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                              title="View Full Registration Form"
+                            >
+                              <Eye size={15} />
+                            </button>
                           </td>
-                          <td className="py-2.5 px-3.5 text-slate-600 font-sans text-xs">
-                            {p.caption ? p.caption : <span className="text-slate-300">—</span>}
+                          <td className="py-2.5 px-3 text-slate-500 text-[11px] max-w-[115px] truncate" title={p.id}>
+                            {p.id}
                           </td>
-                          <td className="py-2.5 px-3.5 text-slate-500 text-[11px]">
-                            {p.registered_at ? p.registered_at.split('T')[0] : 'N/A'}
+                          <td className="py-2.5 px-3 whitespace-nowrap">
+                            <div className="text-[11px] font-semibold text-slate-700 leading-tight">{regDateStr}</div>
+                            {regTimeStr && (
+                              <div className="text-[10px] text-slate-400 leading-tight">{regTimeStr}</div>
+                            )}
                           </td>
-                          <td className="py-2.5 px-3.5 text-right">
+                          {tableFields.map((field) => {
+                            const val =
+                              p.custom_fields?.[field.id] ??
+                              (field.id === 'name'
+                                ? p.name
+                                : field.id === 'degree'
+                                ? p.degree
+                                : field.id === 'email'
+                                ? p.email
+                                : '')
+
+                            if (field.type === 'textarea') {
+                              const words = val ? val.trim().split(/\s+/) : []
+                              const previewWords = words.slice(0, 3).join(' ')
+                              return (
+                                <td key={field.id} className="py-2.5 px-3 whitespace-nowrap">
+                                  {val ? (
+                                    <div className="inline-flex items-center gap-1.5">
+                                      <span className="text-slate-600 font-sans text-xs max-w-[110px] truncate">
+                                        {previewWords}{words.length > 3 ? '...' : ''}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() => setViewingLongField({ label: field.label, value: val })}
+                                        className="p-1 rounded-md text-slate-500 hover:text-cyan-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                                        title={`View full ${field.label}`}
+                                      >
+                                        <Eye size={14} />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <span className="text-slate-400 font-normal italic">—</span>
+                                  )}
+                                </td>
+                              )
+                            }
+
+                            return (
+                              <td
+                                key={field.id}
+                                className={`py-2.5 px-3 max-w-[160px] truncate ${
+                                  field.id === 'name'
+                                    ? 'font-bold text-slate-900 font-sans'
+                                    : field.type === 'email'
+                                    ? 'text-cyan-800 font-semibold'
+                                    : 'text-slate-700 font-medium'
+                                }`}
+                                title={val || ''}
+                              >
+                                {val ? val : <span className="text-slate-400 font-normal italic">—</span>}
+                              </td>
+                            )
+                          })}
+                          <td className="py-2.5 px-3 text-slate-600 font-sans text-xs whitespace-nowrap">
+                            {p.caption ? (
+                              <div className="inline-flex items-center gap-1.5">
+                                <span className="max-w-[110px] truncate">
+                                  {p.caption.trim().split(/\s+/).slice(0, 3).join(' ')}
+                                  {p.caption.trim().split(/\s+/).length > 3 ? '...' : ''}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setViewingLongField({ label: 'Caption / Note', value: p.caption || '' })}
+                                  className="p-1 rounded-md text-slate-500 hover:text-cyan-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                                  title="View full caption"
+                                >
+                                  <Eye size={14} />
+                                </button>
+                              </div>
+                            ) : (
+                              <span className="text-slate-300">—</span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 text-right">
                             <button
                               onClick={() => handleDeleteParticipant(p.id)}
                               className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
@@ -3885,11 +5211,108 @@ export default function AdminPage() {
                             </button>
                           </td>
                         </tr>
-                      ))}
+                        )
+                      })}
                   </tbody>
                 </table>
               </div>
-            )}
+              )
+            })()}
+          </div>
+        </div>
+      )}
+
+      {/* FULL REGISTRATION SUBMISSION MODAL */}
+      {viewingParticipant && selectedEventForParticipants && (
+        <div
+          className="fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+          onClick={() => setViewingParticipant(null)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-slate-200 max-w-lg w-full p-6 shadow-2xl relative my-8"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setViewingParticipant(null)}
+              className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+            >
+              <X size={20} />
+            </button>
+            <h3 className="text-lg font-headline font-bold text-[#0e1e2e] mb-1">
+              Full Registration Submission
+            </h3>
+            <p className="text-xs font-mono text-slate-500 mb-4">
+              ID: <span className="text-slate-800 font-semibold">{viewingParticipant.id}</span>
+              {' · '}
+              {viewingParticipant.registered_at
+                ? new Date(viewingParticipant.registered_at).toLocaleString()
+                : 'N/A'}
+            </p>
+            <div className="space-y-3 text-xs">
+              {(selectedEventForParticipants.registration_fields &&
+              selectedEventForParticipants.registration_fields.length > 0
+                ? selectedEventForParticipants.registration_fields
+                : cloneDefaultRegistrationFields()
+              ).map((field) => {
+                const val =
+                  viewingParticipant.custom_fields?.[field.id] ??
+                  (field.id === 'name'
+                    ? viewingParticipant.name
+                    : field.id === 'degree'
+                    ? viewingParticipant.degree
+                    : field.id === 'email'
+                    ? viewingParticipant.email
+                    : '')
+                return (
+                  <div key={field.id} className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                    <div className="text-[10px] font-mono uppercase text-slate-500 font-bold mb-1">
+                      {field.label}
+                    </div>
+                    <div className="text-slate-900 whitespace-pre-wrap break-words">
+                      {val || <span className="text-slate-400 italic">Not provided</span>}
+                    </div>
+                  </div>
+                )
+              })}
+              {viewingParticipant.caption && (
+                <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3">
+                  <div className="text-[10px] font-mono uppercase text-amber-800 font-bold mb-1">
+                    Caption / Note
+                  </div>
+                  <div className="text-slate-900 whitespace-pre-wrap break-words">
+                    {viewingParticipant.caption}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* LONG FIELD CONTENT MODAL */}
+      {viewingLongField && (
+        <div
+          className="fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+          onClick={() => setViewingLongField(null)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 shadow-2xl relative my-8"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setViewingLongField(null)}
+              className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+            >
+              <X size={20} />
+            </button>
+            <h3 className="text-base font-headline font-bold text-[#0e1e2e] mb-3">
+              {viewingLongField.label}
+            </h3>
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm text-slate-800 whitespace-pre-wrap break-words max-h-80 overflow-y-auto">
+              {viewingLongField.value}
+            </div>
           </div>
         </div>
       )}

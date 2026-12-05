@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { calculateEventStatus } from '@/utils/algiersTime';
 import { isAdminRequest } from '@/utils/adminAuth';
+import { getEventRegistrationFields, sanitizeRegistrationFields } from '@/utils/registrationForm';
 
 interface EventItem {
   title: string;
@@ -74,6 +75,8 @@ export async function GET(
       status,
       images,
       registration_enabled: Boolean(event.registration_enabled),
+      max_seats: event.max_seats !== undefined ? Math.max(1, Number(event.max_seats) || 60) : 60,
+      registration_fields: getEventRegistrationFields(event),
       registered_participant_count: (event.registered_participants || []).length,
     });
   } catch (error) {
@@ -117,6 +120,16 @@ export async function PUT(
       folder: body.folder !== undefined ? body.folder : current.folder,
       status: body.status !== undefined ? body.status : current.status,
       registration_enabled: body.registration_enabled !== undefined ? Boolean(body.registration_enabled) : (current.registration_enabled || false),
+      max_seats:
+        body.max_seats !== undefined && body.max_seats !== ''
+          ? Math.max(1, Math.floor(Number(body.max_seats)) || 60)
+          : current.max_seats !== undefined
+          ? current.max_seats
+          : 60,
+      registration_fields:
+        body.registration_fields !== undefined
+          ? sanitizeRegistrationFields(body.registration_fields)
+          : current.registration_fields,
       registered_participants: current.registered_participants || [],
     };
 

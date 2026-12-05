@@ -332,7 +332,7 @@ export default function JoinPage() {
             {/* Email */}
             <div>
               <label className="block text-xs font-mono uppercase tracking-wider text-slate-700 font-semibold mb-1.5">
-                University or Personal E-mail *
+                E-mail *
               </label>
               <div className="relative">
                 <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">

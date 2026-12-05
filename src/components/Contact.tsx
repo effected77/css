@@ -215,7 +215,7 @@ export default function Contact() {
                       value={formData.email}
                       onChange={handleChange}
                       required
-                      placeholder={t('contact.email_placeholder', 'Your Academic or Personal Email')}
+                      placeholder={t('contact.email_placeholder', 'Your E-mail Address')}
                       disabled={formStatus === 'submitting'}
                       className="w-full px-4 py-3 rounded-xl sm:rounded-2xl bg-white border border-slate-200 text-ink-heading placeholder:text-slate-400 focus:border-accent-dark focus:outline-none focus:ring-2 focus:ring-accent/20 transition-all text-sm shadow-xs"
                     />

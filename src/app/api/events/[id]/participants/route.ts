@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
 import { isAdminRequest } from '@/utils/adminAuth';
+import { getEventRegistrationFields } from '@/utils/registrationForm';
 
 // GET participants for a specific event (Admin view)
 export async function GET(
@@ -32,6 +33,7 @@ export async function GET(
       eventTitle: event.title,
       date: event.date,
       registration_enabled: Boolean(event.registration_enabled),
+      registration_fields: getEventRegistrationFields(event),
       participants: event.registered_participants || [],
     });
   } catch (error) {
@@ -63,29 +65,80 @@ export async function POST(
 
     const event = eventsData.events[eventIndex];
     const body = await request.json();
-    const { name, degree, email, caption } = body;
+    const fields = getEventRegistrationFields(event);
+    const rawValues: Record<string, unknown> =
+      body && typeof body.values === 'object' && body.values !== null
+        ? body.values
+        : body;
 
-    if (!name || typeof name !== 'string' || !name.trim()) {
-      return NextResponse.json({ error: 'Participant name is required' }, { status: 400 });
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const cleanedValues: Record<string, string> = {};
+    let primaryEmail = '';
+
+    for (const field of fields) {
+      const raw = rawValues[field.id];
+      const val = typeof raw === 'string' ? raw.trim() : '';
+
+      if (field.type === 'email' && val.length > 0 && !emailRegex.test(val)) {
+        return NextResponse.json(
+          { error: `Please enter a valid email address for "${field.label}" or leave it empty` },
+          { status: 400 }
+        );
+      }
+
+      const normalized = field.type === 'email' ? val.toLowerCase() : val;
+      cleanedValues[field.id] = normalized;
+      if (field.type === 'email' && !primaryEmail && normalized) {
+        primaryEmail = normalized;
+      }
     }
 
-    if (!degree || typeof degree !== 'string' || !degree.trim()) {
-      return NextResponse.json({ error: 'Academic degree / level is required' }, { status: 400 });
+    // Also pick up legacy top-level email if not matched by a field
+    if (!primaryEmail && typeof body.email === 'string' && body.email.trim()) {
+      const legacyEmail = body.email.trim().toLowerCase();
+      if (!emailRegex.test(legacyEmail)) {
+        return NextResponse.json(
+          { error: 'Please enter a valid email address or leave it empty' },
+          { status: 400 }
+        );
+      }
+      primaryEmail = legacyEmail;
     }
 
-    const rawEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
-    if (rawEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
-      return NextResponse.json({ error: 'Please enter a valid email address or leave it empty' }, { status: 400 });
+    const cleanCaption = typeof body.caption === 'string' ? body.caption.trim().slice(0, 300) : '';
+
+    // All fields are optional for Admin, EXCEPT submitting an empty object on all fields
+    const hasAnyValue =
+      Object.values(cleanedValues).some((v) => v.length > 0) ||
+      (typeof body.name === 'string' && body.name.trim().length > 0) ||
+      (typeof body.degree === 'string' && body.degree.trim().length > 0) ||
+      primaryEmail.length > 0 ||
+      cleanCaption.length > 0;
+
+    if (!hasAnyValue) {
+      return NextResponse.json(
+        { error: 'Please fill in at least one field before adding an attendee.' },
+        { status: 400 }
+      );
     }
 
-    const cleanCaption = typeof caption === 'string' ? caption.trim().slice(0, 300) : '';
+    const resolvedName =
+      cleanedValues.name ||
+      (typeof body.name === 'string' ? body.name.trim() : '') ||
+      cleanedValues[fields.find((f) => f.type === 'text')?.id || ''] ||
+      '';
+    const resolvedDegree =
+      cleanedValues.degree ||
+      (typeof body.degree === 'string' ? body.degree.trim() : '') ||
+      '';
 
     const newParticipant = {
       id: `part_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-      name: name.trim(),
-      degree: degree.trim(),
-      email: rawEmail,
+      name: resolvedName,
+      degree: resolvedDegree,
+      email: primaryEmail,
       caption: cleanCaption,
+      custom_fields: cleanedValues,
       registered_at: new Date().toISOString(),
     };
 

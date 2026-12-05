@@ -76,6 +76,34 @@ export async function PUT(
         ? 'executive'
         : 'normal';
 
+    const previousPoints = Number.isFinite(Number(current.points)) ? Math.round(Number(current.points)) : 0;
+    const resolvedPoints =
+      body.points !== undefined && body.points !== '' && Number.isFinite(Number(body.points))
+        ? Math.round(Number(body.points))
+        : previousPoints;
+
+    const existingHistory = Array.isArray(current.point_history) ? current.point_history : [];
+    const updatedHistory =
+      resolvedPoints !== previousPoints
+        ? [
+            {
+              id: `ph_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              previous_points: previousPoints,
+              new_points: resolvedPoints,
+              delta: resolvedPoints - previousPoints,
+              changed_at: new Date().toISOString(),
+            },
+            ...existingHistory,
+          ].slice(0, 100)
+        : existingHistory;
+
+    const resolvedNotes =
+      body.notes !== undefined
+        ? String(body.notes).trim().slice(0, 1000)
+        : typeof current.notes === 'string'
+        ? current.notes
+        : '';
+
     const updatedMember = {
       ...current,
       name: body.name !== undefined ? body.name : current.name,
@@ -85,6 +113,9 @@ export async function PUT(
       description: body.description !== undefined ? body.description : current.description,
       image: body.image !== undefined ? body.image : current.image,
       board: resolvedBoard,
+      points: resolvedPoints,
+      notes: resolvedNotes,
+      point_history: updatedHistory,
     };
 
     members[index] = updatedMember;
