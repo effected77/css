@@ -20,6 +20,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { useParams } from 'next/navigation'
 import { RegistrationField, DEFAULT_REGISTRATION_FIELDS, isEmailLabel, isEmailRegistrationField } from '@/utils/registrationForm'
 import { QrCodeWithLogo, QrCodeModal } from '@/components/QrCodeWithLogo'
+import TurnstileWidget from '@/components/TurnstileWidget'
 
 interface EventDetail {
   id: string
@@ -37,6 +38,7 @@ interface EventDetail {
   registration_fields?: RegistrationField[]
   anti_spam_mode?: 'cookie_ip' | 'university_email_otp' | 'none'
   otp_domains?: string[]
+  turnstile_enabled?: boolean
   existing_registration?: any
 }
 
@@ -49,6 +51,8 @@ export default function EventRegisterPage() {
 
   const [formValues, setFormValues] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
+  const [captchaToken, setCaptchaToken] = useState('')
+  const [captchaResetKey, setCaptchaResetKey] = useState(0)
   const [errorMsg, setErrorMsg] = useState('')
   const [registeredData, setRegisteredData] = useState<any | null>(null)
   const [registrationAlreadyExists, setRegistrationAlreadyExists] = useState(false)
@@ -134,6 +138,7 @@ export default function EventRegisterPage() {
   const firstEmailFieldId = emailField?.id
   const otpEmail = verificationEmail.trim().toLowerCase()
   const emailOtpEnabled = event?.anti_spam_mode === 'university_email_otp'
+  const turnstileEnabled = event?.turnstile_enabled !== false
   const codeSentForCurrentEmail = Boolean(otpEmail && otpSentFor === otpEmail)
   const otpDomains = event?.otp_domains?.length ? event.otp_domains : ['@stu.univ-saida.dz', '@gmail.com']
   const allowedEmailServices = otpDomains.join(', ')
@@ -174,6 +179,10 @@ export default function EventRegisterPage() {
 
   const handleSendOtp = async () => {
     setErrorMsg('')
+    if (turnstileEnabled && !captchaToken) {
+      setErrorMsg('Complete the security check before requesting a verification code.')
+      return
+    }
     if (!otpEmail || !isAllowedOtpEmail(otpEmail)) {
       setErrorMsg(`Use an e-mail address from one of the allowed services: ${allowedEmailServices}.`)
       return
@@ -184,7 +193,10 @@ export default function EventRegisterPage() {
       const res = await fetch(`/api/events/${params.id}/register/otp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: otpEmail }),
+        body: JSON.stringify({
+          email: otpEmail,
+          ...(turnstileEnabled ? { turnstileToken: captchaToken } : {}),
+        }),
       })
       const data = await res.json()
       if (data.code === 'OTP_RESEND_COOLDOWN' && Number(data.retry_after_seconds) > 0) {
@@ -206,6 +218,8 @@ export default function EventRegisterPage() {
       setErrorMsg('Could not reach the e-mail verification service. Please try again.')
     } finally {
       setSendingOtp(false)
+      setCaptchaToken('')
+      setCaptchaResetKey((current) => current + 1)
     }
   }
 
@@ -256,6 +270,10 @@ export default function EventRegisterPage() {
       setErrorMsg('Verify your e-mail before continuing.')
       return
     }
+    if (turnstileEnabled && !captchaToken) {
+      setErrorMsg('Complete the security check before submitting your registration.')
+      return
+    }
     setSubmitting(true)
 
     try {
@@ -265,6 +283,7 @@ export default function EventRegisterPage() {
         body: JSON.stringify({
           values: formValues,
           ...(emailOtpEnabled ? { verified_email: verifiedEmail } : {}),
+          ...(turnstileEnabled ? { turnstileToken: captchaToken } : {}),
         }),
       })
       const data = await res.json()
@@ -288,6 +307,8 @@ export default function EventRegisterPage() {
       setErrorMsg('Network or server error. Please try again.')
     } finally {
       setSubmitting(false)
+      setCaptchaToken('')
+      setCaptchaResetKey((current) => current + 1)
     }
   }
 
@@ -599,10 +620,21 @@ export default function EventRegisterPage() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3">
+                    {turnstileEnabled && (
+                      <div className="w-full rounded-xl border border-slate-200 bg-white p-3">
+                        <p className="mb-2 text-xs font-mono text-slate-600">Complete the security check to send the verification code.</p>
+                        <TurnstileWidget
+                          siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ''}
+                          action="event_otp"
+                          resetKey={captchaResetKey}
+                          onToken={setCaptchaToken}
+                        />
+                      </div>
+                    )}
                     <button
                       type="button"
                       onClick={handleSendOtp}
-                      disabled={sendingOtp || !otpEmail || (codeSentForCurrentEmail && resendCountdown > 0)}
+                      disabled={sendingOtp || (turnstileEnabled && !captchaToken) || !otpEmail || (codeSentForCurrentEmail && resendCountdown > 0)}
                       className="rounded-lg bg-slate-900 px-4 py-2.5 text-white text-xs font-mono font-bold hover:bg-slate-800 disabled:opacity-50"
                     >
                       {sendingOtp
@@ -884,9 +916,20 @@ export default function EventRegisterPage() {
 
                   {/* Submission Notice & Button */}
                   <div className="pt-3">
+                    {turnstileEnabled && (
+                      <div className="mb-3 rounded-xl border border-slate-200 bg-white p-3">
+                        <p className="mb-2 text-xs font-mono text-slate-600">Complete the security check to submit your registration.</p>
+                        <TurnstileWidget
+                          siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ''}
+                          action="event_register"
+                          resetKey={captchaResetKey}
+                          onToken={setCaptchaToken}
+                        />
+                      </div>
+                    )}
                     <button
                       type="submit"
-                      disabled={submitting}
+                      disabled={submitting || (turnstileEnabled && !captchaToken)}
                       className="w-full py-3 px-5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-mono text-xs font-bold uppercase tracking-wider transition-all shadow-sm hover:shadow flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                     >
                       {submitting ? (

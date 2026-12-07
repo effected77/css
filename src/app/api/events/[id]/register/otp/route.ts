@@ -11,6 +11,7 @@ import {
   formatAllowedOtpDomains,
 } from '@/utils/antiSpam';
 import { isSmtpConfigured, sendSmtpMail } from '@/utils/smtp';
+import { verifyTurnstileToken } from '@/utils/turnstile';
 
 export const dynamic = 'force-dynamic';
 
@@ -140,6 +141,16 @@ export async function POST(
         ),
         retry_after_seconds: retryAfterSeconds,
       });
+    }
+
+    if (settings.turnstile_enabled) {
+      const captcha = await verifyTurnstileToken(body.turnstileToken, 'event_otp');
+      if (!captcha.configured) {
+        return NextResponse.json({ error: 'Bot protection is not configured on this server.' }, { status: 503 });
+      }
+      if (!captcha.valid) {
+        return NextResponse.json({ error: 'Complete the security check and try again.' }, { status: 400 });
+      }
     }
 
     if (resendRecord && now < resendRecord.resend_available_at) {

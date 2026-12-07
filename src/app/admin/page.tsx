@@ -198,6 +198,7 @@ export default function AdminPage() {
   // ─── Anti-Spam Registration state ─────────────────────────────
   const [antiSpamSettings, setAntiSpamSettings] = useState({
     enabled: true,
+    turnstile_enabled: true,
     mode: 'cookie_ip' as 'cookie_ip' | 'university_email_otp',
     otp_domains: ['@stu.univ-saida.dz', '@gmail.com'],
     otp_ip_hourly_limit: 30,
@@ -3510,6 +3511,15 @@ export default function AdminPage() {
                                   <div className="flex items-center gap-1">
                                     <button
                                       type="button"
+                                      onClick={() => setSelectedApplicant(a)}
+                                      className="p-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-cyan-800 transition-colors cursor-pointer"
+                                      title="View application"
+                                      aria-label={`View ${a.full_name}'s application`}
+                                    >
+                                      <Eye size={17} weight="bold" />
+                                    </button>
+                                    <button
+                                      type="button"
                                       onClick={() => beginAcceptApplication(a)}
                                       className="p-2 rounded-lg text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer"
                                       title="Accept and set up member"
@@ -3532,10 +3542,21 @@ export default function AdminPage() {
                                     </button>
                                   </div>
                                 ) : (
-                                  <span className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] font-bold uppercase ${a.status === 'accepted' ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-700'}`}>
-                                    {a.status === 'accepted' ? <CheckCircle size={13} weight="fill" /> : <X size={13} weight="bold" />}
-                                    {a.status === 'accepted' ? 'Accepted' : 'Declined'}
-                                  </span>
+                                  <div className="flex items-center gap-2">
+                                    <span className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] font-bold uppercase ${a.status === 'accepted' ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-700'}`}>
+                                      {a.status === 'accepted' ? <CheckCircle size={13} weight="fill" /> : <X size={13} weight="bold" />}
+                                      {a.status === 'accepted' ? 'Accepted' : 'Declined'}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedApplicant(a)}
+                                      className="p-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-cyan-800 transition-colors cursor-pointer"
+                                      title="View application"
+                                      aria-label={`View ${a.full_name}'s application`}
+                                    >
+                                      <Eye size={16} weight="bold" />
+                                    </button>
+                                  </div>
                                 )}
                               </td>
                               <td className="py-3 px-4 text-slate-400 font-semibold">{idx + 1}</td>
@@ -3607,6 +3628,29 @@ export default function AdminPage() {
                         className="sr-only peer"
                       />
                       <div className="w-12 h-6 bg-slate-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:right-[26px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600 relative"></div>
+                    </label>
+                  </div>
+
+                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                      <h3 className="text-sm font-headline font-bold text-[#0e1e2e]">Cloudflare Turnstile CAPTCHA</h3>
+                      <p className="text-xs font-mono text-slate-500 mt-1">
+                        Require a Cloudflare security check for club applications, event registrations, and e-mail code requests.
+                      </p>
+                    </div>
+                    <label className="relative inline-flex items-center gap-3 cursor-pointer shrink-0">
+                      <span className={`text-xs font-mono font-bold ${antiSpamSettings.turnstile_enabled ? 'text-emerald-700' : 'text-slate-500'}`}>
+                        {antiSpamSettings.turnstile_enabled ? 'ENABLED' : 'DISABLED'}
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={antiSpamSettings.turnstile_enabled}
+                        onChange={(e) =>
+                          setAntiSpamSettings((prev) => ({ ...prev, turnstile_enabled: e.target.checked }))
+                        }
+                        className="sr-only peer"
+                      />
+                      <div className="w-12 h-6 bg-slate-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:right-[26px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-600 relative"></div>
                     </label>
                   </div>
 

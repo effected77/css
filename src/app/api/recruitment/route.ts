@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getRecruitmentData, saveRecruitmentData, RecruitmentApplication } from '@/utils/recruitmentStorage';
 import { isAdminRequest } from '@/utils/adminAuth';
+import { getAntiSpamSettings } from '@/utils/antiSpam';
+import { verifyTurnstileToken } from '@/utils/turnstile';
 
 export async function GET(request: Request) {
   const data = getRecruitmentData();
@@ -12,6 +14,7 @@ export async function GET(request: Request) {
   if (!isAdmin) {
     return NextResponse.json({
       is_open: data.is_open,
+      turnstile_enabled: getAntiSpamSettings().turnstile_enabled,
     });
   }
 
@@ -32,6 +35,15 @@ export async function POST(request: Request) {
 
     const body = await request.json();
     const { full_name, degree, email, phone, bio, interests, motivation, portfolio } = body;
+    if (getAntiSpamSettings().turnstile_enabled) {
+      const captcha = await verifyTurnstileToken(body.turnstileToken, 'join');
+      if (!captcha.configured) {
+        return NextResponse.json({ error: 'Bot protection is not configured on this server.' }, { status: 503 });
+      }
+      if (!captcha.valid) {
+        return NextResponse.json({ error: 'Complete the security check and try again.' }, { status: 400 });
+      }
+    }
 
     if (!full_name || !full_name.trim()) {
       return NextResponse.json({ error: 'Full name is required' }, { status: 400 });

@@ -5,6 +5,7 @@ export type AntiSpamMode = 'cookie_ip' | 'university_email_otp';
 
 export interface AntiSpamSettings {
   enabled: boolean;
+  turnstile_enabled: boolean;
   mode: AntiSpamMode;
   otp_domains: string[]; // Allowed e-mail service suffixes for OTP verification
   otp_ip_hourly_limit: number;
@@ -71,6 +72,7 @@ interface AntiSpamStore {
 
 export const DEFAULT_ANTI_SPAM_SETTINGS: AntiSpamSettings = {
   enabled: true,
+  turnstile_enabled: true,
   mode: 'cookie_ip',
   otp_domains: ['@stu.univ-saida.dz', '@gmail.com'],
   otp_ip_hourly_limit: 30,
@@ -163,6 +165,9 @@ export function getAntiSpamSettings(): AntiSpamSettings {
       raw.mode === 'university_email_otp' ? 'university_email_otp' : 'cookie_ip';
     return {
       enabled: raw.enabled !== undefined ? Boolean(raw.enabled) : true,
+      turnstile_enabled: raw.turnstile_enabled !== undefined
+        ? Boolean(raw.turnstile_enabled)
+        : DEFAULT_ANTI_SPAM_SETTINGS.turnstile_enabled,
       mode,
       otp_domains: normalizeOtpDomains(raw.otp_domains, DEFAULT_ANTI_SPAM_SETTINGS.otp_domains, raw.otp_domain),
       otp_ip_hourly_limit: Math.max(1, Math.min(500, Math.floor(Number(raw.otp_ip_hourly_limit) || DEFAULT_ANTI_SPAM_SETTINGS.otp_ip_hourly_limit))),
@@ -196,6 +201,9 @@ export function saveAntiSpamSettings(input: Partial<AntiSpamSettings>): AntiSpam
 
   const next: AntiSpamSettings = {
     enabled: input.enabled !== undefined ? Boolean(input.enabled) : current.enabled,
+    turnstile_enabled: input.turnstile_enabled !== undefined
+      ? Boolean(input.turnstile_enabled)
+      : current.turnstile_enabled,
     mode,
     otp_domains: normalizeOtpDomains(input.otp_domains, current.otp_domains, (input as Partial<AntiSpamSettings> & { otp_domain?: unknown }).otp_domain),
     otp_ip_hourly_limit: Math.max(1, Math.min(500, Math.floor(Number(input.otp_ip_hourly_limit) || current.otp_ip_hourly_limit))),

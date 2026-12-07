@@ -23,6 +23,7 @@ import {
   Article,
 } from '@phosphor-icons/react'
 import FacebookIcon from '@/components/icons/FacebookIcon'
+import TurnstileWidget from '@/components/TurnstileWidget'
 import { useLanguage } from '@/context/LanguageContext'
 
 const TECH_TRACKS = [
@@ -40,6 +41,7 @@ export default function JoinPage() {
 
   const [loadingStatus, setLoadingStatus] = useState(true)
   const [isOpen, setIsOpen] = useState(true)
+  const [captchaEnabled, setCaptchaEnabled] = useState(true)
 
   const [formData, setFormData] = useState({
     fullName: '',
@@ -55,12 +57,15 @@ export default function JoinPage() {
   const [submitting, setSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
+  const [captchaToken, setCaptchaToken] = useState('')
+  const [captchaResetKey, setCaptchaResetKey] = useState(0)
 
   useEffect(() => {
     fetch('/api/recruitment')
       .then((res) => res.json())
       .then((data) => {
         setIsOpen(Boolean(data.is_open))
+        setCaptchaEnabled(data.turnstile_enabled !== false)
       })
       .catch(() => {
         setIsOpen(true)
@@ -84,6 +89,10 @@ export default function JoinPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMessage('')
+    if (captchaEnabled && !captchaToken) {
+      setErrorMessage('Complete the security check before submitting your application.')
+      return
+    }
     setSubmitting(true)
 
     try {
@@ -99,6 +108,7 @@ export default function JoinPage() {
           interests: formData.selectedTracks.join(', '),
           motivation: formData.motivation,
           portfolio: formData.portfolio,
+          ...(captchaEnabled ? { turnstileToken: captchaToken } : {}),
         }),
       })
 
@@ -112,6 +122,8 @@ export default function JoinPage() {
       setErrorMessage((err as Error).message || 'Something went wrong. Please check your network and try again.')
     } finally {
       setSubmitting(false)
+      setCaptchaToken('')
+      setCaptchaResetKey((current) => current + 1)
     }
   }
 
@@ -456,6 +468,18 @@ export default function JoinPage() {
           </div>
         </div>
 
+        {captchaEnabled && (
+          <div className="border-t border-slate-100 pt-5 space-y-2">
+            <p className="text-xs text-slate-600 font-mono">Complete the security check to send your application.</p>
+            <TurnstileWidget
+              siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ''}
+              action="join"
+              resetKey={captchaResetKey}
+              onToken={setCaptchaToken}
+            />
+          </div>
+        )}
+
         {/* Submit Button */}
         <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p className="text-xs text-slate-500 font-mono">
@@ -464,7 +488,7 @@ export default function JoinPage() {
 
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || (captchaEnabled && !captchaToken)}
             className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-[#0e1e2e] hover:bg-cyan-700 text-white font-mono text-xs sm:text-sm font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-md active:scale-98 disabled:opacity-50 cursor-pointer"
           >
             {submitting ? (
