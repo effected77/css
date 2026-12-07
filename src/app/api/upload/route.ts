@@ -21,7 +21,10 @@ const EVENT_MEDIA_EXTENSIONS: Record<string, string> = {
 };
 const MEMBER_IMAGE_FILE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
 const EVENT_MEDIA_FILE_EXTENSIONS = new Set([
-  ...MEMBER_IMAGE_FILE_EXTENSIONS,
+  '.jpg',
+  '.jpeg',
+  '.png',
+  '.webp',
   '.mp4',
   '.webm',
   '.mov',
