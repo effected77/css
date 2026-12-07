@@ -348,7 +348,7 @@ export default function EventRegisterPage() {
     <div className="min-h-screen bg-[#f8fafc] py-10 px-4 sm:px-6 lg:px-8 selection:bg-cyan-500 selection:text-white">
       <div className="max-w-2xl mx-auto">
         {/* Top Institutional Header */}
-        <div className="flex items-center justify-between mb-8 pb-4 border-b border-slate-200/80">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-8 pb-4 border-b border-slate-200/80">
           <Link
             href="/"
             className="inline-flex items-center gap-2 text-xs font-mono font-bold text-slate-600 hover:text-cyan-700 transition-colors"
@@ -357,8 +357,8 @@ export default function EventRegisterPage() {
             <span>{t('register.back_link')}</span>
           </Link>
 
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 relative rounded-xl overflow-hidden">
+          <div className="flex items-center gap-2.5 self-end sm:self-auto">
+            <div className="hidden sm:block w-9 h-9 relative rounded-xl overflow-hidden">
               <Image src={logo} alt="CSSC Logo" width={36} height={36} className="object-contain rounded-xl" />
             </div>
             <span className="font-headline font-black text-slate-900 tracking-tight text-lg">

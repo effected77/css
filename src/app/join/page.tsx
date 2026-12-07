@@ -2,8 +2,6 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
-import logo from '@/assets/logo.png'
 import {
   User,
   GraduationCap,
@@ -44,7 +42,8 @@ export default function JoinPage() {
   const [captchaEnabled, setCaptchaEnabled] = useState(true)
 
   const [formData, setFormData] = useState({
-    fullName: '',
+    firstName: '',
+    secondName: '',
     degree: '',
     email: '',
     phone: '',
@@ -100,7 +99,7 @@ export default function JoinPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          full_name: formData.fullName,
+          full_name: [formData.firstName.trim(), formData.secondName.trim()].filter(Boolean).join(' '),
           degree: formData.degree,
           email: formData.email,
           phone: formData.phone,
@@ -225,7 +224,7 @@ export default function JoinPage() {
               Application Received
             </span>
             <h1 className="font-headline font-black text-2xl sm:text-3xl text-[#0e1e2e]">
-              Welcome to the Process, {formData.fullName}!
+              Welcome to the Process, {[formData.firstName, formData.secondName].filter(Boolean).join(' ')}!
             </h1>
             <p className="text-sm text-slate-600 leading-relaxed max-w-md mx-auto">
               Your registration application has been successfully submitted to the CSSC Board. We will review your profile and contact you via email regarding orientation and team onboarding!
@@ -261,15 +260,11 @@ export default function JoinPage() {
       <div className="text-center mb-10 sm:mb-12">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-xs font-mono text-cyan-700 hover:text-cyan-800 transition-colors mb-4 font-semibold"
+          className="flex w-fit items-center gap-1.5 text-xs font-mono text-cyan-700 hover:text-cyan-800 transition-colors mb-4 font-semibold mx-auto"
         >
           <ArrowLeft size={14} />
           <span>Back to Club Website</span>
         </Link>
-
-        <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#0e1e2e] p-2.5 mb-4 shadow-lg border border-cyan-400/30">
-          <Image src={logo} alt="CSSC Logo" width={48} height={48} className="object-contain" />
-        </div>
 
         <span className="text-[11px] font-mono uppercase tracking-widest text-cyan-700 font-bold block mb-1">
           University of Saida Dr. Moulay Tahar · Faculty of MIT
@@ -301,10 +296,10 @@ export default function JoinPage() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            {/* Full Name */}
+            {/* First Name */}
             <div>
               <label className="block text-xs font-mono uppercase tracking-wider text-slate-700 font-semibold mb-1.5">
-                Full Name *
+                First Name *
               </label>
               <div className="relative">
                 <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
@@ -313,12 +308,35 @@ export default function JoinPage() {
                 <input
                   type="text"
                   required
-                  value={formData.fullName}
-                  onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                  placeholder="e.g. Yassine KADRI"
+                  autoComplete="given-name"
+                  value={formData.firstName}
+                  onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
+                  placeholder="e.g. Belkbir"
                   className="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-sm focus:outline-none focus:border-cyan-600 focus:bg-white transition-colors"
                 />
               </div>
+            </div>
+
+            {/* Second Name */}
+            <div>
+              <label className="block text-xs font-mono uppercase tracking-wider text-slate-700 font-semibold mb-1.5">
+                Second Name *
+              </label>
+              <div className="relative">
+                <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                  <User size={16} />
+                </span>
+                <input
+                  type="text"
+                  required
+                  autoComplete="additional-name"
+                  value={formData.secondName}
+                  onChange={(e) => setFormData({ ...formData, secondName: e.target.value })}
+                  placeholder="e.g. Djillali"
+                  className="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-sm focus:outline-none focus:border-cyan-600 focus:bg-white transition-colors"
+                />
+              </div>
+              <p className="mt-1 text-[10px] font-mono text-slate-500">Accepted members appear as Second Name FIRST NAME, for example: Djillali BELKBIR.</p>
             </div>
 
             {/* Academic Level / Branch */}

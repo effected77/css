@@ -731,11 +731,15 @@ export default function AdminPage() {
       .filter(([, value]) => Boolean(value?.trim()))
       .map(([label, value]) => `${label}: ${value}`)
       .join('\n')
+    const [firstName = '', ...secondNameParts] = applicant.full_name.trim().split(/\s+/).filter(Boolean)
+    const acceptedMemberName = secondNameParts.length > 0
+      ? `${secondNameParts.join(' ')} ${firstName.toUpperCase()}`
+      : firstName.toUpperCase()
 
     setRecruitmentApplicantToAccept(applicant)
     setEditingMember(null)
     setMemberForm({
-      name: applicant.full_name,
+      name: acceptedMemberName,
       email: applicant.email,
       position: 'CSS Member',
       description: '',
@@ -4836,25 +4840,28 @@ export default function AdminPage() {
 
       {/* MEMBER MODAL (ADD / EDIT) */}
       {showMemberModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl border border-slate-200 max-w-lg w-full p-6 shadow-2xl relative my-8">
-            <button
-              onClick={() => {
-                setShowMemberModal(false)
-                setRecruitmentApplicantToAccept(null)
-              }}
-              className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
-            >
-              <X size={20} />
-            </button>
-
-            <h2 className="text-lg font-headline font-bold text-[#0e1e2e] mb-4">
-              {editingMember
-                ? 'Edit Member Information'
-                : recruitmentApplicantToAccept
-                  ? 'Set Up New Member'
-                  : 'Add New Member to Team'}
-            </h2>
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-start justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl border border-slate-200 max-w-lg w-full p-5 sm:p-6 shadow-2xl relative my-auto max-h-[calc(100dvh-1.5rem)] overflow-y-auto">
+            <div className="sticky top-0 z-10 -mx-5 sm:-mx-6 -mt-5 sm:-mt-6 mb-4 flex items-center justify-between gap-3 border-b border-slate-100 bg-white/95 px-5 sm:px-6 pt-5 sm:pt-6 pb-3 backdrop-blur">
+              <h2 className="text-lg font-headline font-bold text-[#0e1e2e]">
+                {editingMember
+                  ? 'Edit Member Information'
+                  : recruitmentApplicantToAccept
+                    ? 'Set Up New Member'
+                    : 'Add New Member to Team'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMemberModal(false)
+                  setRecruitmentApplicantToAccept(null)
+                }}
+                className="shrink-0 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                aria-label="Close member setup"
+              >
+                <X size={20} />
+              </button>
+            </div>
 
             {recruitmentApplicantToAccept && (
               <div className="mb-4 p-3 rounded-xl bg-cyan-50 border border-cyan-200 text-sm text-cyan-950">
