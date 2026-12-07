@@ -6,6 +6,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { CalendarBlank, MapPin, ArrowRight, Sparkle, Clock, Ticket, QrCode } from '@phosphor-icons/react'
 import { useLanguage } from '@/context/LanguageContext'
 import { isDateUnspecified, isDateTbd } from '@/utils/algiersTime'
+import { isVideoMedia } from '@/utils/media'
 import { QrCodeModal } from '@/components/QrCodeWithLogo'
 
 interface EventItem {
@@ -152,9 +153,9 @@ export default function UpcomingEvent() {
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-0">
                   {/* Media Asset Left */}
                   <div className="lg:col-span-5 relative bg-slate-100 min-h-[260px] lg:min-h-full flex items-center justify-center overflow-hidden border-b lg:border-b-0 lg:border-r border-divider">
-                    {currentEvent.images && currentEvent.images.length > 0 ? (
+                    {currentEvent.images?.some((media) => !isVideoMedia(media)) ? (
                       <img
-                        src={currentEvent.images[0]}
+                        src={currentEvent.images.find((media) => !isVideoMedia(media))}
                         alt={currentEvent.title}
                         className="w-full h-full object-cover min-h-[280px]"
                         loading="lazy"

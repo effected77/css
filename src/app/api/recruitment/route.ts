@@ -59,6 +59,7 @@ export async function POST(request: Request) {
       motivation: (motivation || '').trim(),
       portfolio: (portfolio || '').trim(),
       created_at: new Date().toISOString(),
+      status: 'pending',
     };
 
     data.applications.unshift(newApp);
@@ -100,6 +101,43 @@ export async function PUT(request: Request) {
   }
 }
 
+// Save an applicant decision without removing the application from the log.
+export async function PATCH(request: Request) {
+  if (!isAdminRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  try {
+    const body = await request.json();
+    const id = typeof body.id === 'string' ? body.id : '';
+    const status = body.status;
+    const memberId = Number(body.member_id);
+
+    if (!id || (status !== 'accepted' && status !== 'declined')) {
+      return NextResponse.json({ error: 'A valid application ID and decision are required.' }, { status: 400 });
+    }
+    if (status === 'accepted' && (!Number.isInteger(memberId) || memberId < 1)) {
+      return NextResponse.json({ error: 'Set up the member before accepting this application.' }, { status: 400 });
+    }
+
+    const data = getRecruitmentData();
+    const application = data.applications.find((item) => item.id === id);
+    if (!application) return NextResponse.json({ error: 'Application not found.' }, { status: 404 });
+
+    application.status = status;
+    application.reviewed_at = new Date().toISOString();
+    if (status === 'accepted') application.member_id = memberId;
+    else delete application.member_id;
+
+    if (!saveRecruitmentData(data)) {
+      return NextResponse.json({ error: 'Could not save the recruitment decision.' }, { status: 500 });
+    }
+    return NextResponse.json({ success: true, application });
+  } catch (err) {
+    return NextResponse.json(
+      { error: (err as Error).message || 'Failed to save recruitment decision.' },
+      { status: 500 }
+    );
+  }
+}
+
 // Admin delete an application
 export async function DELETE(request: Request) {
   if (!isAdminRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -112,6 +150,14 @@ export async function DELETE(request: Request) {
     }
 
     const data = getRecruitmentData();
+    const target = data.applications.find((application) => application.id === id);
+    if (!target) return NextResponse.json({ error: 'Application not found' }, { status: 404 });
+    if (target.status === 'accepted' || target.status === 'declined') {
+      return NextResponse.json(
+        { error: 'Reviewed applications stay in the recruitment decision history.' },
+        { status: 409 }
+      );
+    }
     const initLen = data.applications.length;
     data.applications = data.applications.filter((a) => a.id !== id);
 

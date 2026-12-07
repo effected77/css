@@ -12,6 +12,9 @@ export interface RecruitmentApplication {
   motivation?: string;
   portfolio?: string;
   created_at: string;
+  status?: 'pending' | 'accepted' | 'declined';
+  reviewed_at?: string;
+  member_id?: number;
 }
 
 export interface RecruitmentSettings {

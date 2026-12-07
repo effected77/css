@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { Resend } from 'resend';
 import fs from 'fs';
 import path from 'path';
+import { isSmtpConfigured, sendSmtpMail } from '@/utils/smtp';
 
 const resendApiKey = process.env.RESEND_API_KEY;
 const resend = resendApiKey ? new Resend(resendApiKey) : null;
@@ -131,20 +132,32 @@ export async function POST(request: Request) {
     existingMessages.unshift(newMessage);
     saveStoredMessages(existingMessages);
 
-    // Also attempt sending via Resend if possible, but don't fail user if email service encounters issues
+    // Prefer the configured university SMTP relay, then use Resend as a fallback.
     let emailResult = null;
     try {
-      if (resend) {
+      if (isSmtpConfigured()) {
+        try {
+          emailResult = await sendSmtpMail({
+            to: 'computersciencesc16@gmail.com',
+            subject: `New contact form submission from ${name.trim()}`,
+            replyTo: email.trim(),
+            text: `Name: ${name.trim()}\nEmail: ${email.trim()}\n\nMessage:\n${message.trim()}\n`,
+          });
+        } catch (smtpErr) {
+          console.warn('SMTP delivery failed:', (smtpErr as Error).message);
+        }
+      }
+      if (!emailResult && resend) {
         emailResult = await resend.emails.send({
           from: 'CSSC Contact <onboarding@resend.dev>',
           to: ['computersciencesc16@gmail.com'],
-          subject: `New contact form submission from ${name}`,
-          replyTo: email,
-          text: `Name: ${name}\nEmail: ${email}\n\nMessage:\n${message}\n`,
+          subject: `New contact form submission from ${name.trim()}`,
+          replyTo: email.trim(),
+          text: `Name: ${name.trim()}\nEmail: ${email.trim()}\n\nMessage:\n${message.trim()}\n`,
         });
       }
     } catch (emailErr) {
-      console.warn('Resend email delivery skipped or encountered an error:', (emailErr as Error).message);
+      console.warn('Email delivery skipped or encountered an error:', (emailErr as Error).message);
     }
 
     return NextResponse.json({
