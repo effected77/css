@@ -4,6 +4,7 @@ import path from 'path';
 import { calculateEventStatus } from '@/utils/algiersTime';
 import { isAdminRequest } from '@/utils/adminAuth';
 import { getEventRegistrationFields, sanitizeRegistrationFields } from '@/utils/registrationForm';
+import { listEventMedia } from '@/utils/eventMedia';
 
 interface EventItem {
   title: string;
@@ -44,13 +45,10 @@ export async function GET(
       try {
         const folderPath = path.join(assetsDir, folder);
         if (fs.existsSync(folderPath)) {
-          const files = fs.readdirSync(folderPath);
-          images = files
-            .filter(file => /\.(jpg|jpeg|png|webp)$/i.test(file))
-            .map(file => `/assets/${folder}/${file}`);
+          images = listEventMedia(folderPath).map(file => `/assets/${folder}/${file}`);
         }
       } catch (error) {
-        console.error('Error reading event images:', error);
+        console.error('Error reading event archive media:', error);
       }
     }
 
