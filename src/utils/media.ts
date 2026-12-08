@@ -1,4 +1,4 @@
-const VIDEO_EXTENSIONS = new Set(['.mp4', '.webm', '.mov', '.ogv'])
+const VIDEO_EXTENSIONS = new Set(['.mp4', '.m4v', '.webm', '.mov', '.ogv'])
 const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp'])
 
 export function getMediaExtension(source: string): string {

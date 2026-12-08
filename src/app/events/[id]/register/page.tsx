@@ -143,6 +143,13 @@ export default function EventRegisterPage() {
   const otpDomains = event?.otp_domains?.length ? event.otp_domains : ['@stu.univ-saida.dz', '@gmail.com']
   const allowedEmailServices = otpDomains.join(', ')
   const isAllowedOtpEmail = (email: string) => otpDomains.some((domain) => email.endsWith(domain.toLowerCase()))
+  const otpSessionEmailKey = `cssc-event-registration-verified-email:${params.id}`
+
+  useEffect(() => {
+    if (!emailOtpEnabled) return
+    const savedEmail = window.sessionStorage.getItem(otpSessionEmailKey)
+    if (savedEmail) setVerificationEmail(savedEmail)
+  }, [emailOtpEnabled, otpSessionEmailKey])
 
   useEffect(() => {
     if (!emailOtpEnabled || !otpEmail || !isAllowedOtpEmail(otpEmail)) return
@@ -162,7 +169,10 @@ export default function EventRegisterPage() {
           if (data.code_sent) setOtpSentFor(otpEmail)
           if (data.verified) {
             setVerifiedEmail(otpEmail)
+            window.sessionStorage.setItem(otpSessionEmailKey, otpEmail)
             if (emailField) setFormValues((prev) => ({ ...prev, [emailField.id]: otpEmail }))
+          } else {
+            window.sessionStorage.removeItem(otpSessionEmailKey)
           }
           setResendAvailableAt(retryAfter > 0 ? Date.now() + retryAfter * 1000 : 0)
         }
@@ -175,16 +185,17 @@ export default function EventRegisterPage() {
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [emailField?.id, emailOtpEnabled, event?.otp_domains, otpEmail, params.id])
+  }, [emailField?.id, emailOtpEnabled, event?.otp_domains, otpEmail, otpSessionEmailKey, params.id])
 
   const handleSendOtp = async () => {
     setErrorMsg('')
-    if (turnstileEnabled && !captchaToken) {
-      setErrorMsg('Complete the security check before requesting a verification code.')
+    const captchaNeededForThisRequest = turnstileEnabled && !codeSentForCurrentEmail
+    if (captchaNeededForThisRequest && !captchaToken) {
+      setErrorMsg(t('event_otp.captcha_required'))
       return
     }
     if (!otpEmail || !isAllowedOtpEmail(otpEmail)) {
-      setErrorMsg(`Use an e-mail address from one of the allowed services: ${allowedEmailServices}.`)
+      setErrorMsg(t('event_otp.allowed_email_error').replace('{services}', allowedEmailServices))
       return
     }
 
@@ -195,7 +206,7 @@ export default function EventRegisterPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: otpEmail,
-          ...(turnstileEnabled ? { turnstileToken: captchaToken } : {}),
+          ...(captchaNeededForThisRequest ? { turnstileToken: captchaToken } : {}),
         }),
       })
       const data = await res.json()
@@ -207,7 +218,9 @@ export default function EventRegisterPage() {
         return
       }
       if (!res.ok || !data.success) {
-        setErrorMsg(data.error || 'Could not send the verification code.')
+        setErrorMsg(data.code === 'INVALID_ALLOWED_EMAIL'
+          ? t('event_otp.allowed_email_error').replace('{services}', allowedEmailServices)
+          : data.error || t('event_otp.send_error'))
         return
       }
       setOtpSentFor(otpEmail)
@@ -215,7 +228,7 @@ export default function EventRegisterPage() {
       setResendAvailableAt(Date.now() + Math.max(1, Number(data.resend_after_seconds) || 30) * 1000)
       setErrorMsg('')
     } catch {
-      setErrorMsg('Could not reach the e-mail verification service. Please try again.')
+      setErrorMsg(t('event_otp.service_error'))
     } finally {
       setSendingOtp(false)
       setCaptchaToken('')
@@ -226,11 +239,11 @@ export default function EventRegisterPage() {
   const handleVerifyOtp = async () => {
     setErrorMsg('')
     if (!otpEmail || !isAllowedOtpEmail(otpEmail)) {
-      setErrorMsg(`Use an e-mail address from one of the allowed services: ${allowedEmailServices}.`)
+      setErrorMsg(t('event_otp.allowed_email_error').replace('{services}', allowedEmailServices))
       return
     }
     if (otpSentFor !== otpEmail || !/^\d{6}$/.test(otpCode)) {
-      setErrorMsg('Enter the 6-digit code sent to your e-mail first.')
+      setErrorMsg(t('event_otp.code_required'))
       return
     }
 
@@ -243,21 +256,25 @@ export default function EventRegisterPage() {
       })
       const data = await res.json()
       if (!res.ok || !data.success) {
-        setErrorMsg(data.error || 'Could not verify this e-mail.')
+        setErrorMsg(data.code === 'INVALID_ALLOWED_EMAIL'
+          ? t('event_otp.allowed_email_error').replace('{services}', allowedEmailServices)
+          : data.error || t('event_otp.verify_error'))
         return
       }
       if (data.participant) {
+        window.sessionStorage.removeItem(otpSessionEmailKey)
         setRegisteredData({ ...data.participant, already_registered: true })
         setRegistrationAlreadyExists(false)
         return
       }
 
       setVerifiedEmail(otpEmail)
+      window.sessionStorage.setItem(otpSessionEmailKey, otpEmail)
       if (emailField) setFormValues((prev) => ({ ...prev, [emailField.id]: otpEmail }))
       setOtpCode('')
       setErrorMsg('')
     } catch {
-      setErrorMsg('Network or server error. Please try again.')
+      setErrorMsg(t('event_otp.network_error'))
     } finally {
       setSubmitting(false)
     }
@@ -267,11 +284,11 @@ export default function EventRegisterPage() {
     e.preventDefault()
     setErrorMsg('')
     if (emailOtpEnabled && (!verifiedEmail || verifiedEmail !== otpEmail)) {
-      setErrorMsg('Verify your e-mail before continuing.')
+      setErrorMsg(t('event_otp.verify_before_continue'))
       return
     }
-    if (turnstileEnabled && !captchaToken) {
-      setErrorMsg('Complete the security check before submitting your registration.')
+    if (turnstileEnabled && !emailOtpEnabled && !captchaToken) {
+      setErrorMsg(t('event_otp.captcha_submit'))
       return
     }
     setSubmitting(true)
@@ -289,9 +306,11 @@ export default function EventRegisterPage() {
       const data = await res.json()
 
       if (res.ok && data.success && data.participant) {
+        if (emailOtpEnabled) window.sessionStorage.removeItem(otpSessionEmailKey)
         setRegistrationAlreadyExists(false)
         setRegisteredData({ ...data.participant, already_registered: Boolean(data.already_registered) })
       } else if (res.ok && data.already_registered) {
+        if (emailOtpEnabled) window.sessionStorage.removeItem(otpSessionEmailKey)
         setRegistrationAlreadyExists(true)
       } else {
         if (data.code === 'PLACES_FULL') {
@@ -299,12 +318,16 @@ export default function EventRegisterPage() {
           setErrorMsg(t('register.places_full_desc', 'All available seats for this event have been filled.'))
         } else if (data.code === 'IP_LIMIT' || data.code === 'GLOBAL_IP_LIMIT') {
           setErrorMsg(t('register.ip_limit_error', data.error))
+        } else if (data.code === 'OTP_REQUIRED') {
+          setVerifiedEmail('')
+          window.sessionStorage.removeItem(otpSessionEmailKey)
+          setErrorMsg(t('event_otp.verify_before_continue'))
         } else {
           setErrorMsg(data.error || 'Failed to submit registration. Please check your information.')
         }
       }
     } catch {
-      setErrorMsg('Network or server error. Please try again.')
+      setErrorMsg(t('event_otp.network_error'))
     } finally {
       setSubmitting(false)
       setCaptchaToken('')
@@ -585,8 +608,8 @@ export default function EventRegisterPage() {
                         <EnvelopeSimple size={20} />
                       </div>
                       <div>
-                        <h2 className="text-base font-headline font-bold text-slate-900">Step 1 of 2: Verify your e-mail</h2>
-                        <p className="mt-1 text-xs font-mono text-slate-600">Verify your e-mail first, then complete the event registration form.</p>
+                        <h2 className="text-base font-headline font-bold text-slate-900">{t('event_otp.step1_title')}</h2>
+                        <p className="mt-1 text-xs font-mono text-slate-600">{t('event_otp.step1_desc')}</p>
                       </div>
                     </div>
                   </div>
@@ -599,7 +622,7 @@ export default function EventRegisterPage() {
                   )}
 
                   <div>
-                    <label htmlFor="registration-verification-email" className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1.5">E-mail address *</label>
+                    <label htmlFor="registration-verification-email" className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1.5">{t('event_otp.email_label')}</label>
                     <input
                       id="registration-verification-email"
                       type="email"
@@ -607,22 +630,29 @@ export default function EventRegisterPage() {
                       autoComplete="email"
                       value={verificationEmail}
                       onChange={(e) => {
-                        setVerificationEmail(e.target.value)
+                        const nextEmail = e.target.value
+                        setVerificationEmail(nextEmail)
+                        if (nextEmail.trim().toLowerCase() !== verifiedEmail) {
+                          setVerifiedEmail('')
+                          window.sessionStorage.removeItem(otpSessionEmailKey)
+                        }
                         setOtpSentFor('')
                         setOtpCode('')
+                        setCaptchaToken('')
+                        setCaptchaResetKey((current) => current + 1)
                         setResendAvailableAt(0)
                         setErrorMsg('')
                       }}
-                      placeholder="you@example.com"
+                      placeholder={t('event_otp.email_placeholder')}
                       className="w-full px-3.5 py-3 border border-slate-300 rounded-xl text-sm font-mono focus:outline-none focus:border-cyan-500 bg-white"
                     />
-                    <p className="mt-1 text-[11px] font-mono text-slate-500">Allowed e-mail services: {allowedEmailServices}.</p>
+                    <p className="mt-1 text-[11px] font-mono text-slate-500">{t('event_otp.allowed_services').replace('{services}', allowedEmailServices)}</p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3">
-                    {turnstileEnabled && (
+                    {turnstileEnabled && !codeSentForCurrentEmail && (
                       <div className="w-full rounded-xl border border-slate-200 bg-white p-3">
-                        <p className="mb-2 text-xs font-mono text-slate-600">Complete the security check to send the verification code.</p>
+                        <p className="mb-2 text-xs font-mono text-slate-600">{t('event_otp.captcha_send')}</p>
                         <TurnstileWidget
                           siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ''}
                           action="event_otp"
@@ -634,24 +664,24 @@ export default function EventRegisterPage() {
                     <button
                       type="button"
                       onClick={handleSendOtp}
-                      disabled={sendingOtp || (turnstileEnabled && !captchaToken) || !otpEmail || (codeSentForCurrentEmail && resendCountdown > 0)}
+                      disabled={sendingOtp || (turnstileEnabled && !codeSentForCurrentEmail && !captchaToken) || !otpEmail || (codeSentForCurrentEmail && resendCountdown > 0)}
                       className="rounded-lg bg-slate-900 px-4 py-2.5 text-white text-xs font-mono font-bold hover:bg-slate-800 disabled:opacity-50"
                     >
                       {sendingOtp
-                        ? 'Sending code…'
+                        ? t('event_otp.sending_code')
                         : codeSentForCurrentEmail && resendCountdown > 0
-                          ? `Resend in ${Math.floor(resendCountdown / 60)}:${String(resendCountdown % 60).padStart(2, '0')}`
+                          ? t('event_otp.resend_in').replace('{time}', `${Math.floor(resendCountdown / 60)}:${String(resendCountdown % 60).padStart(2, '0')}`)
                           : codeSentForCurrentEmail
-                            ? 'Resend verification code'
-                            : 'Send verification code'}
+                            ? t('event_otp.resend_code')
+                            : t('event_otp.send_code')}
                     </button>
-                    {codeSentForCurrentEmail && <span className="text-xs text-emerald-700 font-mono">Check your inbox or spam. The code expires in 10 minutes.</span>}
+                    {codeSentForCurrentEmail && <span className="text-xs text-emerald-700 font-mono">{t('event_otp.code_sent')}</span>}
                   </div>
 
                   {codeSentForCurrentEmail && (
                     <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
                       <div>
-                        <label htmlFor="registration-otp-code" className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1.5">E-mail verification code *</label>
+                        <label htmlFor="registration-otp-code" className="block text-xs font-mono uppercase text-slate-700 font-semibold mb-1.5">{t('event_otp.code_label')}</label>
                         <input
                           id="registration-otp-code"
                           type="text"
@@ -662,7 +692,7 @@ export default function EventRegisterPage() {
                           required
                           value={otpCode}
                           onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                          placeholder="6-digit code"
+                          placeholder={t('event_otp.code_placeholder')}
                           className="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-mono tracking-[0.3em] focus:outline-none focus:border-cyan-500 bg-white"
                         />
                       </div>
@@ -672,7 +702,7 @@ export default function EventRegisterPage() {
                         disabled={submitting || otpCode.length !== 6}
                         className="w-full rounded-lg bg-cyan-700 px-4 py-2.5 text-white text-xs font-mono font-bold hover:bg-cyan-800 disabled:opacity-50"
                       >
-                        {submitting ? 'Verifying…' : 'Verify e-mail and continue'}
+                        {submitting ? t('event_otp.verifying') : t('event_otp.verify_continue')}
                       </button>
                     </div>
                   )}
@@ -682,7 +712,7 @@ export default function EventRegisterPage() {
                   <div className="border-b border-slate-100 pb-3 flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h2 className="text-lg font-headline font-bold text-slate-900">
-                        {emailOtpEnabled ? 'Step 2 of 2: Complete your registration' : t('register.title')}
+                        {emailOtpEnabled ? t('event_otp.step2_title') : t('register.title')}
                       </h2>
                       <p className="text-xs text-slate-500 font-mono">
                         {t('register.subtitle')}
@@ -699,20 +729,23 @@ export default function EventRegisterPage() {
 
                   {emailOtpEnabled && (
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
-                      <p className="text-xs font-mono text-emerald-800">Verified e-mail: <strong>{verifiedEmail}</strong></p>
+                      <p className="text-xs font-mono text-emerald-800">{t('event_otp.verified_email').replace('{email}', verifiedEmail)}</p>
                       <button
                         type="button"
                         onClick={() => {
                           setVerifiedEmail('')
                           setVerificationEmail('')
+                          window.sessionStorage.removeItem(otpSessionEmailKey)
                           setOtpSentFor('')
                           setOtpCode('')
+                          setCaptchaToken('')
+                          setCaptchaResetKey((current) => current + 1)
                           setResendAvailableAt(0)
                           setErrorMsg('')
                         }}
                         className="text-xs font-mono font-bold text-cyan-800 hover:underline"
                       >
-                        Change e-mail
+                        {t('event_otp.change_email')}
                       </button>
                     </div>
                   )}
@@ -916,9 +949,9 @@ export default function EventRegisterPage() {
 
                   {/* Submission Notice & Button */}
                   <div className="pt-3">
-                    {turnstileEnabled && (
+                    {turnstileEnabled && !emailOtpEnabled && (
                       <div className="mb-3 rounded-xl border border-slate-200 bg-white p-3">
-                        <p className="mb-2 text-xs font-mono text-slate-600">Complete the security check to submit your registration.</p>
+                        <p className="mb-2 text-xs font-mono text-slate-600">{t('event_otp.captcha_submit')}</p>
                         <TurnstileWidget
                           siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ''}
                           action="event_register"
@@ -929,7 +962,7 @@ export default function EventRegisterPage() {
                     )}
                     <button
                       type="submit"
-                      disabled={submitting || (turnstileEnabled && !captchaToken)}
+                      disabled={submitting || (turnstileEnabled && !emailOtpEnabled && !captchaToken)}
                       className="w-full py-3 px-5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-mono text-xs font-bold uppercase tracking-wider transition-all shadow-sm hover:shadow flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                     >
                       {submitting ? (

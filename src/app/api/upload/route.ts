@@ -18,6 +18,7 @@ const EVENT_MEDIA_EXTENSIONS: Record<string, string> = {
   'video/webm': '.webm',
   'video/quicktime': '.mov',
   'video/ogg': '.ogv',
+  'video/x-m4v': '.m4v',
 };
 const MEMBER_IMAGE_FILE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
 const EVENT_MEDIA_FILE_EXTENSIONS = new Set([
@@ -29,6 +30,7 @@ const EVENT_MEDIA_FILE_EXTENSIONS = new Set([
   '.webm',
   '.mov',
   '.ogv',
+  '.m4v',
 ]);
 
 export async function POST(request: Request) {
@@ -36,7 +38,7 @@ export async function POST(request: Request) {
   try {
     const requestSize = Number(request.headers.get('content-length'));
     if (Number.isFinite(requestSize) && requestSize > MAX_EVENT_MEDIA_BYTES + 1024 * 1024) {
-      return NextResponse.json({ error: 'Event videos must be 100 MB or smaller' }, { status: 413 });
+      return NextResponse.json({ error: 'Archive photos and videos must be 100 MB or smaller' }, { status: 413 });
     }
 
     const formData = await request.formData();
@@ -66,7 +68,7 @@ export async function POST(request: Request) {
       path.extname(file.name).toLowerCase();
     if (!allowedExtensions.has(extension)) {
       return NextResponse.json(
-        { error: isMemberUpload ? 'Upload a JPEG, PNG, or WebP image' : 'Upload a JPEG, PNG, WebP, MP4, WebM, MOV, or OGV file' },
+        { error: isMemberUpload ? 'Upload a JPEG, PNG, or WebP image' : 'Upload a JPEG, PNG, WebP, MP4, M4V, WebM, MOV, or OGV file' },
         { status: 415 }
       );
     }

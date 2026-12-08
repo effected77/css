@@ -143,7 +143,8 @@ export async function POST(
       });
     }
 
-    if (settings.turnstile_enabled) {
+    const needsTurnstile = !existingOtp || now >= existingOtp.expires_at;
+    if (settings.turnstile_enabled && needsTurnstile) {
       const captcha = await verifyTurnstileToken(body.turnstileToken, 'event_otp');
       if (!captcha.configured) {
         return NextResponse.json({ error: 'Bot protection is not configured on this server.' }, { status: 503 });

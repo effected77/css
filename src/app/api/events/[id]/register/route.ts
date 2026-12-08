@@ -226,7 +226,7 @@ export async function POST(
     }
 
     const body = await request.json();
-    if (settings.turnstile_enabled) {
+    if (settings.turnstile_enabled && !emailOtpEnabled) {
       const captcha = await verifyTurnstileToken(body.turnstileToken, 'event_register');
       if (!captcha.configured) {
         return NextResponse.json({ error: 'Bot protection is not configured on this server.' }, { status: 503 });

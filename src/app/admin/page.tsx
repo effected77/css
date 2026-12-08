@@ -1047,10 +1047,14 @@ export default function AdminPage() {
         `${(eventForm.title || 'event').toLowerCase().replace(/[^a-z0-9]+/g, '_')}_${eventForm.date || Date.now()}`
 
       const uploadedUrls: string[] = []
-      const failedFiles: string[] = []
+      const failedFiles: Array<{ name: string; reason: string }> = []
 
       // Upload one at a time in the FileList order returned by the Windows picker.
       for (const file of selectedFiles) {
+        if (file.size > 100 * 1024 * 1024) {
+          failedFiles.push({ name: file.name, reason: 'Photos and videos must be 100 MB or smaller.' })
+          continue
+        }
         try {
           const fd = new FormData()
           fd.append('file', file)
@@ -1062,13 +1066,26 @@ export default function AdminPage() {
           if (res.ok && data?.success && data?.url) {
             uploadedUrls.push(data.url)
           } else {
-            failedFiles.push(file.name)
+            const reason = typeof data?.error === 'string'
+              ? data.error
+              : res.status === 413
+                ? 'The file is too large for the server upload limit (100 MB).'
+                : res.status === 401
+                  ? 'Your admin session expired. Sign in again and retry.'
+                  : `The server rejected this file (HTTP ${res.status}).`
+            failedFiles.push({ name: file.name, reason })
           }
-        } catch {
-          failedFiles.push(file.name)
+        } catch (error) {
+          failedFiles.push({
+            name: file.name,
+            reason: error instanceof Error ? error.message : 'Network or server upload error.',
+          })
         }
       }
 
+      const failureSummary = failedFiles.length > 0
+        ? ` ${failedFiles.length} failed: ${failedFiles[0].name} — ${failedFiles[0].reason}`
+        : ''
       if (uploadedUrls.length > 0) {
         setEventForm((prev) => ({ ...prev, folder: folderName }))
         setCurrentEventImages((prev) => [...prev, ...uploadedUrls])
@@ -1078,12 +1095,12 @@ export default function AdminPage() {
           )
         }
         showNotification(
-          `${uploadedUrls.length} of ${selectedFiles.length} media file${selectedFiles.length === 1 ? '' : 's'} uploaded in selection order${failedFiles.length ? `; ${failedFiles.length} failed` : ''}.`,
+          `${uploadedUrls.length} of ${selectedFiles.length} media file${selectedFiles.length === 1 ? '' : 's'} uploaded in selection order.${failureSummary}`,
           failedFiles.length ? 'error' : undefined
         )
         fetchData()
       } else {
-        showNotification('Failed to upload the selected archive media', 'error')
+        showNotification(failedFiles[0] ? `Could not upload ${failedFiles[0].name}: ${failedFiles[0].reason}` : 'No archive media was uploaded. Try MP4, M4V, WebM, MOV, or OGV files up to 100 MB.', 'error')
       }
     } catch {
       showNotification('Error uploading archive media', 'error')
@@ -4689,6 +4706,7 @@ export default function AdminPage() {
                         ? `${currentEventImages.length} media item${currentEventImages.length === 1 ? '' : 's'} in this event archive`
                         : 'No photos or videos uploaded for this workshop yet'}
                     </p>
+                    <p className="text-[10px] text-slate-400">Photos: JPEG, PNG, WebP. Videos: MP4, M4V, WebM, MOV, OGV (100 MB max each).</p>
                   </div>
 
                   <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-white text-xs font-mono font-medium cursor-pointer transition-colors shadow-xs">
@@ -4696,7 +4714,7 @@ export default function AdminPage() {
                     <span>{uploadingEventImg ? 'Uploading...' : 'Upload Photos & Videos'}</span>
                     <input
                       type="file"
-                      accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime,video/ogg,.jpg,.jpeg,.png,.webp,.mp4,.webm,.mov,.ogv"
+                      accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime,video/ogg,video/x-m4v,.jpg,.jpeg,.png,.webp,.mp4,.m4v,.webm,.mov,.ogv"
                       multiple
                       onChange={handleEventImageUpload}
                       className="hidden"
