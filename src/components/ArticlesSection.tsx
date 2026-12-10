@@ -62,6 +62,9 @@ export default function ArticlesSection() {
         <h2 className="text-3xl sm:text-4xl font-bold font-headline text-ink-heading">
           {t('articles.title')}
         </h2>
+        <p className="text-sm sm:text-base text-ink-body mt-2 max-w-2xl mx-auto">
+          {t('articles.subtitle')}
+        </p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

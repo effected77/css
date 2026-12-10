@@ -12,13 +12,19 @@ import { isAdminRequest } from '@/utils/adminAuth';
 export const dynamic = 'force-dynamic';
 
 export async function GET(
-  request: Request,
+  _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
   const article = getArticleById(id);
-  if (!article || (article.is_visible === false && !isAdminRequest(request))) {
+  if (!article) {
     return NextResponse.json({ error: 'Article not found' }, { status: 404 });
+  }
+  if (article.is_visible === false) {
+    return NextResponse.json(
+      { error: 'This article is currently not available', unavailable: true },
+      { status: 403 }
+    );
   }
   return NextResponse.json(article, {
     headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' },

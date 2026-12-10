@@ -295,10 +295,14 @@ export default function QuizPage() {
     }
   }
 
-  // Initial fetch + polling only needed for live quizzes (or when standard quiz is closed/waiting for updates)
+  // Initial fetch + polling
   useEffect(() => {
     fetchSession()
-    if (session?.quiz_mode === 'standard') return
+    if (session?.quiz_mode === 'standard') {
+      if (session?.state !== 'waiting') return
+      const waitTimer = setInterval(fetchSession, 2000)
+      return () => clearInterval(waitTimer)
+    }
     const pollIntervalMs =
       session?.state === 'waiting' || session?.phaseData?.phase === 'starting' ? 500 : 1000
     const timer = setInterval(fetchSession, pollIntervalMs)
@@ -703,6 +707,55 @@ export default function QuizPage() {
   // STANDARD SOLO QUIZ MODE
   // =========================================================================
   if (session.quiz_mode === 'standard') {
+    if (session.state === 'waiting') {
+      return (
+        <div dir={isRTL ? 'rtl' : 'ltr'} className="flex-1 flex flex-col items-center justify-center p-6 text-center max-w-md mx-auto">
+          <div className="mb-6">
+            <LanguageSwitcherPill />
+          </div>
+          <div className="w-16 h-16 rounded-2xl bg-amber-950/60 border border-amber-800 text-amber-400 flex items-center justify-center mb-4">
+            <Hourglass size={36} />
+          </div>
+          <h2 className="text-2xl font-headline font-black text-white">{session.title}</h2>
+          <span className="inline-block px-3 py-1 mt-2 rounded-full text-xs font-mono uppercase bg-amber-950 text-amber-300 border border-amber-800">
+            {t('quiz.not_started_title')}
+          </span>
+          <p className="text-sm text-slate-400 mt-4 leading-relaxed">{t('quiz.not_started_desc')}</p>
+          <Link
+            href="/"
+            className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-400 font-mono text-xs uppercase font-bold transition-colors"
+          >
+            <ArrowLeft size={16} />
+            <span>{t('quiz.back_home')}</span>
+          </Link>
+        </div>
+      )
+    }
+
+    if ((session.state === 'finished' || session.state === 'winners') && soloPhase !== 'results') {
+      return (
+        <div dir={isRTL ? 'rtl' : 'ltr'} className="flex-1 flex flex-col items-center justify-center p-6 text-center max-w-md mx-auto">
+          <div className="mb-6">
+            <LanguageSwitcherPill />
+          </div>
+          <div className="w-16 h-16 rounded-2xl bg-slate-900 border border-slate-700 text-slate-400 flex items-center justify-center mb-4">
+            <CheckCircle size={36} />
+          </div>
+          <h2 className="text-2xl font-headline font-black text-white">{session.title}</h2>
+          <span className="inline-block px-3 py-1 mt-2 rounded-full text-xs font-mono uppercase bg-slate-800 text-slate-300 border border-slate-700">
+            {t('quiz.completed_title')}
+          </span>
+          <Link
+            href="/"
+            className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-400 font-mono text-xs uppercase font-bold transition-colors"
+          >
+            <ArrowLeft size={16} />
+            <span>{t('quiz.back_home')}</span>
+          </Link>
+        </div>
+      )
+    }
+
     if (soloPhase === 'intro') {
       return (
         <div dir={isRTL ? 'rtl' : 'ltr'} className="flex-1 flex flex-col items-center justify-center p-4 sm:p-6">

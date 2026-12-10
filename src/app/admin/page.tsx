@@ -3510,7 +3510,7 @@ export default function AdminPage() {
                                     CONCLUDED · Ready to reveal winners
                                   </span>
                                 )}
-                                {state === 'winners' && (
+                                {quiz.quiz_mode !== 'standard' && state === 'winners' && (
                                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-yellow-50 text-yellow-800 border border-yellow-200">
                                     <Trophy size={12} weight="fill" className="text-yellow-600" />
                                     WINNERS REVEALED
@@ -3701,21 +3701,64 @@ export default function AdminPage() {
                               <div className="flex flex-col gap-2 shrink-0 min-w-[210px]">
                                 {/* Session state control buttons */}
                                 {quiz.quiz_mode === 'standard' ? (
-                                  state === 'closed' ? (
-                                    <button
-                                      onClick={() => handleQuizSessionControl(quiz, 'open_registration')}
-                                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold font-mono transition-colors shadow-xs cursor-pointer"
-                                    >
-                                      <CheckCircle size={15} weight="bold" /> Reopen Solo Quiz
-                                    </button>
-                                  ) : (
-                                    <button
-                                      onClick={() => handleQuizSessionControl(quiz, 'close')}
-                                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold font-mono transition-colors shadow-xs cursor-pointer"
-                                    >
-                                      <LockKey size={15} weight="bold" /> Conclude &amp; Close Quiz
-                                    </button>
-                                  )
+                                  <>
+                                    {state === 'closed' && (
+                                      <button
+                                        onClick={() => handleQuizSessionControl(quiz, 'open_registration')}
+                                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold font-mono transition-colors shadow-xs cursor-pointer"
+                                      >
+                                        <CheckCircle size={15} weight="bold" /> Reopen (Waiting)
+                                      </button>
+                                    )}
+                                    {state === 'waiting' && (
+                                      <>
+                                        <button
+                                          onClick={() => handleQuizSessionControl(quiz, 'start')}
+                                          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold font-mono transition-colors shadow-xs cursor-pointer"
+                                        >
+                                          <Lightning size={15} weight="fill" /> Start Quiz
+                                        </button>
+                                        <button
+                                          onClick={() => handleQuizSessionControl(quiz, 'close')}
+                                          className="w-full inline-flex items-center justify-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-mono transition-colors cursor-pointer"
+                                        >
+                                          Close Quiz
+                                        </button>
+                                      </>
+                                    )}
+                                    {state === 'started' && (
+                                      <>
+                                        <button
+                                          onClick={() => handleQuizSessionControl(quiz, 'finish')}
+                                          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold font-mono transition-colors shadow-xs cursor-pointer"
+                                        >
+                                          <X size={15} weight="bold" /> Conclude Quiz
+                                        </button>
+                                        <button
+                                          onClick={() => handleQuizSessionControl(quiz, 'reset')}
+                                          className="w-full inline-flex items-center justify-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-mono transition-colors cursor-pointer"
+                                        >
+                                          Reset Quiz
+                                        </button>
+                                      </>
+                                    )}
+                                    {(state === 'finished' || state === 'winners') && (
+                                      <>
+                                        <button
+                                          onClick={() => handleQuizSessionControl(quiz, 'reset')}
+                                          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold font-mono transition-colors shadow-xs cursor-pointer"
+                                        >
+                                          <ClockCounterClockwise size={15} weight="bold" /> Reset Quiz
+                                        </button>
+                                        <button
+                                          onClick={() => handleQuizSessionControl(quiz, 'close')}
+                                          className="w-full inline-flex items-center justify-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-mono transition-colors cursor-pointer"
+                                        >
+                                          Close Quiz
+                                        </button>
+                                      </>
+                                    )}
+                                  </>
                                 ) : (
                                   <>
                                     {state === 'closed' && (
@@ -3772,7 +3815,7 @@ export default function AdminPage() {
                                   </>
                                 )}
 
-                                {state === 'winners' && (
+                                {quiz.quiz_mode !== 'standard' && state === 'winners' && (
                                   <button
                                     onClick={() => handleQuizSessionControl(quiz, 'reset')}
                                     className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold font-mono transition-colors shadow-xs cursor-pointer"
