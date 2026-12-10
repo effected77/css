@@ -10,6 +10,8 @@ import {
   isAllowedOtpEmail,
   formatAllowedOtpDomains,
 } from '@/utils/antiSpam';
+import { isSmtpConfigured, sendSmtpMail } from '@/utils/smtp';
+import { verifyTurnstileToken } from '@/utils/turnstile';
 
 export const dynamic = 'force-dynamic';
 
@@ -141,6 +143,17 @@ export async function POST(
       });
     }
 
+    const needsTurnstile = !existingOtp || now >= existingOtp.expires_at;
+    if (settings.turnstile_enabled && needsTurnstile) {
+      const captcha = await verifyTurnstileToken(body.turnstileToken, 'event_otp');
+      if (!captcha.configured) {
+        return NextResponse.json({ error: 'Bot protection is not configured on this server.' }, { status: 503 });
+      }
+      if (!captcha.valid) {
+        return NextResponse.json({ error: 'Complete the security check and try again.' }, { status: 400 });
+      }
+    }
+
     if (resendRecord && now < resendRecord.resend_available_at) {
       const retryAfterSeconds = Math.ceil((resendRecord.resend_available_at - now) / 1000);
       return NextResponse.json(
@@ -159,11 +172,9 @@ export async function POST(
       );
     }
 
-    const brevoApiKey = process.env.BREVO_API_KEY;
-    const senderEmail = process.env.BREVO_SENDER_EMAIL;
-    if (!brevoApiKey || !senderEmail) {
+    if (!isSmtpConfigured()) {
       return NextResponse.json(
-        { error: 'Brevo email is not configured. Set BREVO_API_KEY and BREVO_SENDER_EMAIL on the server.' },
+        { error: 'SMTP e-mail is not configured. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, and SMTP_FROM on the server.' },
         { status: 500 }
       );
     }
@@ -171,22 +182,13 @@ export async function POST(
     const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
     const salt = crypto.randomBytes(16).toString('hex');
     const codeHash = crypto.createHash('sha256').update(`${salt}:${code}`).digest('hex');
-    const senderName = process.env.BREVO_SENDER_NAME || 'CSSC Club';
     const safeEventTitle = escapeHtml(String(event.title || 'event'));
-
-    const sendRes = await fetch('https://api.brevo.com/v3/smtp/email', {
-      method: 'POST',
-      headers: {
-        accept: 'application/json',
-        'api-key': brevoApiKey,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        sender: { name: senderName, email: senderEmail },
-        to: [{ email: rawEmail }],
+    try {
+      await sendSmtpMail({
+        to: rawEmail,
         subject: `Your CSSC Verification Code: ${code}`,
-        textContent: `Hello,\n\nYour verification code for "${event.title}" is: ${code}\n\nThis code expires in 10 minutes.\n\n— Computer Science Students Club (CSSC), University of Saïda`,
-        htmlContent: `
+        text: `Hello,\n\nYour verification code for "${event.title}" is: ${code}\n\nThis code expires in 10 minutes.\n\n— Computer Science Students Club (CSSC), University of Saïda`,
+        html: `
         <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 16px;">
           <h2 style="color: #0e1e2e; margin-top: 0;">CSSC Event Verification</h2>
           <p style="color: #475569; font-size: 14px;">Use the 6-digit code below to confirm your registration for <strong>${safeEventTitle}</strong>:</p>
@@ -196,17 +198,10 @@ export async function POST(
           <p style="color: #64748b; font-size: 12px;">This code expires in 10 minutes. If you did not request it, you can ignore this message.</p>
         </div>
       `,
-      }),
-    });
-
-    if (!sendRes.ok) {
-      const providerError = await sendRes.json().catch(() => ({}));
+      });
+    } catch {
       return NextResponse.json(
-        {
-          error: typeof providerError.message === 'string'
-            ? `Brevo could not send the verification email: ${providerError.message}`
-            : 'Brevo could not send the verification email. Check your API key, sender, and account status.',
-        },
+        { error: 'SMTP could not send the verification e-mail. Check the SMTP server, credentials, sender address, and network access.' },
         { status: 502 }
       );
     }

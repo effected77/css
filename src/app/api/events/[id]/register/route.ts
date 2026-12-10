@@ -13,6 +13,7 @@ import {
   isAllowedOtpEmail,
   formatAllowedOtpDomains,
 } from '@/utils/antiSpam';
+import { verifyTurnstileToken } from '@/utils/turnstile';
 
 export const dynamic = 'force-dynamic';
 
@@ -91,6 +92,7 @@ export async function GET(
       registration_fields: getEventRegistrationFields(event),
       anti_spam_mode: settings.enabled ? settings.mode : 'none',
       otp_domains: settings.otp_domains,
+      turnstile_enabled: settings.turnstile_enabled,
       existing_registration: existingRegistration,
     });
   } catch (error) {
@@ -224,6 +226,15 @@ export async function POST(
     }
 
     const body = await request.json();
+    if (settings.turnstile_enabled && !emailOtpEnabled) {
+      const captcha = await verifyTurnstileToken(body.turnstileToken, 'event_register');
+      if (!captcha.configured) {
+        return NextResponse.json({ error: 'Bot protection is not configured on this server.' }, { status: 503 });
+      }
+      if (!captcha.valid) {
+        return NextResponse.json({ error: 'Complete the security check and try again.' }, { status: 400 });
+      }
+    }
     const fields = getEventRegistrationFields(event);
     const rawValues: Record<string, unknown> =
       body && typeof body.values === 'object' && body.values !== null

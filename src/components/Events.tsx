@@ -23,6 +23,7 @@ import ImageCarousel from './ImageCarousel'
 import { QrCodeModal } from '@/components/QrCodeWithLogo'
 import { useLanguage } from '@/context/LanguageContext'
 import { isDateUnspecified, isDateTbd } from '@/utils/algiersTime'
+import { isVideoMedia } from '@/utils/media'
 
 interface Event {
   id: string
@@ -67,14 +68,39 @@ export default function Events() {
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data)) {
-          const cleanEvents = data.map((ev: Event) => ({
-            ...ev,
-            description: ev.description ? ev.description.replace(/[--]/g, '-') : '',
-          }))
+          const cleanEvents = data
+            .map((ev: Event, originalIndex: number) => ({
+              event: {
+                ...ev,
+                description: ev.description ? ev.description.replace(/[--]/g, '-') : '',
+              },
+              originalIndex,
+            }))
+            .sort((a, b) => {
+              const getDateValue = (event: Event) => {
+                if (!event.date || isDateUnspecified(event.date) || isDateTbd(event.date)) return null
+                const dateValue = Date.parse(event.date)
+                return Number.isFinite(dateValue) ? dateValue : null
+              }
+              const aDate = getDateValue(a.event)
+              const bDate = getDateValue(b.event)
+              if (aDate !== null && bDate !== null) return aDate - bDate
+              if (aDate !== null) return -1
+              if (bDate !== null) return 1
+              // API order follows creation order, so the newest undated/TBD entry remains last.
+              return a.originalIndex - b.originalIndex
+            })
+            .map(({ event }) => event)
           setEvents(cleanEvents)
-          // Default to the latest event (29 April 2025)
+          // Open on the latest dated event; put undated/TBD events after dated ones in the carousel.
           if (cleanEvents.length > 0) {
-            setActiveIndex(cleanEvents.length - 1)
+            let latestDatedIndex = -1
+            cleanEvents.forEach((event, index) => {
+              if (event.date && !isDateUnspecified(event.date) && !isDateTbd(event.date) && Number.isFinite(Date.parse(event.date))) {
+                latestDatedIndex = index
+              }
+            })
+            setActiveIndex(latestDatedIndex >= 0 ? latestDatedIndex : cleanEvents.length - 1)
           }
           // If linked via /?archive=<id>#events, select that event, open its popup modal, and scroll to #events
           if (typeof window !== 'undefined') {
@@ -498,9 +524,8 @@ export default function Events() {
                   const isCurrent = index === safeActiveIndex
                   const evType = getEventType(event)
                   const coverImage =
-                    event.images && event.images.length > 0
-                      ? event.images[0]
-                      : '/assets/welcome_day_2024_11_04/detailed.jpg'
+                    event.images?.find((media) => !isVideoMedia(media)) ||
+                    '/assets/welcome_day_2024_11_04/detailed.jpg'
 
                   return (
                     <motion.div

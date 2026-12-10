@@ -2,8 +2,6 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
-import Image from 'next/image'
-import logo from '@/assets/logo.png'
 import {
   User,
   GraduationCap,
@@ -23,26 +21,29 @@ import {
   Article,
 } from '@phosphor-icons/react'
 import FacebookIcon from '@/components/icons/FacebookIcon'
+import TurnstileWidget from '@/components/TurnstileWidget'
 import { useLanguage } from '@/context/LanguageContext'
 
 const TECH_TRACKS = [
-  'Web Development (Frontend & Backend)',
-  'Artificial Intelligence & Machine Learning',
-  'Linux Administration & DevOps',
-  'Cyber Security & CTFs',
-  'Competitive Programming & Algorithms',
-  'UI/UX Design & Branding',
-  'Event Logistics & Media Production',
+  { value: 'Web Development (Frontend & Backend)', key: 'join_form.track_web' },
+  { value: 'Artificial Intelligence & Machine Learning', key: 'join_form.track_ai' },
+  { value: 'Linux Administration & DevOps', key: 'join_form.track_linux' },
+  { value: 'Cyber Security & CTFs', key: 'join_form.track_security' },
+  { value: 'Competitive Programming & Algorithms', key: 'join_form.track_algorithms' },
+  { value: 'UI/UX Design & Branding', key: 'join_form.track_design' },
+  { value: 'Event Logistics & Media Production', key: 'join_form.track_events' },
 ]
 
 export default function JoinPage() {
-  const { t } = useLanguage()
+  const { t, isRTL } = useLanguage()
 
   const [loadingStatus, setLoadingStatus] = useState(true)
   const [isOpen, setIsOpen] = useState(true)
+  const [captchaEnabled, setCaptchaEnabled] = useState(true)
 
   const [formData, setFormData] = useState({
-    fullName: '',
+    firstName: '',
+    secondName: '',
     degree: '',
     email: '',
     phone: '',
@@ -55,12 +56,15 @@ export default function JoinPage() {
   const [submitting, setSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
+  const [captchaToken, setCaptchaToken] = useState('')
+  const [captchaResetKey, setCaptchaResetKey] = useState(0)
 
   useEffect(() => {
     fetch('/api/recruitment')
       .then((res) => res.json())
       .then((data) => {
         setIsOpen(Boolean(data.is_open))
+        setCaptchaEnabled(data.turnstile_enabled !== false)
       })
       .catch(() => {
         setIsOpen(true)
@@ -84,6 +88,10 @@ export default function JoinPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMessage('')
+    if (captchaEnabled && !captchaToken) {
+      setErrorMessage(t('join_form.captcha_required'))
+      return
+    }
     setSubmitting(true)
 
     try {
@@ -91,7 +99,7 @@ export default function JoinPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          full_name: formData.fullName,
+          full_name: [formData.firstName.trim(), formData.secondName.trim()].filter(Boolean).join(' '),
           degree: formData.degree,
           email: formData.email,
           phone: formData.phone,
@@ -99,19 +107,29 @@ export default function JoinPage() {
           interests: formData.selectedTracks.join(', '),
           motivation: formData.motivation,
           portfolio: formData.portfolio,
+          ...(captchaEnabled ? { turnstileToken: captchaToken } : {}),
         }),
       })
 
       const data = await res.json()
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to submit application')
+        const serverMessage = String(data.error || '')
+        if (serverMessage.toLowerCase().includes('bot protection is not configured')) {
+          throw new Error(t('join_form.captcha_unconfigured'))
+        }
+        if (serverMessage.toLowerCase().includes('security check')) {
+          throw new Error(t('join_form.captcha_required'))
+        }
+        throw new Error(serverMessage || t('join_form.submit_error'))
       }
 
       setSubmitted(true)
     } catch (err) {
-      setErrorMessage((err as Error).message || 'Something went wrong. Please check your network and try again.')
+      setErrorMessage((err as Error).message || t('join_form.submit_error'))
     } finally {
       setSubmitting(false)
+      setCaptchaToken('')
+      setCaptchaResetKey((current) => current + 1)
     }
   }
 
@@ -119,7 +137,7 @@ export default function JoinPage() {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-center">
         <div className="w-10 h-10 border-3 border-cyan-500 border-t-transparent rounded-full animate-spin mb-4" />
-        <p className="text-xs font-mono text-slate-500">Checking recruitment portal status...</p>
+        <p className="text-xs font-mono text-slate-500">{t('join_form.loading')}</p>
       </div>
     )
   }
@@ -135,13 +153,13 @@ export default function JoinPage() {
 
           <div className="space-y-3">
             <span className="text-[10px] font-mono uppercase tracking-widest text-amber-700 font-bold bg-amber-100/70 px-3 py-1 rounded-full border border-amber-300">
-              Registration Closed
+              {t('join_form.closed_badge')}
             </span>
             <h1 className="font-headline font-black text-2xl sm:text-3xl text-[#0e1e2e]">
-              Recruitment is Currently Closed
+              {t('join_form.closed_title')}
             </h1>
             <p className="text-sm text-slate-600 leading-relaxed max-w-md mx-auto">
-              Unfortunately the registration is closed. Follow us on our social media so when the registration opens you'll get notified.
+              {t('join_form.closed_desc')}
             </p>
           </div>
 
@@ -149,7 +167,7 @@ export default function JoinPage() {
           <div className="pt-6 border-t border-slate-100">
             <span className="text-xs font-mono font-bold uppercase text-slate-400 tracking-wider block mb-4 flex items-center justify-center gap-1.5">
               <ShareNetwork size={15} className="text-cyan-600" />
-              <span>Follow Our Official Channels</span>
+              <span>{t('join_form.follow_us')}</span>
             </span>
 
             <div className="flex items-center justify-center gap-4">
@@ -191,7 +209,7 @@ export default function JoinPage() {
               className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-mono text-xs uppercase font-bold tracking-wider transition-colors shadow-sm"
             >
               <ArrowLeft size={16} />
-              <span>Back to Club Homepage</span>
+              <span>{t('join_form.back_home')}</span>
             </Link>
           </div>
         </div>
@@ -210,21 +228,21 @@ export default function JoinPage() {
 
           <div className="space-y-2">
             <span className="text-[10px] font-mono uppercase tracking-widest text-emerald-700 font-bold bg-emerald-100/70 px-3 py-1 rounded-full border border-emerald-300">
-              Application Received
+              {t('join_form.received_badge')}
             </span>
             <h1 className="font-headline font-black text-2xl sm:text-3xl text-[#0e1e2e]">
-              Welcome to the Process, {formData.fullName}!
+              {t('join_form.success_title').replace('{name}', [formData.firstName, formData.secondName].filter(Boolean).join(' '))}
             </h1>
             <p className="text-sm text-slate-600 leading-relaxed max-w-md mx-auto">
-              Your registration application has been successfully submitted to the CSSC Board. We will review your profile and contact you via email regarding orientation and team onboarding!
+              {t('join_form.success_desc')}
             </p>
           </div>
 
           <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-mono text-slate-500 text-left space-y-1.5">
-            <div><strong>Registered Email:</strong> {formData.email}</div>
-            <div><strong>Academic Level:</strong> {formData.degree}</div>
+            <div><strong>{t('join_form.registered_email')}</strong> {formData.email}</div>
+            <div><strong>{t('join_form.academic_level')}</strong> {formData.degree}</div>
             {formData.selectedTracks.length > 0 && (
-              <div><strong>Tracks:</strong> {formData.selectedTracks.join(', ')}</div>
+              <div><strong>{t('join_form.tracks')}</strong> {TECH_TRACKS.filter((track) => formData.selectedTracks.includes(track.value)).map((track) => t(track.key)).join(', ')}</div>
             )}
           </div>
 
@@ -234,7 +252,7 @@ export default function JoinPage() {
               className="w-full py-3.5 px-6 rounded-xl bg-[#0e1e2e] hover:bg-slate-800 text-white font-mono text-xs font-bold uppercase tracking-wider transition-colors shadow-sm inline-flex items-center justify-center gap-2"
             >
               <ArrowLeft size={16} />
-              <span>Return to Club Website</span>
+              <span>{t('join_form.return_home')}</span>
             </Link>
           </div>
         </div>
@@ -244,29 +262,25 @@ export default function JoinPage() {
 
   // 3. FULL REGISTRATION PAGE WITH PERSONAL + "TELL US MORE ABOUT YOURSELF" FIELDS
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
+    <div dir={isRTL ? 'rtl' : 'ltr'} className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
       {/* Top Header Card */}
       <div className="text-center mb-10 sm:mb-12">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-xs font-mono text-cyan-700 hover:text-cyan-800 transition-colors mb-4 font-semibold"
+          className="flex w-fit items-center gap-1.5 text-xs font-mono text-cyan-700 hover:text-cyan-800 transition-colors mb-4 font-semibold mx-auto"
         >
           <ArrowLeft size={14} />
-          <span>Back to Club Website</span>
+          <span>{t('join_form.back_link')}</span>
         </Link>
 
-        <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#0e1e2e] p-2.5 mb-4 shadow-lg border border-cyan-400/30">
-          <Image src={logo} alt="CSSC Logo" width={48} height={48} className="object-contain" />
-        </div>
-
         <span className="text-[11px] font-mono uppercase tracking-widest text-cyan-700 font-bold block mb-1">
-          University of Saida Dr. Moulay Tahar · Faculty of MIT
+          {t('join_form.university')}
         </span>
         <h1 className="text-3xl sm:text-4xl font-headline font-black text-[#0e1e2e] tracking-tight">
-          Join the CSSC Scientific Club
+          {t('join_form.title')}
         </h1>
         <p className="text-sm text-slate-600 max-w-xl mx-auto mt-2 leading-relaxed">
-          Become an active member of our student engineering community. Fill out this form with your academic details and tell us about your passions and goals!
+          {t('join_form.intro')}
         </p>
       </div>
 
@@ -284,15 +298,15 @@ export default function JoinPage() {
           <div className="flex items-center gap-2 pb-3 mb-5 border-b border-slate-100">
             <User size={20} className="text-cyan-700" weight="bold" />
             <h2 className="font-headline font-bold text-base text-[#0e1e2e]">
-              1. Personal & University Information
+              {t('join_form.personal_section')}
             </h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            {/* Full Name */}
+            {/* First Name */}
             <div>
               <label className="block text-xs font-mono uppercase tracking-wider text-slate-700 font-semibold mb-1.5">
-                Full Name *
+                {t('join_form.first_name')}
               </label>
               <div className="relative">
                 <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
@@ -301,9 +315,31 @@ export default function JoinPage() {
                 <input
                   type="text"
                   required
-                  value={formData.fullName}
-                  onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                  placeholder="e.g. Yassine KADRI"
+                  autoComplete="given-name"
+                  value={formData.firstName}
+                  onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
+                  placeholder="e.g. Belkbir"
+                  className="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-sm focus:outline-none focus:border-cyan-600 focus:bg-white transition-colors"
+                />
+              </div>
+            </div>
+
+            {/* Second Name */}
+            <div>
+              <label className="block text-xs font-mono uppercase tracking-wider text-slate-700 font-semibold mb-1.5">
+                {t('join_form.second_name')}
+              </label>
+              <div className="relative">
+                <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                  <User size={16} />
+                </span>
+                <input
+                  type="text"
+                  required
+                  autoComplete="additional-name"
+                  value={formData.secondName}
+                  onChange={(e) => setFormData({ ...formData, secondName: e.target.value })}
+                  placeholder="e.g. Djillali"
                   className="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-sm focus:outline-none focus:border-cyan-600 focus:bg-white transition-colors"
                 />
               </div>
@@ -312,7 +348,7 @@ export default function JoinPage() {
             {/* Academic Level / Branch */}
             <div>
               <label className="block text-xs font-mono uppercase tracking-wider text-slate-700 font-semibold mb-1.5">
-                Academic Degree & Specialty *
+                {t('join_form.degree')}
               </label>
               <div className="relative">
                 <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
@@ -323,7 +359,7 @@ export default function JoinPage() {
                   required
                   value={formData.degree}
                   onChange={(e) => setFormData({ ...formData, degree: e.target.value })}
-                  placeholder="e.g. L2 Computer Science, M1 AI, L3 Networks..."
+                  placeholder={t('join_form.degree_placeholder')}
                   className="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-sm focus:outline-none focus:border-cyan-600 focus:bg-white transition-colors"
                 />
               </div>
@@ -332,7 +368,7 @@ export default function JoinPage() {
             {/* Email */}
             <div>
               <label className="block text-xs font-mono uppercase tracking-wider text-slate-700 font-semibold mb-1.5">
-                E-mail *
+                {t('join_form.email')}
               </label>
               <div className="relative">
                 <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
@@ -343,7 +379,7 @@ export default function JoinPage() {
                   required
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  placeholder="student@univ-saida.dz"
+                  placeholder={t('join_form.email_placeholder')}
                   className="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-sm focus:outline-none focus:border-cyan-600 focus:bg-white transition-colors"
                 />
               </div>
@@ -352,7 +388,7 @@ export default function JoinPage() {
             {/* Phone */}
             <div>
               <label className="block text-xs font-mono uppercase tracking-wider text-slate-700 font-semibold mb-1.5">
-                Phone Number (Optional)
+                {t('join_form.phone_optional')}
               </label>
               <div className="relative">
                 <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
@@ -362,7 +398,7 @@ export default function JoinPage() {
                   type="tel"
                   value={formData.phone}
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                  placeholder="05 / 06 / 07..."
+                  placeholder={t('join_form.phone_placeholder')}
                   className="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-sm focus:outline-none focus:border-cyan-600 focus:bg-white transition-colors"
                 />
               </div>
@@ -375,7 +411,7 @@ export default function JoinPage() {
           <div className="flex items-center gap-2 pb-3 mb-5 border-b border-slate-100">
             <Sparkle size={20} className="text-cyan-700" weight="bold" />
             <h2 className="font-headline font-bold text-base text-[#0e1e2e]">
-              2. Tell Us More About Yourself
+              {t('join_form.about_section')}
             </h2>
           </div>
 
@@ -383,13 +419,13 @@ export default function JoinPage() {
             {/* Bio / Background */}
             <div>
               <label className="block text-xs font-mono uppercase tracking-wider text-slate-700 font-semibold mb-1.5">
-                About Yourself & Background
+                {t('join_form.about')}
               </label>
               <textarea
                 rows={3}
                 value={formData.bio}
                 onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
-                placeholder="Share a short introduction about yourself, your hobbies, previous coding projects, or what you enjoy doing in your free time..."
+                placeholder={t('join_form.about_placeholder')}
                 className="w-full p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-sm focus:outline-none focus:border-cyan-600 focus:bg-white transition-colors resize-none leading-relaxed"
               />
             </div>
@@ -397,16 +433,16 @@ export default function JoinPage() {
             {/* Tech Tracks of Interest */}
             <div>
               <label className="block text-xs font-mono uppercase tracking-wider text-slate-700 font-semibold mb-2">
-                Which Tracks or Skills are You Most Interested In? (Click to select)
+                {t('join_form.tracks_label')}
               </label>
               <div className="flex flex-wrap gap-2">
                 {TECH_TRACKS.map((track) => {
-                  const selected = formData.selectedTracks.includes(track)
+                  const selected = formData.selectedTracks.includes(track.value)
                   return (
                     <button
-                      key={track}
+                      key={track.value}
                       type="button"
-                      onClick={() => handleTrackToggle(track)}
+                      onClick={() => handleTrackToggle(track.value)}
                       className={`px-3 py-1.5 rounded-xl text-xs font-mono transition-all border cursor-pointer ${
                         selected
                           ? 'bg-cyan-600 text-white border-cyan-600 font-bold shadow-xs'
@@ -414,7 +450,7 @@ export default function JoinPage() {
                       }`}
                     >
                       {selected ? '✓ ' : '+ '}
-                      {track}
+                      {t(track.key)}
                     </button>
                   )
                 })}
@@ -424,13 +460,13 @@ export default function JoinPage() {
             {/* Motivation */}
             <div>
               <label className="block text-xs font-mono uppercase tracking-wider text-slate-700 font-semibold mb-1.5">
-                Why Do You Want to Join CSSC?
+                {t('join_form.motivation')}
               </label>
               <textarea
                 rows={3}
                 value={formData.motivation}
                 onChange={(e) => setFormData({ ...formData, motivation: e.target.value })}
-                placeholder="What motivates you to join our scientific club? What do you hope to learn, share, or build with other students?"
+                placeholder={t('join_form.motivation_placeholder')}
                 className="w-full p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-sm focus:outline-none focus:border-cyan-600 focus:bg-white transition-colors resize-none leading-relaxed"
               />
             </div>
@@ -438,7 +474,7 @@ export default function JoinPage() {
             {/* Portfolio / GitHub / LinkedIn */}
             <div>
               <label className="block text-xs font-mono uppercase tracking-wider text-slate-700 font-semibold mb-1.5">
-                Portfolio, GitHub, or LinkedIn Profile (Optional)
+                {t('join_form.portfolio')}
               </label>
               <div className="relative">
                 <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
@@ -448,7 +484,7 @@ export default function JoinPage() {
                   type="url"
                   value={formData.portfolio}
                   onChange={(e) => setFormData({ ...formData, portfolio: e.target.value })}
-                  placeholder="https://github.com/your-username or https://linkedin.com/in/..."
+                  placeholder={t('join_form.portfolio_placeholder')}
                   className="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-sm focus:outline-none focus:border-cyan-600 focus:bg-white transition-colors"
                 />
               </div>
@@ -456,26 +492,38 @@ export default function JoinPage() {
           </div>
         </div>
 
+        {captchaEnabled && (
+          <div className="border-t border-slate-100 pt-5 space-y-2">
+            <p className="text-xs text-slate-600 font-mono">{t('join_form.captcha_prompt')}</p>
+            <TurnstileWidget
+              siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ''}
+              action="join"
+              resetKey={captchaResetKey}
+              onToken={setCaptchaToken}
+            />
+          </div>
+        )}
+
         {/* Submit Button */}
         <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p className="text-xs text-slate-500 font-mono">
-            * Required fields. All members receive equal access to club events.
+            {t('join_form.required_note')}
           </p>
 
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || (captchaEnabled && !captchaToken)}
             className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-[#0e1e2e] hover:bg-cyan-700 text-white font-mono text-xs sm:text-sm font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-md active:scale-98 disabled:opacity-50 cursor-pointer"
           >
             {submitting ? (
               <>
                 <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                <span>Submitting Application...</span>
+                <span>{t('join_form.submitting')}</span>
               </>
             ) : (
               <>
                 <PaperPlaneRight size={16} weight="bold" />
-                <span>Submit Membership Application</span>
+                <span>{t('join_form.submit')}</span>
               </>
             )}
           </button>

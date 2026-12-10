@@ -77,7 +77,8 @@
       "folder": "upcomingevent",
       "registration_enabled": false,
       "registered_participants": [],
-      "status": "upcoming"
+      "status": "upcoming",
+      "max_seats": 60
     }
   ]
 }

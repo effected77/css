@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { CaretLeft, CaretRight, ArrowsOut, X } from '@phosphor-icons/react'
+import { isVideoMedia } from '@/utils/media'
 
 interface ImageCarouselProps {
   images: string[]
@@ -48,17 +49,28 @@ export default function ImageCarousel({ images }: ImageCarouselProps) {
               transition={{ duration: 0.35 }}
               className="absolute inset-0 flex items-center justify-center bg-slate-100"
             >
-              <img
-                src={images[currentIndex]}
-                alt={`Session image ${currentIndex + 1}`}
-                className="w-full h-full object-cover cursor-pointer"
-                onClick={() => openLightbox(currentIndex)}
-              />
+              {isVideoMedia(images[currentIndex]) ? (
+                <video
+                  src={images[currentIndex]}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  className="w-full h-full object-contain bg-black"
+                  aria-label={`Session video ${currentIndex + 1}`}
+                />
+              ) : (
+                <img
+                  src={images[currentIndex]}
+                  alt={`Session image ${currentIndex + 1}`}
+                  className="w-full h-full object-cover cursor-pointer"
+                  onClick={() => openLightbox(currentIndex)}
+                />
+              )}
 
               <button
                 onClick={() => openLightbox(currentIndex)}
                 className="absolute bottom-3 right-3 bg-white/90 backdrop-blur-md text-ink-heading hover:bg-white p-2 rounded-lg border border-divider transition-colors shadow-xs"
-                aria-label="Expand photo"
+                aria-label="Expand media"
               >
                 <ArrowsOut size={16} weight="bold" />
               </button>
@@ -71,14 +83,14 @@ export default function ImageCarousel({ images }: ImageCarouselProps) {
               <button
                 onClick={previousSlide}
                 className="absolute left-3 top-1/2 -translate-y-1/2 bg-white/90 backdrop-blur-md text-ink-heading hover:bg-white p-2 rounded-lg border border-divider transition-colors shadow-xs"
-                aria-label="Previous image"
+                aria-label="Previous media"
               >
                 <CaretLeft size={18} weight="bold" />
               </button>
               <button
                 onClick={nextSlide}
                 className="absolute right-3 top-1/2 -translate-y-1/2 bg-white/90 backdrop-blur-md text-ink-heading hover:bg-white p-2 rounded-lg border border-divider transition-colors shadow-xs"
-                aria-label="Next image"
+                aria-label="Next media"
               >
                 <CaretRight size={18} weight="bold" />
               </button>
@@ -102,9 +114,13 @@ export default function ImageCarousel({ images }: ImageCarouselProps) {
                       ? 'border-navy ring-1 ring-navy'
                       : 'border-divider opacity-60 hover:opacity-100'
                   }`}
-                  aria-label={`Slide to photo ${idx + 1}`}
+                  aria-label={`Slide to media ${idx + 1}`}
                 >
-                  <img src={img} alt="" className="w-full h-full object-cover" />
+                  {isVideoMedia(img) ? (
+                    <video src={img} muted preload="metadata" className="w-full h-full object-cover" />
+                  ) : (
+                    <img src={img} alt="" className="w-full h-full object-cover" />
+                  )}
                 </button>
               ))}
             </div>
@@ -124,11 +140,22 @@ export default function ImageCarousel({ images }: ImageCarouselProps) {
           </button>
 
           <div className="relative max-h-[85vh] max-w-5xl w-full flex items-center justify-center">
-            <img
-              src={images[lightboxIndex]}
-              alt={`Event photo ${lightboxIndex + 1}`}
-              className="max-w-full max-h-[80vh] object-contain rounded-xl border border-white/20 shadow-2xl"
-            />
+            {isVideoMedia(images[lightboxIndex]) ? (
+              <video
+                src={images[lightboxIndex]}
+                controls
+                playsInline
+                preload="metadata"
+                className="max-w-full max-h-[80vh] object-contain rounded-xl border border-white/20 shadow-2xl"
+                aria-label={`Event video ${lightboxIndex + 1}`}
+              />
+            ) : (
+              <img
+                src={images[lightboxIndex]}
+                alt={`Event photo ${lightboxIndex + 1}`}
+                className="max-w-full max-h-[80vh] object-contain rounded-xl border border-white/20 shadow-2xl"
+              />
+            )}
           </div>
 
           {images.length > 1 && (
@@ -138,7 +165,7 @@ export default function ImageCarousel({ images }: ImageCarouselProps) {
                   setLightboxIndex((prev) => (prev === 0 ? images.length - 1 : prev - 1))
                 }
                 className="absolute left-4 top-1/2 -translate-y-1/2 bg-white/10 border border-white/20 text-white hover:bg-accent hover:text-navy p-3 rounded-xl transition-colors"
-                aria-label="Previous image"
+                aria-label="Previous media"
               >
                 <CaretLeft size={22} weight="bold" />
               </button>
@@ -147,7 +174,7 @@ export default function ImageCarousel({ images }: ImageCarouselProps) {
                   setLightboxIndex((prev) => (prev === images.length - 1 ? 0 : prev + 1))
                 }
                 className="absolute right-4 top-1/2 -translate-y-1/2 bg-white/10 border border-white/20 text-white hover:bg-accent hover:text-navy p-3 rounded-xl transition-colors"
-                aria-label="Next image"
+                aria-label="Next media"
               >
                 <CaretRight size={22} weight="bold" />
               </button>

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
 import { calculateEventStatus } from '@/utils/algiersTime';
+import { listEventMedia } from '@/utils/eventMedia';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,9 +23,7 @@ export async function GET() {
         try {
           const folderPath = path.join(assetsDir, event.folder);
           if (fs.existsSync(folderPath)) {
-            const files = fs.readdirSync(folderPath);
-            const imageFiles = files.filter((file) => /\.(jpg|jpeg|png|webp)$/i.test(file));
-            images = imageFiles.map((file) => `/assets/${event.folder}/${file}`);
+            images = listEventMedia(folderPath).map((file) => `/assets/${event.folder}/${file}`);
           }
         } catch (err) {
           console.error(`Error reading images for event ${event.title}:`, err);

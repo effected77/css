@@ -5,6 +5,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import logo from '@/assets/logo.png'
 import { isValidStrictTime, isDateUnspecified, isDateTbd } from '@/utils/algiersTime'
+import { isVideoMedia } from '@/utils/media'
 import {
   RegistrationField,
   RegistrationFieldType,
@@ -150,8 +151,10 @@ interface RecruitmentApp {
   interests?: string
   motivation?: string
   portfolio?: string
-  status?: 'active' | 'history'
   created_at: string
+  status?: 'pending' | 'accepted' | 'declined' | 'active' | 'history'
+  reviewed_at?: string
+  member_id?: number
 }
 
 interface EventParticipant {
@@ -222,7 +225,8 @@ export default function AdminPage() {
   const [loginError, setLoginError] = useState('')
   const [isLoggingIn, setIsLoggingIn] = useState(false)
 
-  const [activeTab, setActiveTab] = useState<'events' | 'articles' | 'members' | 'overview' | 'quizzes' | 'messages' | 'recruitment' | 'antispam'>('overview')
+  const [activeTab, setActiveTab] = useState<'events' | 'articles' | 'members' | 'overview' | 'quizzes' | 'messages' | 'recruitment' | 'antispam' | 'qrcode'>('overview')
+  const adminStateRestored = useRef(false)
 
   // ─── Articles state ───────────────────────────────────────────
   const [articles, setArticles] = useState<ArticleItem[]>([])
@@ -247,6 +251,7 @@ export default function AdminPage() {
   // ─── Anti-Spam Registration state ─────────────────────────────
   const [antiSpamSettings, setAntiSpamSettings] = useState({
     enabled: true,
+    turnstile_enabled: true,
     mode: 'cookie_ip' as 'cookie_ip' | 'university_email_otp',
     otp_domains: ['@stu.univ-saida.dz', '@gmail.com'],
     otp_ip_hourly_limit: 30,
@@ -334,8 +339,12 @@ export default function AdminPage() {
   const [loadingRecruitment, setLoadingRecruitment] = useState(false)
   const [togglingRecruitment, setTogglingRecruitment] = useState(false)
   const [searchApplication, setSearchApplication] = useState('')
-  const [recruitmentFilter, setRecruitmentFilter] = useState<'active' | 'history'>('active')
+  const recruitmentScrollRef = useRef<HTMLDivElement | null>(null)
   const [selectedApplicant, setSelectedApplicant] = useState<RecruitmentApp | null>(null)
+  const [recruitmentApplicantToAccept, setRecruitmentApplicantToAccept] = useState<RecruitmentApp | null>(null)
+  const [recruitmentView, setRecruitmentView] = useState<'pending' | 'history'>('pending')
+  const [qrGeneratorMode, setQrGeneratorMode] = useState<'link' | 'text'>('link')
+  const [qrGeneratorValue, setQrGeneratorValue] = useState('')
 
   const [events, setEvents] = useState<EventItem[]>([])
   const [members, setMembers] = useState<MemberItem[]>([])
@@ -446,6 +455,88 @@ export default function AdminPage() {
     return () => { active = false }
   }, [])
 
+  // Keep the selected admin section and page position when the admin refreshes.
+  useEffect(() => {
+    try {
+      const savedTab = sessionStorage.getItem('cssc-admin-active-tab')
+      const validTabs = ['overview', 'events', 'members', 'quizzes', 'messages', 'recruitment', 'antispam', 'qrcode']
+      if (savedTab && validTabs.includes(savedTab)) {
+        setActiveTab(savedTab as typeof activeTab)
+      }
+      const savedRecruitmentView = sessionStorage.getItem('cssc-admin-recruitment-view')
+      if (savedRecruitmentView === 'pending' || savedRecruitmentView === 'history') {
+        setRecruitmentView(savedRecruitmentView)
+      }
+    } catch { /* session storage can be unavailable in private browsing */ }
+  }, [])
+
+  useEffect(() => {
+    if (
+      !isAuthenticated ||
+      loading ||
+      (activeTab === 'recruitment' && loadingRecruitment) ||
+      (activeTab === 'quizzes' && loadingQuizzes) ||
+      (activeTab === 'messages' && loadingMessages) ||
+      adminStateRestored.current
+    ) return
+    let firstFrame = 0
+    let secondFrame = 0
+    firstFrame = window.requestAnimationFrame(() => {
+      secondFrame = window.requestAnimationFrame(() => {
+        try {
+          const savedScrollY = Number(sessionStorage.getItem('cssc-admin-scroll-y') || 0)
+          window.scrollTo(0, Number.isFinite(savedScrollY) ? savedScrollY : 0)
+        } catch { /* session storage can be unavailable in private browsing */ }
+        adminStateRestored.current = true
+        try { sessionStorage.setItem('cssc-admin-active-tab', activeTab) } catch { /* ignore */ }
+      })
+    })
+    return () => {
+      window.cancelAnimationFrame(firstFrame)
+      window.cancelAnimationFrame(secondFrame)
+    }
+  }, [isAuthenticated, activeTab, loading, loadingRecruitment, loadingQuizzes, loadingMessages])
+
+  useEffect(() => {
+    if (!isAuthenticated || !adminStateRestored.current) return
+    try { sessionStorage.setItem('cssc-admin-active-tab', activeTab) } catch { /* ignore */ }
+  }, [activeTab, isAuthenticated])
+
+  useEffect(() => {
+    if (!isAuthenticated || !adminStateRestored.current) return
+    try { sessionStorage.setItem('cssc-admin-recruitment-view', recruitmentView) } catch { /* ignore */ }
+  }, [recruitmentView, isAuthenticated])
+
+  useEffect(() => {
+    let frame = 0
+    const saveScrollPosition = () => {
+      if (!adminStateRestored.current || frame) return
+      frame = window.requestAnimationFrame(() => {
+        frame = 0
+        try { sessionStorage.setItem('cssc-admin-scroll-y', String(window.scrollY)) } catch { /* ignore */ }
+      })
+    }
+    window.addEventListener('scroll', saveScrollPosition, { passive: true })
+    window.addEventListener('pagehide', saveScrollPosition)
+    return () => {
+      window.removeEventListener('scroll', saveScrollPosition)
+      window.removeEventListener('pagehide', saveScrollPosition)
+      if (frame) window.cancelAnimationFrame(frame)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!isAuthenticated || activeTab !== 'recruitment' || loadingRecruitment) return
+    let frame = 0
+    frame = window.requestAnimationFrame(() => {
+      try {
+        const savedTop = Number(sessionStorage.getItem('cssc-admin-recruitment-scroll') || 0)
+        if (recruitmentScrollRef.current) recruitmentScrollRef.current.scrollTop = Number.isFinite(savedTop) ? savedTop : 0
+      } catch { /* ignore */ }
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [isAuthenticated, activeTab, loadingRecruitment])
+
   // Fetch events and members
   const fetchAntiSpam = async () => {
     try {
@@ -485,14 +576,13 @@ export default function AdminPage() {
   }
 
   const handleAddOtpDomain = () => {
-    const value = newOtpDomain.trim().toLowerCase().replace(/^@+/, '')
-    const domain = `@${value}`
+    const domain = `@${newOtpDomain.trim().toLowerCase().replace(/^@+/, '')}`
     if (!/^@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(domain)) {
-      showNotification('Enter a valid email domain, such as @example.com.', 'error')
+      showNotification('Enter a valid e-mail domain, such as @example.com.', 'error')
       return
     }
     if (antiSpamSettings.otp_domains.includes(domain)) {
-      showNotification('That email domain is already allowed.', 'error')
+      showNotification('That e-mail domain is already allowed.', 'error')
       return
     }
     setAntiSpamSettings((prev) => ({ ...prev, otp_domains: [...prev.otp_domains, domain] }))
@@ -717,18 +807,55 @@ export default function AdminPage() {
     }
   }
 
-  const handleDeleteApplication = async (id: string) => {
-    if (!confirm('Are you sure you want to remove this applicant?')) return
+  const beginAcceptApplication = (applicant: RecruitmentApp) => {
+    const nextId = members.reduce((max, member) => Math.max(max, Number(member.id) || 0), 0) + 1
+    const additionalInfo = [
+      ['Degree / field', applicant.degree],
+      ['Phone', applicant.phone],
+      ['Bio', applicant.bio],
+      ['Interests', applicant.interests],
+      ['Motivation', applicant.motivation],
+      ['Portfolio', applicant.portfolio],
+    ]
+      .filter(([, value]) => Boolean(value?.trim()))
+      .map(([label, value]) => `${label}: ${value}`)
+      .join('\n')
+    const [firstName = '', ...secondNameParts] = applicant.full_name.trim().split(/\s+/).filter(Boolean)
+    const acceptedMemberName = secondNameParts.length > 0
+      ? `${secondNameParts.join(' ')} ${firstName.toUpperCase()}`
+      : firstName.toUpperCase()
+
+    setRecruitmentApplicantToAccept(applicant)
+    setEditingMember(null)
+    setMemberForm({
+      name: acceptedMemberName,
+      email: applicant.email,
+      position: 'CSS Member',
+      description: '',
+      image: `/images/members/${nextId}.jpg`,
+      board: 'normal',
+      points: 0,
+      notes: `-additional info:\n${additionalInfo}`,
+    })
+    setShowMemberModal(true)
+  }
+
+  const handleDeclineApplication = async (id: string) => {
     try {
-      const res = await fetch(`/api/recruitment?id=${encodeURIComponent(id)}`, { method: 'DELETE' })
+      const res = await fetch('/api/recruitment', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, status: 'declined' }),
+      })
+      const data = await res.json()
       if (res.ok) {
-        setApplications((prev) => prev.filter((a) => a.id !== id))
-        showNotification('Applicant removed.')
+        setApplications((prev) => prev.map((app) => app.id === id ? data.application : app))
+        showNotification('Application declined and saved in the recruitment history.')
       } else {
-        showNotification('Failed to delete applicant', 'error')
+        showNotification(data.error || 'Failed to decline applicant', 'error')
       }
     } catch {
-      showNotification('Error deleting applicant', 'error')
+      showNotification('Error saving recruitment decision', 'error')
     }
   }
 
@@ -1353,8 +1480,9 @@ export default function AdminPage() {
   }
 
   const handleEventImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files
-    if (!files || files.length === 0) return
+    const input = e.currentTarget
+    const selectedFiles = Array.from(input.files || [])
+    if (selectedFiles.length === 0) return
     setUploadingEventImg(true)
     try {
       const folderName =
@@ -1362,21 +1490,45 @@ export default function AdminPage() {
         `${(eventForm.title || 'event').toLowerCase().replace(/[^a-z0-9]+/g, '_')}_${eventForm.date || Date.now()}`
 
       const uploadedUrls: string[] = []
+      const failedFiles: Array<{ name: string; reason: string }> = []
 
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i]
-        const fd = new FormData()
-        fd.append('file', file)
-        fd.append('type', 'event')
-        fd.append('targetId', folderName)
+      // Upload one at a time in the FileList order returned by the Windows picker.
+      for (const file of selectedFiles) {
+        if (file.size > 100 * 1024 * 1024) {
+          failedFiles.push({ name: file.name, reason: 'Photos and videos must be 100 MB or smaller.' })
+          continue
+        }
+        try {
+          const fd = new FormData()
+          fd.append('file', file)
+          fd.append('type', 'event')
+          fd.append('targetId', folderName)
 
-        const res = await fetch('/api/upload', { method: 'POST', body: fd })
-        const data = await res.json()
-        if (res.ok && data.success && data.url) {
-          uploadedUrls.push(data.url)
+          const res = await fetch('/api/upload', { method: 'POST', body: fd })
+          const data = await res.json().catch(() => null)
+          if (res.ok && data?.success && data?.url) {
+            uploadedUrls.push(data.url)
+          } else {
+            const reason = typeof data?.error === 'string'
+              ? data.error
+              : res.status === 413
+                ? 'The file is too large for the server upload limit (100 MB).'
+                : res.status === 401
+                  ? 'Your admin session expired. Sign in again and retry.'
+                  : `The server rejected this file (HTTP ${res.status}).`
+            failedFiles.push({ name: file.name, reason })
+          }
+        } catch (error) {
+          failedFiles.push({
+            name: file.name,
+            reason: error instanceof Error ? error.message : 'Network or server upload error.',
+          })
         }
       }
 
+      const failureSummary = failedFiles.length > 0
+        ? ` ${failedFiles.length} failed: ${failedFiles[0].name} — ${failedFiles[0].reason}`
+        : ''
       if (uploadedUrls.length > 0) {
         setEventForm((prev) => ({ ...prev, folder: folderName }))
         setCurrentEventImages((prev) => [...prev, ...uploadedUrls])
@@ -1385,16 +1537,19 @@ export default function AdminPage() {
             prev ? { ...prev, folder: folderName, images: [...(prev.images || []), ...uploadedUrls] } : null
           )
         }
-        showNotification(`${uploadedUrls.length} photo${uploadedUrls.length > 1 ? 's' : ''} uploaded successfully!`)
+        showNotification(
+          `${uploadedUrls.length} of ${selectedFiles.length} media file${selectedFiles.length === 1 ? '' : 's'} uploaded in selection order.${failureSummary}`,
+          failedFiles.length ? 'error' : undefined
+        )
         fetchData()
       } else {
-        showNotification('Failed to upload event photo(s)', 'error')
+        showNotification(failedFiles[0] ? `Could not upload ${failedFiles[0].name}: ${failedFiles[0].reason}` : 'No archive media was uploaded. Try MP4, M4V, WebM, MOV, or OGV files up to 100 MB.', 'error')
       }
     } catch {
-      showNotification('Error uploading photos', 'error')
+      showNotification('Error uploading archive media', 'error')
     } finally {
       setUploadingEventImg(false)
-      e.target.value = ''
+      input.value = ''
     }
   }
 
@@ -1684,6 +1839,7 @@ export default function AdminPage() {
 
   // Member Handlers
   const openNewMemberModal = () => {
+    setRecruitmentApplicantToAccept(null)
     setEditingMember(null)
     const nextId = members.reduce((max, m) => Math.max(max, Number(m.id) || 0), 0) + 1
     setMemberForm({
@@ -1700,6 +1856,7 @@ export default function AdminPage() {
   }
 
   const openEditMemberModal = (mem: MemberItem) => {
+    setRecruitmentApplicantToAccept(null)
     setEditingMember(mem)
     const resolvedBoard: 'executive' | 'normal' =
       mem.board === 'executive' || mem.board === 'normal'
@@ -1810,11 +1967,38 @@ export default function AdminPage() {
           body: JSON.stringify(memberForm),
         })
         if (res.ok) {
-          showNotification(`Member "${memberForm.name}" added to team!`)
+          const result = await res.json()
+          if (recruitmentApplicantToAccept) {
+            try {
+              const decisionRes = await fetch('/api/recruitment', {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  id: recruitmentApplicantToAccept.id,
+                  status: 'accepted',
+                  member_id: result.member?.id,
+                }),
+              })
+              const decisionData = await decisionRes.json().catch(() => ({}))
+              if (decisionRes.ok) {
+                setApplications((prev) => prev.map((app) => app.id === recruitmentApplicantToAccept.id ? decisionData.application : app))
+                showNotification(`${memberForm.name} was added to the team and the application was accepted.`)
+              } else {
+                showNotification(`${memberForm.name} was added, but the application decision could not be saved. Refresh the recruitment tab and check its status before taking another action.`, 'error')
+              }
+            } catch {
+              showNotification(`${memberForm.name} was added, but the application decision could not be confirmed. Refresh the recruitment tab and check its status before taking another action.`, 'error')
+            }
+            setRecruitmentApplicantToAccept(null)
+            void fetchRecruitment()
+          } else {
+            showNotification(`Member "${memberForm.name}" added to team!`)
+          }
           setShowMemberModal(false)
-          fetchData()
+          void fetchData()
         } else {
-          showNotification('Failed to add member', 'error')
+          const data = await res.json().catch(() => ({}))
+          showNotification(data.error || 'Failed to add member', 'error')
         }
       }
     } catch (e) {
@@ -1930,6 +2114,20 @@ export default function AdminPage() {
       (m.email || '').toLowerCase().includes(searchMember.toLowerCase())
     )
   })
+
+  const filteredApplications = applications.filter((application) => {
+    const isPending = !application.status || application.status === 'pending'
+    const matchesView = recruitmentView === 'pending' ? isPending : !isPending
+    const query = searchApplication.trim().toLowerCase()
+    return matchesView && (
+      !query ||
+      application.full_name.toLowerCase().includes(query) ||
+      application.degree.toLowerCase().includes(query) ||
+      application.email.toLowerCase().includes(query)
+    )
+  })
+  const pendingApplicationCount = applications.filter((application) => !application.status || application.status === 'pending').length
+  const historyApplicationCount = applications.length - pendingApplicationCount
 
   // Login Screen
   if (!isAuthenticated) {
@@ -2159,7 +2357,7 @@ export default function AdminPage() {
           >
             <FolderUser size={16} />
             <span>
-              Recruitment ({applications.filter((a) => a.status !== 'history').length})
+              Recruitment ({pendingApplicationCount})
               <span className={`ml-1.5 inline-flex items-center px-1.5 py-0.2 rounded-full text-[9px] font-bold uppercase ${
                 recruitmentOpen ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'
               }`}>
@@ -2187,6 +2385,17 @@ export default function AdminPage() {
                 {antiSpamSettings.enabled ? 'ON' : 'OFF'}
               </span>
             </span>
+          </button>
+          <button
+            onClick={() => setActiveTab('qrcode')}
+            className={`px-4 py-2.5 font-bold border-b-2 transition-colors flex items-center gap-1.5 ${
+              activeTab === 'qrcode'
+                ? 'border-cyan-400 text-cyan-400'
+                : 'border-transparent text-slate-400 hover:text-white'
+            }`}
+          >
+            <QrCode size={16} />
+            <span>QR Generator</span>
           </button>
         </div>
       </header>
@@ -2526,7 +2735,7 @@ export default function AdminPage() {
                       </thead>
                       <tbody className="divide-y divide-slate-100 text-xs">
                         {filteredEventsList.map((ev) => {
-                          const thumb = ev.images && ev.images.length > 0 ? ev.images[0] : null
+                          const thumb = ev.images?.find((media) => !isVideoMedia(media)) || null
                           const participantCount = ev.registered_participant_count ?? (ev.registered_participants || []).length
                           const upcomingSpotlightUrl = `${getBaseUrl()}/?event=${ev.id}#upcoming-event`
                           const archivePopupUrl = `${getBaseUrl()}/?archive=${ev.id}#events`
@@ -3882,8 +4091,26 @@ export default function AdminPage() {
                   </button>
                 </div>
 
-                {/* Search Bar & Active/History Filter */}
-                <div className="flex flex-wrap items-center justify-between gap-4">
+                {/* Pending queue and saved decision log */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setRecruitmentView('pending')}
+                      className={`px-3 py-2 rounded-xl border text-xs font-mono font-bold transition-colors ${recruitmentView === 'pending' ? 'bg-cyan-50 border-cyan-300 text-cyan-900' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}`}
+                    >
+                      To Review ({pendingApplicationCount})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRecruitmentView('history')}
+                      className={`px-3 py-2 rounded-xl border text-xs font-mono font-bold transition-colors ${recruitmentView === 'history' ? 'bg-cyan-50 border-cyan-300 text-cyan-900' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}`}
+                    >
+                      Decision History ({historyApplicationCount})
+                    </button>
+                  </div>
+
+                  {/* Search Bar */}
                   <div className="relative flex-1 max-w-sm">
                     <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
                       <MagnifyingGlass size={15} />
@@ -3896,77 +4123,106 @@ export default function AdminPage() {
                       className="w-full pl-8 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-mono focus:outline-none focus:border-cyan-500 shadow-2xs"
                     />
                   </div>
-                  <div className="inline-flex items-center bg-white border border-slate-200 rounded-xl p-1 text-xs font-mono">
-                    <button
-                      type="button"
-                      onClick={() => setRecruitmentFilter('active')}
-                      className={`px-3 py-1.5 rounded-lg font-bold transition-colors cursor-pointer ${
-                        recruitmentFilter === 'active'
-                          ? 'bg-cyan-600 text-white'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      Active ({applications.filter((a) => a.status !== 'history').length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setRecruitmentFilter('history')}
-                      className={`px-3 py-1.5 rounded-lg font-bold transition-colors cursor-pointer ${
-                        recruitmentFilter === 'history'
-                          ? 'bg-slate-800 text-white'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      History ({applications.filter((a) => a.status === 'history').length})
-                    </button>
-                  </div>
                 </div>
 
-                {/* Applications Table */}
+                {/* Applications table with its own vertical scroll area */}
                 {loadingRecruitment ? (
                   <div className="py-16 text-center bg-white rounded-2xl border border-slate-200 shadow-xs">
                     <div className="w-8 h-8 border-2 border-cyan-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
                     <p className="text-slate-500 font-mono text-sm">Loading applications…</p>
                   </div>
-                ) : applications.length === 0 ? (
+                ) : filteredApplications.length === 0 ? (
                   <div className="py-16 text-center border border-dashed border-slate-300 rounded-2xl bg-white shadow-xs">
                     <FolderUser size={40} className="text-slate-300 mx-auto mb-3" />
-                    <p className="text-slate-600 font-bold">No applications received yet</p>
+                    <p className="text-slate-600 font-bold">
+                      {applications.length === 0
+                        ? 'No applications received yet'
+                        : recruitmentView === 'pending'
+                          ? 'No applications are waiting for review'
+                          : 'No recruitment decisions have been recorded yet'}
+                    </p>
                     <p className="text-slate-400 text-xs mt-1">
-                      Students who register through the &quot;Join CSSC&quot; modal will appear here.
+                      {applications.length === 0
+                        ? 'New applications from the Join CSSC form will appear here.'
+                        : 'Use the other view to see the saved recruitment decisions.'}
                     </p>
                   </div>
                 ) : (
-                  <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-xs">
-                    <table className="w-full text-left border-collapse">
-                      <thead>
+                  <div
+                    ref={recruitmentScrollRef}
+                    onScroll={(e) => {
+                      try { sessionStorage.setItem('cssc-admin-recruitment-scroll', String(e.currentTarget.scrollTop)) } catch { /* ignore */ }
+                    }}
+                    className="max-h-[62vh] min-h-48 overflow-auto overscroll-contain border border-slate-200 rounded-2xl bg-white shadow-xs"
+                  >
+                    <table className="min-w-[900px] w-full text-left border-collapse">
+                      <thead className="sticky top-0 z-10">
                         <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-mono uppercase text-slate-500">
+                          <th className="py-3 px-4">{recruitmentView === 'pending' ? 'Review' : 'Decision'}</th>
                           <th className="py-3 px-4">#</th>
                           <th className="py-3 px-4">Applicant Name</th>
                           <th className="py-3 px-4">Degree / Field</th>
                           <th className="py-3 px-4">Email</th>
                           <th className="py-3 px-4">Phone</th>
                           <th className="py-3 px-4">Applied Date</th>
-                          <th className="py-3 px-4 text-right">Action</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 text-xs font-mono">
-                        {applications
-                          .filter((a) =>
-                            recruitmentFilter === 'history'
-                              ? a.status === 'history'
-                              : a.status !== 'history'
-                          )
-                          .filter((a) => {
-                            const q = searchApplication.toLowerCase()
-                            return (
-                              a.full_name.toLowerCase().includes(q) ||
-                              a.degree.toLowerCase().includes(q) ||
-                              a.email.toLowerCase().includes(q)
-                            )
-                          })
-                          .map((a, idx) => (
+                        {filteredApplications.map((a, idx) => (
                             <tr key={a.id} className="hover:bg-slate-50/70 transition-colors">
+                              <td className="py-3 px-4">
+                                {recruitmentView === 'pending' ? (
+                                  <div className="flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedApplicant(a)}
+                                      className="p-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-cyan-800 transition-colors cursor-pointer"
+                                      title="View application"
+                                      aria-label={`View ${a.full_name}'s application`}
+                                    >
+                                      <Eye size={17} weight="bold" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => beginAcceptApplication(a)}
+                                      className="p-2 rounded-lg text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer"
+                                      title="Accept and set up member"
+                                      aria-label={`Accept ${a.full_name}`}
+                                    >
+                                      <UserPlus size={17} weight="bold" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        if (window.confirm(`Decline ${a.full_name}'s application? The decision will be saved in history.`)) {
+                                          void handleDeclineApplication(a.id)
+                                        }
+                                      }}
+                                      className="p-2 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                      title="Decline application"
+                                      aria-label={`Decline ${a.full_name}`}
+                                    >
+                                      <X size={17} weight="bold" />
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <div className="flex items-center gap-2">
+                                    <span className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] font-bold uppercase ${a.status === 'accepted' ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-700'}`}>
+                                      {a.status === 'accepted' ? <CheckCircle size={13} weight="fill" /> : <X size={13} weight="bold" />}
+                                      {a.status === 'accepted' ? 'Accepted' : 'Declined'}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedApplicant(a)}
+                                      className="p-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-cyan-800 transition-colors cursor-pointer"
+                                      title="View application"
+                                      aria-label={`View ${a.full_name}'s application`}
+                                    >
+                                      <Eye size={16} weight="bold" />
+                                    </button>
+                                  </div>
+                                )}
+                              </td>
                               <td className="py-3 px-4 text-slate-400 font-semibold">{idx + 1}</td>
                               <td className="py-3 px-4 font-bold text-slate-900 font-sans">{a.full_name}</td>
                               <td className="py-3 px-4 text-slate-700 font-medium">{a.degree}</td>
@@ -3990,31 +4246,9 @@ export default function AdminPage() {
                               </td>
                               <td className="py-3 px-4 text-slate-500 text-[11px]">
                                 {a.created_at ? a.created_at.split('T')[0] : 'N/A'}
-                              </td>
-                              <td className="py-3 px-4 text-right">
-                                <div className="flex items-center justify-end gap-1">
-                                  <button
-                                    onClick={() => setSelectedApplicant(a)}
-                                    className="p-1.5 rounded-lg text-slate-500 hover:text-cyan-700 hover:bg-cyan-50 transition-colors cursor-pointer"
-                                    title="View full application profile"
-                                  >
-                                    <Eye size={15} />
-                                  </button>
-                                  <button
-                                    onClick={() => handleToggleApplicantHistory(a)}
-                                    className="px-2 py-1 rounded-lg text-[10px] font-mono font-bold bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer"
-                                    title={a.status === 'history' ? 'Restore to Active' : 'Move to History'}
-                                  >
-                                    {a.status === 'history' ? 'Restore' : 'History'}
-                                  </button>
-                                  <button
-                                    onClick={() => handleDeleteApplication(a.id)}
-                                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                                    title="Delete applicant"
-                                  >
-                                    <Trash size={15} />
-                                  </button>
-                                </div>
+                                {recruitmentView === 'history' && a.reviewed_at && (
+                                  <div className="mt-1 text-[10px] text-slate-400">Reviewed {a.reviewed_at.split('T')[0]}</div>
+                                )}
                               </td>
                             </tr>
                           ))}
@@ -4061,6 +4295,29 @@ export default function AdminPage() {
                     </label>
                   </div>
 
+                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                      <h3 className="text-sm font-headline font-bold text-[#0e1e2e]">Cloudflare Turnstile CAPTCHA</h3>
+                      <p className="text-xs font-mono text-slate-500 mt-1">
+                        Require a Cloudflare security check for club applications, event registrations, and e-mail code requests.
+                      </p>
+                    </div>
+                    <label className="relative inline-flex items-center gap-3 cursor-pointer shrink-0">
+                      <span className={`text-xs font-mono font-bold ${antiSpamSettings.turnstile_enabled ? 'text-emerald-700' : 'text-slate-500'}`}>
+                        {antiSpamSettings.turnstile_enabled ? 'ENABLED' : 'DISABLED'}
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={antiSpamSettings.turnstile_enabled}
+                        onChange={(e) =>
+                          setAntiSpamSettings((prev) => ({ ...prev, turnstile_enabled: e.target.checked }))
+                        }
+                        className="sr-only peer"
+                      />
+                      <div className="w-12 h-6 bg-slate-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:right-[26px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-600 relative"></div>
+                    </label>
+                  </div>
+
                   <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
                     <div>
                       <h3 className="text-sm font-headline font-bold text-[#0e1e2e]">Registration verification method</h3>
@@ -4091,85 +4348,61 @@ export default function AdminPage() {
                           className="mt-1 accent-cyan-600"
                         />
                         <span>
-                          <strong className="block text-sm text-slate-900">E-mail OTP</strong>
-                          <span className="block text-xs text-slate-500 mt-1">Verify e-mail in a separate first step. If an event form has an e-mail field, the verified address is filled in automatically.</span>
+                          <strong className="block text-sm text-slate-900">E-mail OTP verification</strong>
+                          <span className="block text-xs text-slate-500 mt-1">Send a code to addresses on the allowed e-mail services below. An e-mail field is added to event forms when needed.</span>
                         </span>
                       </label>
                     </div>
                     {antiSpamSettings.mode === 'university_email_otp' && (
-                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
-                        <div>
-                          <h4 className="text-xs font-mono font-bold uppercase text-slate-800">Allowed e-mail services</h4>
-                          <p className="mt-1 text-xs text-slate-500">Only addresses ending with one of these domains can receive a verification code.</p>
+                      <div className="space-y-4">
+                        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3">
+                          <div>
+                            <h3 className="text-sm font-headline font-bold text-[#0e1e2e]">Allowed e-mail services</h3>
+                            <p className="text-xs font-mono text-slate-500 mt-1">Only addresses ending in one of these domains can receive a verification code.</p>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {antiSpamSettings.otp_domains.map((domain) => (
+                              <span key={domain} className="inline-flex items-center gap-2 rounded-full border border-cyan-200 bg-cyan-50 px-3 py-1.5 text-xs font-mono font-semibold text-cyan-900">
+                                {domain}
+                                <button
+                                  type="button"
+                                  disabled={antiSpamSettings.otp_domains.length <= 1}
+                                  onClick={() => setAntiSpamSettings((prev) => ({ ...prev, otp_domains: prev.otp_domains.filter((item) => item !== domain) }))}
+                                  className="rounded-full text-cyan-800 hover:text-rose-700 disabled:opacity-40"
+                                  aria-label={`Remove ${domain}`}
+                                >×</button>
+                              </span>
+                            ))}
+                          </div>
+                          <div className="flex flex-col sm:flex-row gap-2">
+                            <input
+                              type="text"
+                              value={newOtpDomain}
+                              onChange={(e) => setNewOtpDomain(e.target.value)}
+                              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddOtpDomain() } }}
+                              placeholder="@example.com"
+                              className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:border-cyan-500 focus:outline-none"
+                            />
+                            <button type="button" onClick={handleAddOtpDomain} className="rounded-lg bg-cyan-700 px-4 py-2 text-sm font-bold text-white hover:bg-cyan-800">Add service</button>
+                          </div>
                         </div>
-                        <div className="flex flex-wrap gap-2">
-                          {antiSpamSettings.otp_domains.map((domain) => (
-                            <span key={domain} className="inline-flex items-center gap-2 rounded-full border border-cyan-200 bg-white px-3 py-1.5 text-xs font-mono font-semibold text-cyan-900">
-                              {domain}
-                              <button
-                                type="button"
-                                disabled={antiSpamSettings.otp_domains.length <= 1}
-                                onClick={() => setAntiSpamSettings((prev) => ({
-                                  ...prev,
-                                  otp_domains: prev.otp_domains.filter((item) => item !== domain),
-                                }))}
-                                aria-label={`Remove ${domain}`}
-                                title={`Remove ${domain}`}
-                                className="text-slate-400 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-30"
-                              >
-                                <X size={14} weight="bold" />
-                              </button>
-                            </span>
-                          ))}
-                        </div>
-                        <div className="flex flex-col sm:flex-row gap-2">
-                          <input
-                            type="text"
-                            value={newOtpDomain}
-                            onChange={(e) => setNewOtpDomain(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault()
-                                handleAddOtpDomain()
-                              }
-                            }}
-                            placeholder="@example.com"
-                            aria-label="Add allowed e-mail domain"
-                            className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono focus:border-cyan-500 focus:outline-none"
-                          />
-                          <button
-                            type="button"
-                            onClick={handleAddOtpDomain}
-                            className="inline-flex items-center justify-center gap-2 rounded-lg bg-cyan-700 px-4 py-2 text-xs font-mono font-bold text-white hover:bg-cyan-800"
-                          >
-                            <Plus size={15} weight="bold" /> Add service
-                          </button>
-                        </div>
-                        <div className="max-w-sm rounded-lg border border-slate-200 bg-white p-3">
-                          <label htmlFor="otp-network-hourly-limit" className="block text-xs font-mono font-bold text-slate-800">
-                            Verification requests per network each hour
-                          </label>
+                        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+                          <label className="block text-sm font-headline font-bold text-[#0e1e2e]" htmlFor="otp-network-hourly-limit">Network request limit per hour</label>
+                          <p className="text-xs font-mono text-slate-500 mt-1">Maximum verification requests allowed from one network in an hour.</p>
                           <input
                             id="otp-network-hourly-limit"
                             type="number"
                             min={1}
                             max={500}
-                            step={1}
                             value={antiSpamSettings.otp_ip_hourly_limit}
-                            onChange={(e) => setAntiSpamSettings((prev) => ({
-                              ...prev,
-                              otp_ip_hourly_limit: Math.max(1, Math.min(500, Math.floor(Number(e.target.value) || 1))),
-                            }))}
-                            className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:border-cyan-500 focus:outline-none"
+                            onChange={(e) => setAntiSpamSettings((prev) => ({ ...prev, otp_ip_hourly_limit: Math.max(1, Math.min(500, Math.floor(Number(e.target.value) || 1))) }))}
+                            className="mt-2 w-full max-w-xs rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:border-cyan-500 focus:outline-none"
                           />
-                          <p className="mt-1 text-[11px] font-mono text-slate-500">Default: 30. Applies across OTP requests from the same network.</p>
                         </div>
+                        <p className="text-xs font-mono text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">
+                          E-mail delivery uses <code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_USER</code>, <code>SMTP_PASS</code>, and <code>SMTP_FROM</code> from the server environment. Only the selected verification method is applied.
+                        </p>
                       </div>
-                    )}
-                    {antiSpamSettings.mode === 'university_email_otp' && (
-                      <p className="text-xs font-mono text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">
-                        E-mail delivery requires <code>BREVO_API_KEY</code>, <code>BREVO_SENDER_EMAIL</code>, and an active Brevo transactional-email account with an authenticated sender. Only the selected verification method is applied.
-                      </p>
                     )}
                   </div>
 
@@ -4430,6 +4663,92 @@ export default function AdminPage() {
                     </div>
                   </div>
                 </form>
+              </div>
+            )}
+
+            {activeTab === 'qrcode' && (
+              <div className="space-y-6">
+                <div>
+                  <h2 className="text-xl font-headline font-black text-[#0e1e2e] flex items-center gap-2">
+                    <QrCode size={22} className="text-cyan-700" weight="fill" />
+                    QR Code Generator
+                  </h2>
+                  <p className="mt-1 text-xs font-mono text-slate-500">Create a downloadable CSSC QR code from a web link or plain text.</p>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-6 items-start">
+                  <section className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setQrGeneratorMode('link')}
+                        className={`px-4 py-2 rounded-xl border text-xs font-mono font-bold transition-colors ${qrGeneratorMode === 'link' ? 'bg-cyan-50 border-cyan-300 text-cyan-900' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}
+                      >
+                        <LinkIcon size={14} className="inline mr-1.5" />Link
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setQrGeneratorMode('text')}
+                        className={`px-4 py-2 rounded-xl border text-xs font-mono font-bold transition-colors ${qrGeneratorMode === 'text' ? 'bg-cyan-50 border-cyan-300 text-cyan-900' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}
+                      >
+                        <ChatText size={14} className="inline mr-1.5" />Text
+                      </button>
+                    </div>
+
+                    <label className="block text-xs font-mono font-bold uppercase text-slate-700">
+                      {qrGeneratorMode === 'link' ? 'Web link' : 'Text to encode'}
+                      {qrGeneratorMode === 'link' ? (
+                        <input
+                          type="text"
+                          inputMode="url"
+                          value={qrGeneratorValue}
+                          maxLength={500}
+                          onChange={(e) => setQrGeneratorValue(e.target.value)}
+                          placeholder="https://example.com"
+                          className="mt-2 w-full px-3.5 py-3 border border-slate-300 rounded-xl text-sm font-sans font-normal focus:outline-none focus:border-cyan-500"
+                        />
+                      ) : (
+                        <textarea
+                          value={qrGeneratorValue}
+                          maxLength={500}
+                          onChange={(e) => setQrGeneratorValue(e.target.value)}
+                          rows={7}
+                          placeholder="Type the text you want people to scan..."
+                          className="mt-2 w-full px-3.5 py-3 border border-slate-300 rounded-xl text-sm font-sans font-normal focus:outline-none focus:border-cyan-500 resize-y"
+                        />
+                      )}
+                    </label>
+                    <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
+                      <span>Up to 500 characters</span>
+                      <span>{qrGeneratorValue.length}/500</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setQrGeneratorValue('')}
+                      disabled={!qrGeneratorValue}
+                      className="px-3 py-2 rounded-lg border border-slate-200 text-slate-600 text-xs font-mono font-bold hover:bg-slate-50 disabled:opacity-40"
+                    >
+                      Clear
+                    </button>
+                  </section>
+
+                  <section className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs min-h-80 flex flex-col items-center justify-center text-center">
+                    {qrGeneratorValue.trim() ? (
+                      <QrCodeWithLogo
+                        url={qrGeneratorValue.trim()}
+                        size={250}
+                        showActions
+                        filename="cssc-custom-qr-code.png"
+                      />
+                    ) : (
+                      <div className="text-slate-400">
+                        <QrCode size={56} className="mx-auto mb-3 text-slate-300" />
+                        <p className="font-semibold text-slate-600">Your QR code will appear here</p>
+                        <p className="text-xs mt-1">Enter a link or text to get started.</p>
+                      </div>
+                    )}
+                  </section>
+                </div>
               </div>
             )}
           </>
@@ -5023,21 +5342,22 @@ export default function AdminPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <label className="block text-xs font-mono uppercase text-slate-700 font-semibold">
-                      Workshop Photos & Gallery
+                      Workshop Archive Gallery
                     </label>
                     <p className="text-[11px] text-slate-500">
                       {currentEventImages.length > 0
-                        ? `${currentEventImages.length} photo${currentEventImages.length > 1 ? 's' : ''} in this event gallery`
-                        : 'No photos uploaded yet for this workshop'}
+                        ? `${currentEventImages.length} media item${currentEventImages.length === 1 ? '' : 's'} in this event archive`
+                        : 'No photos or videos uploaded for this workshop yet'}
                     </p>
+                    <p className="text-[10px] text-slate-400">Photos: JPEG, PNG, WebP. Videos: MP4, M4V, WebM, MOV, OGV (100 MB max each).</p>
                   </div>
 
                   <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-white text-xs font-mono font-medium cursor-pointer transition-colors shadow-xs">
                     <UploadSimple size={15} />
-                    <span>{uploadingEventImg ? 'Uploading...' : 'Upload Photos'}</span>
+                    <span>{uploadingEventImg ? 'Uploading...' : 'Upload Photos & Videos'}</span>
                     <input
                       type="file"
-                      accept="image/*"
+                      accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime,video/ogg,video/x-m4v,.jpg,.jpeg,.png,.webp,.mp4,.m4v,.webm,.mov,.ogv"
                       multiple
                       onChange={handleEventImageUpload}
                       className="hidden"
@@ -5082,17 +5402,32 @@ export default function AdminPage() {
                         key={img}
                         className="relative group aspect-square rounded-lg overflow-hidden border border-slate-200 bg-slate-100 shadow-2xs"
                       >
-                        <img
-                          src={img}
-                          alt={`Workshop photo ${idx + 1}`}
-                          className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105"
-                          onError={(e) => {
-                            (e.target as HTMLImageElement).src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 24 24" fill="none" stroke="%2394a3b8" stroke-width="1.5"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>'
-                          }}
-                        />
+                        {isVideoMedia(img) ? (
+                          <>
+                            <video
+                              src={img}
+                              muted
+                              preload="metadata"
+                              className="w-full h-full object-cover"
+                              aria-label={`Workshop video ${idx + 1}`}
+                            />
+                            <span className="absolute top-1 right-1 rounded bg-slate-950/80 px-1.5 py-0.5 text-[8px] font-mono font-bold text-white">
+                              VIDEO
+                            </span>
+                          </>
+                        ) : (
+                          <img
+                            src={img}
+                            alt={`Workshop photo ${idx + 1}`}
+                            className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105"
+                            onError={(e) => {
+                              (e.target as HTMLImageElement).src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 24 24" fill="none" stroke="%2394a3b8" stroke-width="1.5"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>'
+                            }}
+                          />
+                        )}
 
-                        {/* First image badge: Cover */}
-                        {idx === 0 && (
+                        {/* Mark the first photo as the event card cover. */}
+                        {idx === currentEventImages.findIndex((media) => !isVideoMedia(media)) && !isVideoMedia(img) && (
                           <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-cyan-700/90 text-white shadow-xs pointer-events-none">
                             Cover
                           </span>
@@ -5105,7 +5440,7 @@ export default function AdminPage() {
                             onClick={() => handleDeleteEventImage(img)}
                             disabled={deletingImage === img}
                             className="p-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white shadow transition-transform hover:scale-110 disabled:opacity-50"
-                            title="Delete this photo from this event"
+                            title="Delete this media from this event"
                           >
                             <Trash size={14} />
                           </button>
@@ -5123,9 +5458,9 @@ export default function AdminPage() {
                 ) : (
                   <div className="py-6 px-4 text-center bg-white rounded-xl border border-dashed border-slate-300">
                     <ImageIcon size={28} className="mx-auto text-slate-300 mb-1.5" />
-                    <p className="text-xs text-slate-600 font-medium">No event photos in this folder yet</p>
+                    <p className="text-xs text-slate-600 font-medium">No event media in this folder yet</p>
                     <p className="text-[11px] text-slate-400 font-mono mt-0.5">
-                      Click &quot;Upload Photos&quot; above to add workshop images, slides, or group photos
+                      Upload photos and videos to build this workshop archive
                     </p>
                   </div>
                 )}
@@ -5166,18 +5501,36 @@ export default function AdminPage() {
 
       {/* MEMBER MODAL (ADD / EDIT) */}
       {showMemberModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl border border-slate-200 max-w-lg w-full p-6 shadow-2xl relative my-8">
-            <button
-              onClick={() => setShowMemberModal(false)}
-              className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
-            >
-              <X size={20} />
-            </button>
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-start justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl border border-slate-200 max-w-lg w-full p-5 sm:p-6 shadow-2xl relative my-auto max-h-[calc(100dvh-1.5rem)] overflow-y-auto">
+            <div className="sticky top-0 z-10 -mx-5 sm:-mx-6 -mt-5 sm:-mt-6 mb-4 flex items-center justify-between gap-3 border-b border-slate-100 bg-white/95 px-5 sm:px-6 pt-5 sm:pt-6 pb-3 backdrop-blur">
+              <h2 className="text-lg font-headline font-bold text-[#0e1e2e]">
+                {editingMember
+                  ? 'Edit Member Information'
+                  : recruitmentApplicantToAccept
+                    ? 'Set Up New Member'
+                    : 'Add New Member to Team'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMemberModal(false)
+                  setRecruitmentApplicantToAccept(null)
+                }}
+                className="shrink-0 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                aria-label="Close member setup"
+              >
+                <X size={20} />
+              </button>
+            </div>
 
-            <h2 className="text-lg font-headline font-bold text-[#0e1e2e] mb-4">
-              {editingMember ? 'Edit Member Information' : 'Add New Member to Team'}
-            </h2>
+            {recruitmentApplicantToAccept && (
+              <div className="mb-4 p-3 rounded-xl bg-cyan-50 border border-cyan-200 text-sm text-cyan-950">
+                <span className="text-[10px] font-mono font-bold uppercase tracking-wide text-cyan-700 block">Applicant accepting</span>
+                <span className="font-semibold">{recruitmentApplicantToAccept.full_name}</span>
+                <span className="block text-xs text-cyan-800 mt-1">The name and email are prefilled; you can edit the member details below.</span>
+              </div>
+            )}
 
             <form onSubmit={handleSaveMember} className="space-y-4">
               {/* Member Photo Upload & Preview */}
@@ -5335,7 +5688,10 @@ export default function AdminPage() {
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setShowMemberModal(false)}
+                  onClick={() => {
+                    setShowMemberModal(false)
+                    setRecruitmentApplicantToAccept(null)
+                  }}
                   className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-mono font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   Cancel
@@ -5344,7 +5700,11 @@ export default function AdminPage() {
                   type="submit"
                   className="px-5 py-2 bg-cyan-600 hover:bg-cyan-700 text-white rounded-xl text-xs font-mono font-bold transition-colors shadow-xs"
                 >
-                  {editingMember ? 'Save Member' : 'Add Member'}
+                  {editingMember
+                    ? 'Save Member'
+                    : recruitmentApplicantToAccept
+                      ? 'Add Member & Accept Applicant'
+                      : 'Add Member'}
                 </button>
               </div>
             </form>

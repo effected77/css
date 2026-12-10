@@ -30,12 +30,12 @@ export async function DELETE(request: Request) {
 
     if (fs.existsSync(fullPath)) {
       fs.unlinkSync(fullPath);
-      return NextResponse.json({ success: true, message: 'Image deleted successfully' });
+      return NextResponse.json({ success: true, message: 'Media deleted successfully' });
     } else {
       return NextResponse.json({ error: 'File not found on disk' }, { status: 404 });
     }
   } catch (error) {
-    console.error('Error deleting event image:', error);
-    return NextResponse.json({ error: 'Failed to delete image' }, { status: 500 });
+    console.error('Error deleting event media:', error);
+    return NextResponse.json({ error: 'Failed to delete media' }, { status: 500 });
   }
 }
