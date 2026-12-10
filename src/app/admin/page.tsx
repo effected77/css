@@ -1047,6 +1047,10 @@ export default function AdminPage() {
       showNotification('Stop the current recording first', 'error')
       return
     }
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      showNotification('Microphone recording requires HTTPS or localhost with mic access', 'error')
+      return
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
       const recorder = new MediaRecorder(stream)

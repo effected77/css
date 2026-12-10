@@ -4,6 +4,7 @@ import path from 'path';
 import { randomUUID } from 'crypto';
 import { isAdminRequest } from '@/utils/adminAuth';
 import { nextEventMediaOrder } from '@/utils/eventMedia';
+import { sanitizeArticleFolder } from '@/utils/articleStorage';
 
 const MAX_MEMBER_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_EVENT_MEDIA_BYTES = 100 * 1024 * 1024;
@@ -173,7 +174,7 @@ export async function POST(request: Request) {
         url: `/assets/quizzes/${safeFolder}/${fileName}`,
       });
     } else if (type === 'article') {
-      const safeFolder = targetId.replace(/[^a-zA-Z0-9_-]/g, '_') || `article_${Date.now()}`;
+      const safeFolder = sanitizeArticleFolder(targetId, `article-${Date.now()}`);
       const articleDir = path.join(process.cwd(), 'src', 'assets', 'articles', safeFolder);
       if (!fs.existsSync(articleDir)) {
         fs.mkdirSync(articleDir, { recursive: true });
