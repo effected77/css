@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getQuizzes, saveQuizzes, getQuizById, computeScores } from '@/utils/quizStorage';
+import { getQuizzes, saveQuizzes, getQuizById, computeScores, normalizeQuizQuestion } from '@/utils/quizStorage';
+import { QuizMode } from '@/types/quiz';
 import { isAdminRequest } from '@/utils/adminAuth';
 
 export async function GET(
@@ -40,21 +41,26 @@ export async function PUT(
     }
 
     const current = quizzes[index];
-    const parsedStarting =
-      body.starting_time !== undefined && body.starting_time !== '' && Number.isFinite(Number(body.starting_time))
-        ? Math.min(300, Math.max(0, Math.floor(Number(body.starting_time))))
-        : (current.starting_time ?? 20);
+    const nextMode: QuizMode = body.quiz_mode === 'standard' ? 'standard' : body.quiz_mode === 'live' ? 'live' : (current.quiz_mode === 'standard' ? 'standard' : 'live');
+    const parseOptTimer = (val: unknown, fallback: number, max = 3600) =>
+      val !== undefined && val !== null && val !== '' && Number.isFinite(Number(val))
+        ? Math.min(max, Math.max(0, Math.floor(Number(val))))
+        : fallback;
 
     const updated = {
       ...current,
       title: body.title !== undefined ? body.title : current.title,
       description: body.description !== undefined ? body.description : current.description,
-      starting_time: parsedStarting,
-      time_per_question: body.time_per_question !== undefined ? Math.max(5, Number(body.time_per_question)) : current.time_per_question,
-      time_between_questions: body.time_between_questions !== undefined ? Math.max(2, Number(body.time_between_questions)) : (current.time_between_questions ?? 5),
+      quiz_mode: nextMode,
+      allow_retake: body.allow_retake !== undefined ? Boolean(body.allow_retake) : Boolean(current.allow_retake),
+      starting_time: parseOptTimer(body.starting_time, current.starting_time ?? (nextMode === 'standard' ? 0 : 20), 300),
+      time_per_question: parseOptTimer(body.time_per_question, current.time_per_question ?? (nextMode === 'standard' ? 0 : 20), 3600),
+      time_between_questions: parseOptTimer(body.time_between_questions, current.time_between_questions ?? (nextMode === 'standard' ? 0 : 5), 300),
       is_active: body.is_active !== undefined ? Boolean(body.is_active) : current.is_active,
       state: body.state !== undefined ? body.state : current.state,
-      questions: Array.isArray(body.questions) ? body.questions : current.questions,
+      questions: Array.isArray(body.questions)
+        ? body.questions.map((q: any, i: number) => normalizeQuizQuestion(q, i))
+        : current.questions,
     };
 
     quizzes[index] = updated;

@@ -1,6 +1,38 @@
 import fs from 'fs';
 import path from 'path';
-import { Quiz, QuizParticipant, QuizQuestion, RegisteredPlayer, PlayerAnswer } from '@/types/quiz';
+import { Quiz, QuizOption, QuizParticipant, QuizQuestion, RegisteredPlayer, PlayerAnswer } from '@/types/quiz';
+
+export function normalizeQuizOption(opt: string | QuizOption): QuizOption {
+  if (typeof opt === 'string') {
+    return { text: opt };
+  }
+  const scale = Number(opt?.image_scale);
+  return {
+    text: typeof opt?.text === 'string' ? opt.text : '',
+    image_url: typeof opt?.image_url === 'string' && opt.image_url ? opt.image_url : undefined,
+    image_large: Boolean(opt?.image_large) || undefined,
+    image_scale: Number.isFinite(scale) && scale > 0 ? Math.min(200, Math.max(30, scale)) : undefined,
+    audio_url: typeof opt?.audio_url === 'string' && opt.audio_url ? opt.audio_url : undefined,
+  };
+}
+
+export function normalizeQuizQuestion(q: any, index = 0): QuizQuestion {
+  const options: QuizOption[] = Array.isArray(q?.options)
+    ? q.options.map((o: any) => normalizeQuizOption(o))
+    : [];
+  const scale = Number(q?.image_scale);
+  return {
+    id: q?.id || `q_${index + 1}_${Date.now()}`,
+    question: typeof q?.question === 'string' ? q.question : '',
+    image_url: typeof q?.image_url === 'string' && q.image_url ? q.image_url : undefined,
+    image_large: Boolean(q?.image_large) || undefined,
+    image_scale: Number.isFinite(scale) && scale > 0 ? Math.min(200, Math.max(30, scale)) : undefined,
+    audio_url: typeof q?.audio_url === 'string' && q.audio_url ? q.audio_url : undefined,
+    options,
+    correct_answer: typeof q?.correct_answer === 'number' ? q.correct_answer : 0,
+    points: q?.points || 1000,
+  };
+}
 
 const QUIZZES_FILE = path.join(process.cwd(), 'src', 'quizzes.json');
 
@@ -15,16 +47,38 @@ export function getQuizzes(): Quiz[] {
     if (!Array.isArray(parsed)) return [];
 
     // Ensure all required fields exist
-    return parsed.map((q: any) => ({
-      ...q,
-      starting_time: q.starting_time !== undefined ? Math.max(0, Number(q.starting_time)) : 20,
-      time_between_questions: q.time_between_questions ?? 5,
-      state: q.state ?? (q.is_active ? 'waiting' : 'closed'),
-      registered_players: Array.isArray(q.registered_players) ? q.registered_players : [],
-      player_answers: Array.isArray(q.player_answers) ? q.player_answers : [],
-      participants: Array.isArray(q.participants) ? q.participants : [],
-      winners_revealed: Boolean(q.winners_revealed),
-    }));
+    return parsed.map((q: any) => {
+      const mode = q.quiz_mode === 'standard' ? 'standard' : 'live';
+      return {
+        ...q,
+        quiz_mode: mode,
+        allow_retake: Boolean(q.allow_retake),
+        starting_time:
+          q.starting_time !== undefined && Number.isFinite(Number(q.starting_time))
+            ? Math.max(0, Number(q.starting_time))
+            : mode === 'standard'
+            ? 0
+            : 20,
+        time_per_question:
+          q.time_per_question !== undefined && Number.isFinite(Number(q.time_per_question))
+            ? Math.max(0, Number(q.time_per_question))
+            : mode === 'standard'
+            ? 0
+            : 20,
+        time_between_questions:
+          q.time_between_questions !== undefined && Number.isFinite(Number(q.time_between_questions))
+            ? Math.max(0, Number(q.time_between_questions))
+            : mode === 'standard'
+            ? 0
+            : 5,
+        state: q.state ?? (q.is_active ? 'waiting' : 'closed'),
+        questions: Array.isArray(q.questions) ? q.questions.map((item: any, idx: number) => normalizeQuizQuestion(item, idx)) : [],
+        registered_players: Array.isArray(q.registered_players) ? q.registered_players : [],
+        player_answers: Array.isArray(q.player_answers) ? q.player_answers : [],
+        participants: Array.isArray(q.participants) ? q.participants : [],
+        winners_revealed: Boolean(q.winners_revealed),
+      };
+    });
   } catch (err) {
     console.error('Error reading quizzes.json:', err);
     return [];

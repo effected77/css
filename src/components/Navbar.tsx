@@ -39,9 +39,19 @@ export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const [activeItem, setActiveItem] = useState('#home')
+  const [hasVisibleArticles, setHasVisibleArticles] = useState(false)
   const pathname = usePathname()
   const router = useRouter()
   const { t, language, setLanguage } = useLanguage()
+
+  useEffect(() => {
+    fetch('/api/articles?public=1', { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((data) => {
+        setHasVisibleArticles(Array.isArray(data) && data.length > 0)
+      })
+      .catch(() => setHasVisibleArticles(false))
+  }, [pathname])
 
   // Track logo clicks: 5 clicks in less than 3 seconds opens /admin
   const logoClicksRef = useRef<number[]>([])
@@ -65,6 +75,7 @@ export default function Navbar() {
   const menuItems = [
     { href: '#home', label: t('nav.home') },
     { href: '#upcoming-event', label: t('nav.upcoming', 'UPCOMING') },
+    ...(hasVisibleArticles ? [{ href: '#articles', label: t('nav.articles', 'ARTICLES') }] : []),
     { href: '#events', label: t('nav.workshops') },
     { href: '#about', label: t('nav.about') },
     { href: '#testimonials', label: t('nav.voices') },
@@ -85,6 +96,7 @@ export default function Navbar() {
           'testimonials',
           'about',
           'events',
+          ...(hasVisibleArticles ? ['articles'] : []),
           'upcoming-event',
           'home',
         ]

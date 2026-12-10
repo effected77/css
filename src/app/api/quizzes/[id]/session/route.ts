@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getQuizzes, saveQuizzes, getQuizById, getQuizPhase, computeScores } from '@/utils/quizStorage';
+import { getQuizzes, saveQuizzes, getQuizById, getQuizPhase, computeScores, normalizeQuizQuestion } from '@/utils/quizStorage';
+import { QuizMode } from '@/types/quiz';
 import { isAdminRequest } from '@/utils/adminAuth';
 
 export const dynamic = 'force-dynamic';
@@ -14,22 +15,48 @@ export async function GET(
     return NextResponse.json({ error: 'Quiz not found' }, { status: 404 });
   }
 
+  const quizMode: QuizMode = quiz.quiz_mode === 'standard' ? 'standard' : 'live';
   const phaseData = getQuizPhase(quiz);
 
   // If question is active, include current question WITHOUT correct_answer
   let currentQuestion = null;
   if (phaseData.state === 'started' && phaseData.phase === 'question') {
-    const q = quiz.questions[phaseData.questionIndex];
-    if (q) {
+    const rawQ = quiz.questions[phaseData.questionIndex];
+    if (rawQ) {
+      const q = normalizeQuizQuestion(rawQ, phaseData.questionIndex);
       currentQuestion = {
         id: q.id,
         question: q.question,
+        image_url: q.image_url,
+        image_large: q.image_large,
+        image_scale: q.image_scale,
+        audio_url: q.audio_url,
         options: q.options,
         index: phaseData.questionIndex,
         total: quiz.questions.length,
       };
     }
   }
+
+  // For standard solo quizzes, send all questions (without correct_answer) when not closed
+  const standardQuestions =
+    quizMode === 'standard' && quiz.state !== 'closed'
+      ? quiz.questions.map((rawQ, idx) => {
+          const q = normalizeQuizQuestion(rawQ, idx);
+          return {
+            id: q.id,
+            question: q.question,
+            image_url: q.image_url,
+            image_large: q.image_large,
+            image_scale: q.image_scale,
+            audio_url: q.audio_url,
+            options: q.options,
+            points: q.points ?? 1000,
+            index: idx,
+            total: quiz.questions.length,
+          };
+        })
+      : null;
 
   // Only the host's explicit reveal action may publish the rankings.
   const isWinnersRevealed = Boolean(quiz.winners_revealed);
@@ -39,9 +66,11 @@ export async function GET(
       id: quiz.id,
       title: quiz.title,
       description: quiz.description,
-      starting_time: quiz.starting_time ?? 20,
-      time_per_question: quiz.time_per_question,
-      time_between_questions: quiz.time_between_questions ?? 5,
+      quiz_mode: quizMode,
+      allow_retake: Boolean(quiz.allow_retake),
+      starting_time: quiz.starting_time ?? (quizMode === 'standard' ? 0 : 20),
+      time_per_question: quiz.time_per_question ?? (quizMode === 'standard' ? 0 : 20),
+      time_between_questions: quiz.time_between_questions ?? (quizMode === 'standard' ? 0 : 5),
       state: quiz.state,
       quiz_started_at: quiz.quiz_started_at,
       serverTimeMs: Date.now(),
@@ -49,6 +78,7 @@ export async function GET(
       registeredCount: (quiz.registered_players || []).length,
       phaseData,
       currentQuestion,
+      standardQuestions,
       winners_revealed: isWinnersRevealed,
       participants: isWinnersRevealed ? (quiz.participants?.length ? quiz.participants : computeScores(quiz, true)) : null,
     },

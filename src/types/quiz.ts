@@ -1,7 +1,19 @@
+export interface QuizOption {
+  text: string;
+  image_url?: string;
+  image_large?: boolean;
+  image_scale?: number;
+  audio_url?: string;
+}
+
 export interface QuizQuestion {
   id: string;
   question: string;
-  options: string[];
+  image_url?: string;
+  image_large?: boolean;
+  image_scale?: number;
+  audio_url?: string;
+  options: (string | QuizOption)[];
   correct_answer: number;
   points?: number;
 }
@@ -33,15 +45,18 @@ export interface PlayerAnswer {
   submitted_at: string;
 }
 
+export type QuizMode = 'live' | 'standard';
 export type QuizState = 'closed' | 'waiting' | 'started' | 'finished' | 'winners';
 
 export interface Quiz {
   id: string;
   title: string;
   description: string;
-  starting_time: number; // in seconds (countdown after Start before Question 1, default 20)
-  time_per_question: number; // in seconds
-  time_between_questions: number; // in seconds (countdown between questions)
+  quiz_mode?: QuizMode; // 'live' (synchronized competition) | 'standard' (solo self-paced)
+  allow_retake?: boolean; // allow standard solo quiz participants to retake the quiz
+  starting_time: number; // in seconds (countdown after Start before Question 1, default 20 for live, 0 for standard)
+  time_per_question: number; // in seconds (0 = unlimited in standard mode)
+  time_between_questions: number; // in seconds (0 = no wait time)
   state: QuizState;
   is_active: boolean;
   created_at: string;

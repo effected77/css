@@ -11,6 +11,7 @@ export interface RecruitmentApplication {
   interests?: string;
   motivation?: string;
   portfolio?: string;
+  status?: 'active' | 'history';
   created_at: string;
 }
 

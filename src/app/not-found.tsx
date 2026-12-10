@@ -1,5 +1,7 @@
+'use client'
+
 import Link from 'next/link'
-import { ArrowLeft, Warning } from '@phosphor-icons/react/dist/ssr'
+import { ArrowLeft, Warning } from '@phosphor-icons/react'
 
 export default function NotFound() {
   return (

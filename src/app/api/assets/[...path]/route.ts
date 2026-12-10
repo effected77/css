@@ -38,6 +38,36 @@ export async function GET(
       case '.webp':
         contentType = 'image/webp';
         break;
+      case '.gif':
+        contentType = 'image/gif';
+        break;
+      case '.svg':
+        contentType = 'image/svg+xml';
+        break;
+      case '.mp3':
+        contentType = 'audio/mpeg';
+        break;
+      case '.wav':
+        contentType = 'audio/wav';
+        break;
+      case '.ogg':
+        contentType = 'audio/ogg';
+        break;
+      case '.webm':
+        contentType = 'audio/webm';
+        break;
+      case '.m4a':
+        contentType = 'audio/mp4';
+        break;
+      case '.mp4':
+        contentType = 'video/mp4';
+        break;
+      case '.mov':
+        contentType = 'video/quicktime';
+        break;
+      case '.ogv':
+        contentType = 'video/ogg';
+        break;
       default:
         return new NextResponse('Unsupported asset type', { status: 415 });
     }

@@ -55,16 +55,47 @@ import {
   CaretUp,
   Hourglass,
   ClockCounterClockwise,
+  Newspaper,
+  Microphone,
+  StopCircle,
 } from '@phosphor-icons/react'
 import { QrCodeWithLogo, QrCodeModal } from '@/components/QrCodeWithLogo'
 
 // ─── Quiz & Messaging & Recruitment Types ─────────────────────────
+interface QuizOptionInput {
+  text: string
+  image_url?: string
+  image_large?: boolean
+  image_scale?: number
+  audio_url?: string
+}
+
 interface QuizQuestion {
   id: string
   question: string
-  options: string[]
+  image_url?: string
+  image_large?: boolean
+  image_scale?: number
+  audio_url?: string
+  options: (string | QuizOptionInput)[]
   correct_answer: number
   points?: number
+}
+
+interface ArticleItem {
+  id: string
+  title: string
+  description?: string
+  date?: string
+  cover_image?: string
+  html_content: string
+  css_content?: string
+  folder: string
+  images?: string[]
+  media?: string[]
+  is_visible?: boolean
+  created_at: string
+  updated_at: string
 }
 
 interface QuizParticipant {
@@ -82,6 +113,8 @@ interface QuizItem {
   id: string
   title: string
   description: string
+  quiz_mode?: 'live' | 'standard'
+  allow_retake?: boolean
   starting_time?: number
   time_per_question: number
   time_between_questions: number
@@ -117,6 +150,7 @@ interface RecruitmentApp {
   interests?: string
   motivation?: string
   portfolio?: string
+  status?: 'active' | 'history'
   created_at: string
 }
 
@@ -188,7 +222,27 @@ export default function AdminPage() {
   const [loginError, setLoginError] = useState('')
   const [isLoggingIn, setIsLoggingIn] = useState(false)
 
-  const [activeTab, setActiveTab] = useState<'events' | 'members' | 'overview' | 'quizzes' | 'messages' | 'recruitment' | 'antispam'>('overview')
+  const [activeTab, setActiveTab] = useState<'events' | 'articles' | 'members' | 'overview' | 'quizzes' | 'messages' | 'recruitment' | 'antispam'>('overview')
+
+  // ─── Articles state ───────────────────────────────────────────
+  const [articles, setArticles] = useState<ArticleItem[]>([])
+  const [loadingArticles, setLoadingArticles] = useState(false)
+  const [showArticleModal, setShowArticleModal] = useState(false)
+  const [editingArticle, setEditingArticle] = useState<ArticleItem | null>(null)
+  const [articleForm, setArticleForm] = useState({
+    title: '',
+    description: '',
+    date: '',
+    cover_image: '',
+    folder: '',
+    html_content: '',
+    css_content: '',
+    is_visible: true,
+  })
+  const [articleImages, setArticleImages] = useState<string[]>([])
+  const [uploadingArticlePhoto, setUploadingArticlePhoto] = useState(false)
+  const [savingArticle, setSavingArticle] = useState(false)
+  const [copiedArticleLink, setCopiedArticleLink] = useState<string | null>(null)
 
   // ─── Anti-Spam Registration state ─────────────────────────────
   const [antiSpamSettings, setAntiSpamSettings] = useState({
@@ -223,14 +277,35 @@ export default function AdminPage() {
   const [quizForm, setQuizForm] = useState({
     title: '',
     description: '',
+    quiz_mode: 'live' as 'live' | 'standard',
+    allow_retake: false,
     starting_time: 20,
     time_per_question: 20,
     time_between_questions: 5,
   })
   const [adminQuizNowMs, setAdminQuizNowMs] = useState<number>(Date.now())
-  const [quizQuestions, setQuizQuestions] = useState<Omit<QuizQuestion, 'id' | 'points'>[]>([
-    { question: '', options: ['', '', '', ''], correct_answer: 0 },
+  const [quizQuestions, setQuizQuestions] = useState<
+    Array<{
+      question: string
+      image_url?: string
+      image_large?: boolean
+      image_scale?: number
+      audio_url?: string
+      options: QuizOptionInput[]
+      correct_answer: number
+    }>
+  >([
+    {
+      question: '',
+      options: [{ text: '' }, { text: '' }, { text: '' }, { text: '' }],
+      correct_answer: 0,
+    },
   ])
+  const [quizUploadFolder, setQuizUploadFolder] = useState('quiz-media')
+  const [uploadingQuizMediaKey, setUploadingQuizMediaKey] = useState<string | null>(null)
+  const [recordingMediaKey, setRecordingMediaKey] = useState<string | null>(null)
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null)
+  const recordedChunksRef = useRef<Blob[]>([])
   const [savingQuiz, setSavingQuiz] = useState(false)
   const [copiedQuizLink, setCopiedQuizLink] = useState<string | null>(null)
   const [expandedQuizzes, setExpandedQuizzes] = useState<Record<string, boolean>>({})
@@ -259,6 +334,7 @@ export default function AdminPage() {
   const [loadingRecruitment, setLoadingRecruitment] = useState(false)
   const [togglingRecruitment, setTogglingRecruitment] = useState(false)
   const [searchApplication, setSearchApplication] = useState('')
+  const [recruitmentFilter, setRecruitmentFilter] = useState<'active' | 'history'>('active')
   const [selectedApplicant, setSelectedApplicant] = useState<RecruitmentApp | null>(null)
 
   const [events, setEvents] = useState<EventItem[]>([])
@@ -496,10 +572,24 @@ export default function AdminPage() {
     if (isAuthenticated) {
       void fetchData()
       void fetchQuizzes(true)
+      void fetchArticles(true)
       void fetchMessages()
       void fetchRecruitment()
     }
   }, [isAuthenticated])
+
+  const fetchArticles = async (silent = false) => {
+    if (!silent) setLoadingArticles(true)
+    try {
+      const res = await fetch('/api/articles', { cache: 'no-store' })
+      if (res.ok) {
+        const data = await res.json()
+        setArticles(Array.isArray(data) ? data : [])
+      }
+    } finally {
+      if (!silent) setLoadingArticles(false)
+    }
+  }
 
   const showNotification = (text: string, type: 'success' | 'error' = 'success') => {
     setActionMessage({ text, type })
@@ -600,6 +690,7 @@ export default function AdminPage() {
       }, 3000)
       return () => window.clearInterval(refreshTimer)
     }
+    if (activeTab === 'articles') fetchArticles()
     if (activeTab === 'messages') fetchMessages()
     if (activeTab === 'recruitment') fetchRecruitment()
   }, [activeTab, isAuthenticated, showLeaderboard]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -641,10 +732,57 @@ export default function AdminPage() {
     }
   }
 
+  const handleToggleApplicantHistory = async (app: RecruitmentApp) => {
+    const nextStatus = app.status === 'history' ? 'active' : 'history'
+    try {
+      const res = await fetch('/api/recruitment', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: app.id, status: nextStatus }),
+      })
+      if (res.ok) {
+        setApplications((prev) =>
+          prev.map((a) => (a.id === app.id ? { ...a, status: nextStatus } : a))
+        )
+        showNotification(nextStatus === 'history' ? 'Moved to history' : 'Restored to active applicants')
+      } else {
+        showNotification('Failed to update applicant status', 'error')
+      }
+    } catch {
+      showNotification('Error updating applicant status', 'error')
+    }
+  }
+
+  const normalizeAdminOption = (o: string | QuizOptionInput): QuizOptionInput =>
+    typeof o === 'string'
+      ? { text: o }
+      : {
+          text: o?.text || '',
+          image_url: o?.image_url,
+          image_large: Boolean(o?.image_large),
+          image_scale: o?.image_scale,
+          audio_url: o?.audio_url,
+        }
+
   const openNewQuizModal = () => {
     setEditingQuiz(null)
-    setQuizForm({ title: '', description: '', starting_time: 20, time_per_question: 20, time_between_questions: 5 })
-    setQuizQuestions([{ question: '', options: ['', '', '', ''], correct_answer: 0 }])
+    setQuizUploadFolder(`quiz-${Date.now()}`)
+    setQuizForm({
+      title: '',
+      description: '',
+      quiz_mode: 'live',
+      allow_retake: false,
+      starting_time: 20,
+      time_per_question: 20,
+      time_between_questions: 5,
+    })
+    setQuizQuestions([
+      {
+        question: '',
+        options: [{ text: '' }, { text: '' }, { text: '' }, { text: '' }],
+        correct_answer: 0,
+      },
+    ])
     setShowQuizModal(true)
   }
 
@@ -653,20 +791,32 @@ export default function AdminPage() {
       const res = await fetch(`/api/quizzes/${quiz.id}`)
       if (res.ok) {
         const full = await res.json()
+        const mode: 'live' | 'standard' = full.quiz_mode === 'standard' ? 'standard' : 'live'
         setEditingQuiz(full)
+        setQuizUploadFolder(full.id || `quiz-${Date.now()}`)
         setQuizForm({
           title: full.title,
           description: full.description,
-          starting_time: full.starting_time ?? 20,
-          time_per_question: full.time_per_question,
-          time_between_questions: full.time_between_questions ?? 5,
+          quiz_mode: mode,
+          allow_retake: Boolean(full.allow_retake),
+          starting_time: full.starting_time ?? (mode === 'standard' ? 0 : 20),
+          time_per_question: full.time_per_question ?? (mode === 'standard' ? 0 : 20),
+          time_between_questions: full.time_between_questions ?? (mode === 'standard' ? 0 : 5),
         })
         setQuizQuestions(
-          (full.questions || []).map((q: QuizQuestion) => ({
-            question: q.question,
-            options: q.options.length >= 4 ? q.options : [...q.options, ...['', '', '', '']].slice(0, 4),
-            correct_answer: q.correct_answer,
-          }))
+          (full.questions || []).map((q: QuizQuestion) => {
+            const normOpts = (q.options || []).map(normalizeAdminOption)
+            if (normOpts.length === 0) normOpts.push({ text: '' })
+            return {
+              question: q.question || '',
+              image_url: q.image_url,
+              image_large: Boolean(q.image_large),
+              image_scale: q.image_scale,
+              audio_url: q.audio_url,
+              options: normOpts,
+              correct_answer: q.correct_answer,
+            }
+          })
         )
         setShowQuizModal(true)
       }
@@ -676,26 +826,116 @@ export default function AdminPage() {
   }
 
   const addQuestion = () => {
-    setQuizQuestions((prev) => [...prev, { question: '', options: ['', '', '', ''], correct_answer: 0 }])
+    setQuizQuestions((prev) => [
+      ...prev,
+      {
+        question: '',
+        options: [{ text: '' }, { text: '' }, { text: '' }, { text: '' }],
+        correct_answer: 0,
+      },
+    ])
   }
 
   const removeQuestion = (idx: number) => {
     setQuizQuestions((prev) => prev.filter((_, i) => i !== idx))
   }
 
-  const updateQuestion = (idx: number, field: string, value: string | number) => {
+  const updateQuestion = (idx: number, field: string, value: string | number | boolean | undefined) => {
     setQuizQuestions((prev) => prev.map((q, i) => (i === idx ? { ...q, [field]: value } : q)))
   }
 
-  const updateOption = (qIdx: number, optIdx: number, value: string) => {
+  const addOption = (qIdx: number) => {
+    setQuizQuestions((prev) =>
+      prev.map((q, i) => (i === qIdx ? { ...q, options: [...q.options, { text: '' }] } : q))
+    )
+  }
+
+  const removeOption = (qIdx: number, optIdx: number) => {
+    setQuizQuestions((prev) =>
+      prev.map((q, i) => {
+        if (i !== qIdx || q.options.length <= 1) return q
+        const newOpts = q.options.filter((_, idx) => idx !== optIdx)
+        let nextCorrect = q.correct_answer
+        if (nextCorrect === optIdx) nextCorrect = 0
+        else if (nextCorrect > optIdx) nextCorrect -= 1
+        return { ...q, options: newOpts, correct_answer: nextCorrect }
+      })
+    )
+  }
+
+  const updateOption = (qIdx: number, optIdx: number, patch: Partial<QuizOptionInput>) => {
     setQuizQuestions((prev) =>
       prev.map((q, i) => {
         if (i !== qIdx) return q
         const newOpts = [...q.options]
-        newOpts[optIdx] = value
+        newOpts[optIdx] = { ...newOpts[optIdx], ...patch }
         return { ...q, options: newOpts }
       })
     )
+  }
+
+  const handleUploadQuizMedia = async (
+    targetKey: string,
+    file: File,
+    field: 'image_url' | 'audio_url',
+    qIdx: number,
+    optIdx?: number
+  ) => {
+    setUploadingQuizMediaKey(targetKey)
+    try {
+      const fd = new FormData()
+      fd.append('file', file)
+      fd.append('type', 'quiz')
+      fd.append('folder', quizUploadFolder || 'quiz-media')
+      const res = await fetch('/api/upload', { method: 'POST', body: fd })
+      const data = await res.json()
+      if (res.ok && data.url) {
+        if (optIdx === undefined) {
+          updateQuestion(qIdx, field, data.url)
+        } else {
+          updateOption(qIdx, optIdx, { [field]: data.url })
+        }
+        showNotification('Media uploaded!')
+      } else {
+        showNotification(data.error || 'Failed to upload media', 'error')
+      }
+    } catch {
+      showNotification('Network error uploading media', 'error')
+    } finally {
+      setUploadingQuizMediaKey(null)
+    }
+  }
+
+  const toggleRecordQuizAudio = async (targetKey: string, qIdx: number, optIdx?: number) => {
+    if (recordingMediaKey === targetKey && mediaRecorderRef.current) {
+      mediaRecorderRef.current.stop()
+      return
+    }
+    if (recordingMediaKey) {
+      showNotification('Stop the current recording first', 'error')
+      return
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const recorder = new MediaRecorder(stream)
+      recordedChunksRef.current = []
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) recordedChunksRef.current.push(ev.data)
+      }
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop())
+        setRecordingMediaKey(null)
+        const blob = new Blob(recordedChunksRef.current, { type: recorder.mimeType || 'audio/webm' })
+        const file = new File([blob], `voice-${Date.now()}.webm`, { type: blob.type })
+        await handleUploadQuizMedia(targetKey, file, 'audio_url', qIdx, optIdx)
+      }
+      mediaRecorderRef.current = recorder
+      setRecordingMediaKey(targetKey)
+      recorder.start()
+    } catch {
+      showNotification('Microphone permission denied or unavailable', 'error')
+      setRecordingMediaKey(null)
+    }
   }
 
   const handleSaveQuiz = async (e: React.FormEvent) => {
@@ -704,9 +944,13 @@ export default function AdminPage() {
       showNotification('Quiz title is required', 'error')
       return
     }
-    const validQs = quizQuestions.filter((q) => q.question.trim() && q.options.filter((o) => o.trim()).length >= 2)
+    const validQs = quizQuestions.filter((q) => {
+      const hasQContent = Boolean(q.question.trim() || q.image_url || q.audio_url)
+      const validOpts = q.options.filter((o) => Boolean(o.text.trim() || o.image_url || o.audio_url))
+      return hasQContent && validOpts.length >= 1
+    })
     if (validQs.length === 0) {
-      showNotification('At least one question with 2+ options is required', 'error')
+      showNotification('At least one question (text/photo/audio) with 1+ option is required', 'error')
       return
     }
 
@@ -716,7 +960,15 @@ export default function AdminPage() {
         ...quizForm,
         questions: validQs.map((q) => ({
           ...q,
-          options: q.options.filter((o) => o.trim()),
+          options: q.options
+            .filter((o) => Boolean(o.text.trim() || o.image_url || o.audio_url))
+            .map((o) => ({
+              text: o.text.trim(),
+              image_url: o.image_url || undefined,
+              image_large: o.image_url && o.image_large ? true : undefined,
+              image_scale: o.image_url && o.image_scale && o.image_scale !== 100 ? o.image_scale : undefined,
+              audio_url: o.audio_url || undefined,
+            })),
         })),
       }
 
@@ -747,6 +999,199 @@ export default function AdminPage() {
       showNotification('Error saving quiz', 'error')
     } finally {
       setSavingQuiz(false)
+    }
+  }
+
+  // ─── Article CRUD & Photo Handlers ────────────────────────────
+  const slugifyFolder = (val: string) =>
+    val
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '')
+
+  const openNewArticleModal = () => {
+    setEditingArticle(null)
+    const defaultFolder = `article-${Date.now()}`
+    const todayDate = new Date().toISOString().split('T')[0]
+    setArticleForm({
+      title: '',
+      description: '',
+      date: todayDate,
+      cover_image: '',
+      folder: defaultFolder,
+      html_content:
+        '<article class="article-wrap">\n  <h1>Article Title</h1>\n  <p>Write or paste your HTML article content here...</p>\n</article>',
+      css_content:
+        '.article-wrap { max-width: 820px; margin: 0 auto; padding: 2rem 1.25rem; color: #e2e8f0; }\n.article-wrap h1 { font-size: 2rem; font-weight: 800; color: #38bdf8; margin-bottom: 1rem; }\n.article-wrap img { border-radius: 14px; max-width: 100%; height: auto; margin: 1rem 0; }',
+      is_visible: true,
+    })
+    setArticleImages([])
+    setShowArticleModal(true)
+  }
+
+  const openEditArticleModal = (art: ArticleItem) => {
+    setEditingArticle(art)
+    const fallbackDate = art.created_at ? art.created_at.split('T')[0] : new Date().toISOString().split('T')[0]
+    setArticleForm({
+      title: art.title,
+      description: art.description || '',
+      date: art.date || fallbackDate,
+      cover_image: art.cover_image || '',
+      folder: art.folder,
+      html_content: art.html_content || '',
+      css_content: art.css_content || '',
+      is_visible: art.is_visible !== false,
+    })
+    setArticleImages(art.media || art.images || [])
+    setShowArticleModal(true)
+  }
+
+  const handleUploadArticleCover = async (file: File | null) => {
+    if (!file) return
+    const targetFolder = slugifyFolder(articleForm.folder) || `article-${Date.now()}`
+    if (!articleForm.folder.trim()) {
+      setArticleForm((p) => ({ ...p, folder: targetFolder }))
+    }
+    setUploadingArticlePhoto(true)
+    try {
+      const fd = new FormData()
+      fd.append('file', file)
+      fd.append('type', 'article')
+      fd.append('folder', `${targetFolder}-cover`)
+      const res = await fetch('/api/upload', { method: 'POST', body: fd })
+      const data = await res.json()
+      if (res.ok && data.url) {
+        setArticleForm((p) => ({ ...p, cover_image: data.url }))
+        showNotification('Card cover uploaded!')
+      } else {
+        showNotification(data.error || 'Failed to upload cover', 'error')
+      }
+    } catch {
+      showNotification('Network error uploading cover', 'error')
+    } finally {
+      setUploadingArticlePhoto(false)
+    }
+  }
+
+  const handleToggleArticleVisibility = async (art: ArticleItem) => {
+    const nextVisible = art.is_visible === false
+    try {
+      const res = await fetch(`/api/articles/${art.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_visible: nextVisible }),
+      })
+      if (res.ok) {
+        setArticles((prev) => prev.map((a) => (a.id === art.id ? { ...a, is_visible: nextVisible } : a)))
+        showNotification(nextVisible ? 'Article is now visible on website' : 'Article hidden from website')
+      }
+    } catch {
+      showNotification('Failed to update article visibility', 'error')
+    }
+  }
+
+  const handleUploadArticleCss = async (file: File | null) => {
+    if (!file) return
+    try {
+      const text = await file.text()
+      setArticleForm((p) => ({ ...p, css_content: text }))
+      showNotification(`Loaded CSS from "${file.name}"`)
+    } catch {
+      showNotification('Failed to read CSS file', 'error')
+    }
+  }
+
+  const handleUploadArticlePhotos = async (files: FileList | null) => {
+    if (!files || files.length === 0) return
+    const targetFolder = slugifyFolder(articleForm.folder) || `article-${Date.now()}`
+    if (!articleForm.folder.trim()) {
+      setArticleForm((p) => ({ ...p, folder: targetFolder }))
+    }
+    setUploadingArticlePhoto(true)
+    try {
+      const uploadedUrls: string[] = []
+      for (const file of Array.from(files)) {
+        const fd = new FormData()
+        fd.append('file', file)
+        fd.append('type', 'article')
+        fd.append('folder', targetFolder)
+        const res = await fetch('/api/upload', { method: 'POST', body: fd })
+        const data = await res.json()
+        if (res.ok && data.url) {
+          uploadedUrls.push(data.url)
+        }
+      }
+      if (uploadedUrls.length > 0) {
+        setArticleImages((prev) => Array.from(new Set([...prev, ...uploadedUrls])))
+        showNotification(`Uploaded ${uploadedUrls.length} photo(s) to folder "${targetFolder}"`)
+      }
+    } catch {
+      showNotification('Failed to upload article photo(s)', 'error')
+    } finally {
+      setUploadingArticlePhoto(false)
+    }
+  }
+
+  const handleDeleteArticlePhoto = async (imageUrl: string) => {
+    const filename = imageUrl.split('/').pop()
+    if (!filename) return
+    try {
+      const res = await fetch('/api/articles/images', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ folder: articleForm.folder, filename }),
+      })
+      if (res.ok) {
+        setArticleImages((prev) => prev.filter((u) => u !== imageUrl))
+        showNotification('Photo removed from article folder')
+      }
+    } catch {
+      showNotification('Failed to delete photo', 'error')
+    }
+  }
+
+  const handleSaveArticle = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!articleForm.title.trim()) {
+      showNotification('Article title is required', 'error')
+      return
+    }
+    setSavingArticle(true)
+    try {
+      const url = editingArticle ? `/api/articles/${editingArticle.id}` : '/api/articles'
+      const method = editingArticle ? 'PUT' : 'POST'
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(articleForm),
+      })
+      if (res.ok) {
+        showNotification(editingArticle ? 'Article updated!' : 'Article created!')
+        setShowArticleModal(false)
+        fetchArticles()
+      } else {
+        const err = await res.json()
+        showNotification(err.error || 'Failed to save article', 'error')
+      }
+    } catch {
+      showNotification('Network error saving article', 'error')
+    } finally {
+      setSavingArticle(false)
+    }
+  }
+
+  const handleDeleteArticle = async (art: ArticleItem) => {
+    if (!confirm(`Delete article "${art.title}"?`)) return
+    try {
+      const res = await fetch(`/api/articles/${art.id}`, { method: 'DELETE' })
+      if (res.ok) {
+        showNotification('Article deleted')
+        fetchArticles()
+      }
+    } catch {
+      showNotification('Failed to delete article', 'error')
     }
   }
 
@@ -1654,6 +2099,17 @@ export default function AdminPage() {
             <span>Manage Events ({events.length})</span>
           </button>
           <button
+            onClick={() => setActiveTab('articles')}
+            className={`px-4 py-2.5 font-bold border-b-2 transition-colors flex items-center gap-1.5 ${
+              activeTab === 'articles'
+                ? 'border-cyan-400 text-cyan-400'
+                : 'border-transparent text-slate-400 hover:text-white'
+            }`}
+          >
+            <Newspaper size={16} />
+            <span>Articles ({articles.length})</span>
+          </button>
+          <button
             onClick={() => setActiveTab('members')}
             className={`px-4 py-2.5 font-bold border-b-2 transition-colors flex items-center gap-1.5 ${
               activeTab === 'members'
@@ -1703,7 +2159,7 @@ export default function AdminPage() {
           >
             <FolderUser size={16} />
             <span>
-              Recruitment ({applications.length})
+              Recruitment ({applications.filter((a) => a.status !== 'history').length})
               <span className={`ml-1.5 inline-flex items-center px-1.5 py-0.2 rounded-full text-[9px] font-bold uppercase ${
                 recruitmentOpen ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'
               }`}>
@@ -2283,6 +2739,166 @@ export default function AdminPage() {
               </div>
             )}
 
+            {/* TAB: ARTICLES MANAGEMENT */}
+            {activeTab === 'articles' && (
+              <div className="space-y-6">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+                  <div>
+                    <h2 className="text-xl font-headline font-black text-[#0e1e2e] flex items-center gap-2">
+                      <Newspaper size={22} className="text-cyan-600" weight="fill" />
+                      Articles Manager
+                    </h2>
+                    <p className="text-xs text-slate-500 font-mono mt-0.5">
+                      Create HTML/CSS articles with local photo folders, direct links, and QR codes.
+                    </p>
+                  </div>
+                  <button
+                    onClick={openNewArticleModal}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 bg-cyan-600 text-white font-black rounded-xl text-sm hover:bg-cyan-500 transition-colors shadow-sm cursor-pointer"
+                  >
+                    <Plus size={16} weight="bold" /> Create Article
+                  </button>
+                </div>
+
+                {loadingArticles ? (
+                  <div className="py-16 text-center bg-white rounded-2xl border border-slate-200 shadow-xs">
+                    <div className="w-8 h-8 border-2 border-cyan-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+                    <p className="text-slate-500 font-mono text-sm">Loading articles…</p>
+                  </div>
+                ) : articles.length === 0 ? (
+                  <div className="py-16 text-center border border-dashed border-slate-300 rounded-2xl bg-white shadow-xs">
+                    <Newspaper size={40} className="text-slate-300 mx-auto mb-3" />
+                    <p className="text-slate-600 font-bold">No articles yet</p>
+                    <p className="text-slate-400 text-xs mt-1">Click &quot;Create Article&quot; to publish your first HTML/CSS article.</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {articles.map((art) => {
+                      const artUrl =
+                        typeof window !== 'undefined'
+                          ? `${window.location.origin}/articles/${art.id}`
+                          : `/articles/${art.id}`
+                      return (
+                        <div
+                          key={art.id}
+                          className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs hover:shadow-sm transition-shadow flex flex-col justify-between gap-4"
+                        >
+                          <div>
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2 mb-1">
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${
+                                      art.is_visible !== false
+                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                        : 'bg-slate-100 text-slate-500 border-slate-200'
+                                    }`}
+                                  >
+                                    {art.is_visible !== false ? 'VISIBLE' : 'HIDDEN'}
+                                  </span>
+                                </div>
+                                <h3 className="text-base font-headline font-black text-[#0e1e2e] truncate">
+                                  {art.title}
+                                </h3>
+                                {art.description && (
+                                  <p className="text-xs text-slate-500 mt-1 line-clamp-2">{art.description}</p>
+                                )}
+                              </div>
+                              <span className="px-2.5 py-1 rounded-full bg-cyan-50 text-cyan-800 border border-cyan-200 font-mono text-[10px] font-bold shrink-0">
+                                {(art.media || art.images || []).length} media
+                              </span>
+                            </div>
+
+                            <div className="mt-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5 text-[11px] font-mono text-slate-600">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-slate-400">Folder:</span>
+                                <span className="font-bold text-slate-800 truncate">/assets/articles/{art.folder}/</span>
+                              </div>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-slate-400">Public Link:</span>
+                                <span className="text-cyan-700 font-bold truncate">/articles/{art.id}</span>
+                              </div>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-slate-400">Date:</span>
+                                <span>{art.date || new Date(art.updated_at).toLocaleDateString()}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard.writeText(artUrl)
+                                  setCopiedArticleLink(art.id)
+                                  setTimeout(() => setCopiedArticleLink(null), 2000)
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-mono font-bold transition-colors cursor-pointer"
+                              >
+                                {copiedArticleLink === art.id ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
+                                <span>{copiedArticleLink === art.id ? 'Copied' : 'Copy Link'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openQrModal(artUrl, art.title, 'Scan QR code to read this CSSC article')
+                                }
+                                className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
+                                title="Show QR Code"
+                              >
+                                <QrCode size={16} />
+                              </button>
+                              <a
+                                href={`/articles/${art.id}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-cyan-700 transition-colors"
+                                title="Open Article Page"
+                              >
+                                <ArrowSquareOut size={16} />
+                              </a>
+                            </div>
+
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleToggleArticleVisibility(art)}
+                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-mono font-bold cursor-pointer ${
+                                  art.is_visible !== false
+                                    ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
+                                    : 'bg-slate-100 hover:bg-slate-200 text-slate-600 border-slate-200'
+                                }`}
+                                title={art.is_visible !== false ? 'Hide from website' : 'Show on website'}
+                              >
+                                {art.is_visible !== false ? <Eye size={14} /> : <EyeSlash size={14} />}
+                                <span>{art.is_visible !== false ? 'Show' : 'Hidden'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openEditArticleModal(art)}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 text-xs font-mono font-bold cursor-pointer"
+                              >
+                                <PencilSimple size={14} /> Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteArticle(art)}
+                                className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 cursor-pointer"
+                                title="Delete Article"
+                              >
+                                <Trash size={15} />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* TAB: MEMBERS MANAGEMENT */}
             {activeTab === 'members' && (
               <div className="space-y-6">
@@ -2614,6 +3230,15 @@ export default function AdminPage() {
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-2 flex-wrap mb-1.5">
+                                <span
+                                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${
+                                    quiz.quiz_mode === 'standard'
+                                      ? 'bg-violet-50 text-violet-700 border-violet-200'
+                                      : 'bg-cyan-50 text-cyan-700 border-cyan-200'
+                                  }`}
+                                >
+                                  {quiz.quiz_mode === 'standard' ? 'STANDARD SOLO' : 'LIVE QUIZ'}
+                                </span>
                                 {state === 'closed' && (
                                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-100 text-slate-600 border border-slate-200">
                                     <span className="w-1.5 h-1.5 rounded-full bg-slate-400 inline-block" />
@@ -2856,55 +3481,75 @@ export default function AdminPage() {
                               {/* Right Action Column */}
                               <div className="flex flex-col gap-2 shrink-0 min-w-[210px]">
                                 {/* Session state control buttons */}
-                                {state === 'closed' && (
-                                  <button
-                                    onClick={() => handleQuizSessionControl(quiz, 'open_registration')}
-                                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold font-mono transition-colors shadow-xs cursor-pointer"
-                                  >
-                                    <Users size={15} /> Open Registration
-                                  </button>
-                                )}
-
-                                {state === 'waiting' && (
-                                  <>
+                                {quiz.quiz_mode === 'standard' ? (
+                                  state === 'closed' ? (
                                     <button
-                                      onClick={() => handleQuizSessionControl(quiz, 'start')}
+                                      onClick={() => handleQuizSessionControl(quiz, 'open_registration')}
                                       className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold font-mono transition-colors shadow-xs cursor-pointer"
                                     >
-                                      <Lightning size={15} weight="fill" /> Start Quiz Live
+                                      <CheckCircle size={15} weight="bold" /> Reopen Solo Quiz
                                     </button>
+                                  ) : (
                                     <button
                                       onClick={() => handleQuizSessionControl(quiz, 'close')}
-                                      className="w-full inline-flex items-center justify-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-mono transition-colors cursor-pointer"
+                                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold font-mono transition-colors shadow-xs cursor-pointer"
                                     >
-                                      Close Quiz
+                                      <LockKey size={15} weight="bold" /> Conclude &amp; Close Quiz
                                     </button>
-                                  </>
-                                )}
-
-                                {state === 'started' && (
-                                  <button
-                                    onClick={() => handleQuizSessionControl(quiz, 'finish')}
-                                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold font-mono transition-colors shadow-xs cursor-pointer"
-                                  >
-                                    <X size={15} weight="bold" /> Conclude Session
-                                  </button>
-                                )}
-
-                                {state === 'finished' && (
+                                  )
+                                ) : (
                                   <>
-                                    <button
-                                      onClick={() => handleQuizSessionControl(quiz, 'reveal_winners')}
-                                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold font-mono transition-colors shadow-xs cursor-pointer"
-                                    >
-                                      <Trophy size={16} weight="fill" /> Reveal to Contestants
-                                    </button>
-                                    <button
-                                      onClick={() => handleQuizSessionControl(quiz, 'reset')}
-                                      className="w-full inline-flex items-center justify-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-mono transition-colors cursor-pointer"
-                                    >
-                                      Reset Lobby
-                                    </button>
+                                    {state === 'closed' && (
+                                      <button
+                                        onClick={() => handleQuizSessionControl(quiz, 'open_registration')}
+                                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold font-mono transition-colors shadow-xs cursor-pointer"
+                                      >
+                                        <Users size={15} /> Open Registration
+                                      </button>
+                                    )}
+
+                                    {state === 'waiting' && (
+                                      <>
+                                        <button
+                                          onClick={() => handleQuizSessionControl(quiz, 'start')}
+                                          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold font-mono transition-colors shadow-xs cursor-pointer"
+                                        >
+                                          <Lightning size={15} weight="fill" /> Start Quiz Live
+                                        </button>
+                                        <button
+                                          onClick={() => handleQuizSessionControl(quiz, 'close')}
+                                          className="w-full inline-flex items-center justify-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-mono transition-colors cursor-pointer"
+                                        >
+                                          Close Quiz
+                                        </button>
+                                      </>
+                                    )}
+
+                                    {state === 'started' && (
+                                      <button
+                                        onClick={() => handleQuizSessionControl(quiz, 'finish')}
+                                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold font-mono transition-colors shadow-xs cursor-pointer"
+                                      >
+                                        <X size={15} weight="bold" /> Conclude Session
+                                      </button>
+                                    )}
+
+                                    {state === 'finished' && (
+                                      <>
+                                        <button
+                                          onClick={() => handleQuizSessionControl(quiz, 'reveal_winners')}
+                                          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold font-mono transition-colors shadow-xs cursor-pointer"
+                                        >
+                                          <Trophy size={16} weight="fill" /> Reveal to Contestants
+                                        </button>
+                                        <button
+                                          onClick={() => handleQuizSessionControl(quiz, 'reset')}
+                                          className="w-full inline-flex items-center justify-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-mono transition-colors cursor-pointer"
+                                        >
+                                          Reset Lobby
+                                        </button>
+                                      </>
+                                    )}
                                   </>
                                 )}
 
@@ -3237,8 +3882,8 @@ export default function AdminPage() {
                   </button>
                 </div>
 
-                {/* Search Bar */}
-                <div className="flex items-center justify-between gap-4">
+                {/* Search Bar & Active/History Filter */}
+                <div className="flex flex-wrap items-center justify-between gap-4">
                   <div className="relative flex-1 max-w-sm">
                     <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
                       <MagnifyingGlass size={15} />
@@ -3250,6 +3895,30 @@ export default function AdminPage() {
                       placeholder="Filter by name, degree, or email..."
                       className="w-full pl-8 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-mono focus:outline-none focus:border-cyan-500 shadow-2xs"
                     />
+                  </div>
+                  <div className="inline-flex items-center bg-white border border-slate-200 rounded-xl p-1 text-xs font-mono">
+                    <button
+                      type="button"
+                      onClick={() => setRecruitmentFilter('active')}
+                      className={`px-3 py-1.5 rounded-lg font-bold transition-colors cursor-pointer ${
+                        recruitmentFilter === 'active'
+                          ? 'bg-cyan-600 text-white'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Active ({applications.filter((a) => a.status !== 'history').length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRecruitmentFilter('history')}
+                      className={`px-3 py-1.5 rounded-lg font-bold transition-colors cursor-pointer ${
+                        recruitmentFilter === 'history'
+                          ? 'bg-slate-800 text-white'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      History ({applications.filter((a) => a.status === 'history').length})
+                    </button>
                   </div>
                 </div>
 
@@ -3283,6 +3952,11 @@ export default function AdminPage() {
                       </thead>
                       <tbody className="divide-y divide-slate-100 text-xs font-mono">
                         {applications
+                          .filter((a) =>
+                            recruitmentFilter === 'history'
+                              ? a.status === 'history'
+                              : a.status !== 'history'
+                          )
                           .filter((a) => {
                             const q = searchApplication.toLowerCase()
                             return (
@@ -3325,6 +3999,13 @@ export default function AdminPage() {
                                     title="View full application profile"
                                   >
                                     <Eye size={15} />
+                                  </button>
+                                  <button
+                                    onClick={() => handleToggleApplicantHistory(a)}
+                                    className="px-2 py-1 rounded-lg text-[10px] font-mono font-bold bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer"
+                                    title={a.status === 'history' ? 'Restore to Active' : 'Move to History'}
+                                  >
+                                    {a.status === 'history' ? 'Restore' : 'History'}
                                   </button>
                                   <button
                                     onClick={() => handleDeleteApplication(a.id)}
@@ -5369,6 +6050,69 @@ export default function AdminPage() {
                   />
                 </div>
 
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-mono text-slate-400 uppercase tracking-wider mb-1.5 font-bold">
+                    Quiz Mode
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setQuizForm((p) => ({
+                          ...p,
+                          quiz_mode: 'live',
+                          starting_time: p.starting_time === 0 ? 20 : p.starting_time,
+                          time_per_question: p.time_per_question === 0 ? 20 : p.time_per_question,
+                          time_between_questions: p.time_between_questions === 0 ? 5 : p.time_between_questions,
+                        }))
+                      }
+                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                        quizForm.quiz_mode === 'live'
+                          ? 'bg-cyan-500/15 border-cyan-400 text-white ring-1 ring-cyan-400/50'
+                          : 'bg-slate-900 border-slate-700 text-slate-400 hover:border-slate-500'
+                      }`}
+                    >
+                      <div className="text-xs font-mono font-bold uppercase text-cyan-400">Live Competition</div>
+                      <div className="text-[11px] text-slate-400 mt-0.5">
+                        Synchronized lobby, live host controls & leaderboard rankings.
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setQuizForm((p) => ({
+                          ...p,
+                          quiz_mode: 'standard',
+                          starting_time: 0,
+                          time_per_question: 0,
+                          time_between_questions: 0,
+                        }))
+                      }
+                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                        quizForm.quiz_mode === 'standard'
+                          ? 'bg-violet-500/15 border-violet-400 text-white ring-1 ring-violet-400/50'
+                          : 'bg-slate-900 border-slate-700 text-slate-400 hover:border-slate-500'
+                      }`}
+                    >
+                      <div className="text-xs font-mono font-bold uppercase text-violet-400">Standard Solo Quiz</div>
+                      <div className="text-[11px] text-slate-400 mt-0.5">
+                        Self-paced attempt (timers default to 0) with instant per-question review.
+                      </div>
+                    </button>
+                  </div>
+                  {quizForm.quiz_mode === 'standard' && (
+                    <label className="mt-3 flex items-center gap-2.5 p-3 rounded-xl bg-slate-900/90 border border-slate-700/80 text-xs font-mono text-slate-200 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(quizForm.allow_retake)}
+                        onChange={(e) => setQuizForm((p) => ({ ...p, allow_retake: e.target.checked }))}
+                        className="accent-violet-400 w-4 h-4"
+                      />
+                      <span>Allow participants to retake this quiz (shows &quot;Try Again&quot; after completion)</span>
+                    </label>
+                  )}
+                </div>
+
                 <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
                     <label className="block text-xs font-mono text-slate-400 uppercase tracking-wider mb-1.5 font-bold">
@@ -5379,25 +6123,25 @@ export default function AdminPage() {
                       min={0}
                       max={300}
                       value={quizForm.starting_time}
-                      onChange={(e) => setQuizForm((p) => ({ ...p, starting_time: Number(e.target.value) }))}
+                      onChange={(e) => setQuizForm((p) => ({ ...p, starting_time: Math.max(0, Number(e.target.value)) }))}
                       className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-white text-sm outline-none focus:border-cyan-500 transition-colors font-mono"
                     />
-                    <p className="text-[10px] text-slate-500 font-mono mt-1">Default 20s countdown after Start before Q1.</p>
+                    <p className="text-[10px] text-slate-500 font-mono mt-1">0 = no wait before Q1.</p>
                   </div>
 
                   <div>
                     <label className="block text-xs font-mono text-slate-400 uppercase tracking-wider mb-1.5 font-bold">
-                      Seconds Per Question (5-120s)
+                      Seconds Per Question (0-3600s)
                     </label>
                     <input
                       type="number"
-                      min={5}
-                      max={120}
+                      min={0}
+                      max={3600}
                       value={quizForm.time_per_question}
-                      onChange={(e) => setQuizForm((p) => ({ ...p, time_per_question: Number(e.target.value) }))}
+                      onChange={(e) => setQuizForm((p) => ({ ...p, time_per_question: Math.max(0, Number(e.target.value)) }))}
                       className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-white text-sm outline-none focus:border-cyan-500 transition-colors font-mono"
                     />
-                    <p className="text-[10px] text-slate-500 font-mono mt-1">Duration each question stays active for answers.</p>
+                    <p className="text-[10px] text-slate-500 font-mono mt-1">0 = untimed (Standard Solo).</p>
                   </div>
 
                   <div>
@@ -5406,13 +6150,13 @@ export default function AdminPage() {
                     </label>
                     <input
                       type="number"
-                      min={2}
-                      max={60}
+                      min={0}
+                      max={300}
                       value={quizForm.time_between_questions}
-                      onChange={(e) => setQuizForm((p) => ({ ...p, time_between_questions: Number(e.target.value) }))}
+                      onChange={(e) => setQuizForm((p) => ({ ...p, time_between_questions: Math.max(0, Number(e.target.value)) }))}
                       className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-white text-sm outline-none focus:border-cyan-500 transition-colors font-mono"
                     />
-                    <p className="text-[10px] text-slate-500 font-mono mt-1">Countdown pause before next question appears.</p>
+                    <p className="text-[10px] text-slate-500 font-mono mt-1">0 = instant transition.</p>
                   </div>
                 </div>
               </div>
@@ -5433,74 +6177,322 @@ export default function AdminPage() {
                 </div>
 
                 <div className="space-y-4 max-h-[45vh] overflow-y-auto pr-1">
-                  {quizQuestions.map((q, qi) => (
-                    <div key={qi} className="bg-slate-900/80 border border-slate-700/80 rounded-2xl p-4 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-mono font-bold text-cyan-400 uppercase tracking-wider">
-                          Question {qi + 1}
-                        </span>
-                        {quizQuestions.length > 1 && (
+                  {quizQuestions.map((q, qi) => {
+                    const qImgKey = `q-${qi}-img`
+                    const qAudKey = `q-${qi}-aud`
+                    return (
+                      <div key={qi} className="bg-slate-900/80 border border-slate-700/80 rounded-2xl p-4 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-mono font-bold text-cyan-400 uppercase tracking-wider">
+                            Question {qi + 1}
+                          </span>
+                          {quizQuestions.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => removeQuestion(qi)}
+                              className="p-1 text-slate-500 hover:text-rose-400 transition-colors cursor-pointer"
+                              title="Remove Question"
+                            >
+                              <Trash size={14} />
+                            </button>
+                          )}
+                        </div>
+
+                        <input
+                          type="text"
+                          value={q.question}
+                          onChange={(e) => updateQuestion(qi, 'question', e.target.value)}
+                          placeholder="Enter the question text (optional if photo/voice is attached)…"
+                          className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-white text-sm placeholder-slate-500 outline-none focus:border-cyan-500 transition-colors"
+                        />
+
+                        {/* Question Media Toolbar & Previews */}
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] font-mono cursor-pointer">
+                            <ImageIcon size={13} className="text-cyan-400" />
+                            <span>{uploadingQuizMediaKey === qImgKey ? 'Uploading…' : 'Photo'}</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0]
+                                if (f) handleUploadQuizMedia(qImgKey, f, 'image_url', qi)
+                                e.target.value = ''
+                              }}
+                            />
+                          </label>
+                          <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] font-mono cursor-pointer">
+                            <UploadSimple size={13} className="text-emerald-400" />
+                            <span>{uploadingQuizMediaKey === qAudKey ? 'Uploading…' : 'Audio File'}</span>
+                            <input
+                              type="file"
+                              accept="audio/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0]
+                                if (f) handleUploadQuizMedia(qAudKey, f, 'audio_url', qi)
+                                e.target.value = ''
+                              }}
+                            />
+                          </label>
                           <button
                             type="button"
-                            onClick={() => removeQuestion(qi)}
-                            className="p-1 text-slate-500 hover:text-rose-400 transition-colors cursor-pointer"
-                            title="Remove Question"
+                            onClick={() => toggleRecordQuizAudio(qAudKey, qi)}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-mono cursor-pointer ${
+                              recordingMediaKey === qAudKey
+                                ? 'bg-rose-600 border-rose-500 text-white animate-pulse'
+                                : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-200'
+                            }`}
                           >
-                            <Trash size={14} />
+                            {recordingMediaKey === qAudKey ? <StopCircle size={13} /> : <Microphone size={13} className="text-rose-400" />}
+                            <span>{recordingMediaKey === qAudKey ? 'Stop Rec' : 'Record Voice'}</span>
                           </button>
+                        </div>
+
+                        {(q.image_url || q.audio_url) && (
+                          <div className="flex flex-wrap items-center gap-3 p-2.5 rounded-xl bg-slate-800/70 border border-slate-700">
+                            {q.image_url && (
+                              <div className="flex flex-wrap items-center gap-3">
+                                <div className="relative">
+                                  <img src={q.image_url} alt="Q media" className="h-20 rounded-lg object-cover border border-slate-600" />
+                                  <button
+                                    type="button"
+                                    onClick={() => updateQuestion(qi, 'image_url', undefined)}
+                                    className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center text-[10px] cursor-pointer"
+                                  >
+                                    <X size={10} />
+                                  </button>
+                                </div>
+                                <div className="flex flex-col gap-1.5">
+                                  <label className="flex items-center gap-1.5 text-[11px] font-mono text-slate-300 cursor-pointer select-none">
+                                    <input
+                                      type="checkbox"
+                                      checked={Boolean(q.image_large)}
+                                      onChange={(e) => updateQuestion(qi, 'image_large', e.target.checked)}
+                                      className="accent-cyan-400"
+                                    />
+                                    <span>Fit image</span>
+                                  </label>
+                                  <div className="flex items-center gap-1.5 text-[11px] font-mono text-slate-300">
+                                    <span className="text-slate-400">Scale:</span>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        updateQuestion(qi, 'image_scale', Math.max(30, (q.image_scale ?? 100) - 10))
+                                      }
+                                      className="w-6 h-6 rounded bg-slate-900 border border-slate-700 hover:border-cyan-400 text-white font-bold cursor-pointer"
+                                    >
+                                      -
+                                    </button>
+                                    <span className="min-w-[38px] text-center font-bold text-cyan-300">
+                                      {q.image_scale ?? 100}%
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        updateQuestion(qi, 'image_scale', Math.min(200, (q.image_scale ?? 100) + 10))
+                                      }
+                                      className="w-6 h-6 rounded bg-slate-900 border border-slate-700 hover:border-cyan-400 text-white font-bold cursor-pointer"
+                                    >
+                                      +
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+                            {q.audio_url && (
+                              <div className="flex items-center gap-2 flex-1 min-w-[200px]">
+                                <audio controls src={q.audio_url} className="h-8 flex-1" />
+                                <button
+                                  type="button"
+                                  onClick={() => updateQuestion(qi, 'audio_url', undefined)}
+                                  className="p-1.5 rounded-lg bg-rose-950 text-rose-400 hover:bg-rose-900 cursor-pointer"
+                                >
+                                  <X size={12} />
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         )}
+
+                        <div className="flex items-center justify-between pt-1">
+                          <span className="text-[11px] font-mono text-slate-400 uppercase font-bold">
+                            Answer Options ({q.options.length})
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => addOption(qi)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-400 text-[11px] font-mono cursor-pointer"
+                          >
+                            <Plus size={12} /> Add Option
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {q.options.map((rawOpt, oi) => {
+                            const opt = normalizeAdminOption(rawOpt)
+                            const isCorrect = q.correct_answer === oi
+                            const oImgKey = `q-${qi}-o-${oi}-img`
+                            const oAudKey = `q-${qi}-o-${oi}-aud`
+
+                            return (
+                              <div
+                                key={oi}
+                                className={`flex flex-col gap-2 p-2.5 rounded-xl border transition-colors ${
+                                  isCorrect ? 'border-cyan-500/80 bg-cyan-500/10' : 'border-slate-700/60 bg-slate-800/60'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2">
+                                  <label className="flex items-center gap-2 flex-1 cursor-pointer min-w-0">
+                                    <input
+                                      type="radio"
+                                      name={`correct_${qi}`}
+                                      checked={isCorrect}
+                                      onChange={() => updateQuestion(qi, 'correct_answer', oi)}
+                                      className="accent-cyan-400 ml-1 shrink-0"
+                                      title="Mark as correct answer"
+                                    />
+                                    <input
+                                      type="text"
+                                      value={opt.text}
+                                      onChange={(e) => updateOption(qi, oi, { text: e.target.value })}
+                                      placeholder={`Option ${String.fromCharCode(65 + oi)}`}
+                                      className="flex-1 min-w-0 bg-transparent px-1.5 py-1 text-white text-xs placeholder-slate-500 outline-none"
+                                    />
+                                  </label>
+                                  {isCorrect && (
+                                    <span className="text-[10px] font-mono text-cyan-400 font-bold shrink-0">✓</span>
+                                  )}
+                                  {q.options.length > 1 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => removeOption(qi, oi)}
+                                      className="p-1 text-slate-500 hover:text-rose-400 cursor-pointer shrink-0"
+                                      title="Remove option"
+                                    >
+                                      <Trash size={12} />
+                                    </button>
+                                  )}
+                                </div>
+
+                                <div className="flex items-center gap-1.5 pl-6">
+                                  <label className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700 text-slate-300 text-[10px] font-mono cursor-pointer hover:border-cyan-500/50">
+                                    <ImageIcon size={11} className="text-cyan-400" />
+                                    <span>{uploadingQuizMediaKey === oImgKey ? '…' : 'Img'}</span>
+                                    <input
+                                      type="file"
+                                      accept="image/*"
+                                      className="hidden"
+                                      onChange={(e) => {
+                                        const f = e.target.files?.[0]
+                                        if (f) handleUploadQuizMedia(oImgKey, f, 'image_url', qi, oi)
+                                        e.target.value = ''
+                                      }}
+                                    />
+                                  </label>
+                                  <label className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700 text-slate-300 text-[10px] font-mono cursor-pointer hover:border-emerald-500/50">
+                                    <UploadSimple size={11} className="text-emerald-400" />
+                                    <span>{uploadingQuizMediaKey === oAudKey ? '…' : 'Audio'}</span>
+                                    <input
+                                      type="file"
+                                      accept="audio/*"
+                                      className="hidden"
+                                      onChange={(e) => {
+                                        const f = e.target.files?.[0]
+                                        if (f) handleUploadQuizMedia(oAudKey, f, 'audio_url', qi, oi)
+                                        e.target.value = ''
+                                      }}
+                                    />
+                                  </label>
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleRecordQuizAudio(oAudKey, qi, oi)}
+                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[10px] font-mono cursor-pointer ${
+                                      recordingMediaKey === oAudKey
+                                        ? 'bg-rose-600 border-rose-500 text-white animate-pulse'
+                                        : 'bg-slate-900/80 border-slate-700 text-slate-300'
+                                    }`}
+                                  >
+                                    {recordingMediaKey === oAudKey ? <StopCircle size={11} /> : <Microphone size={11} className="text-rose-400" />}
+                                    <span>{recordingMediaKey === oAudKey ? 'Stop' : 'Rec'}</span>
+                                  </button>
+                                </div>
+
+                                {(opt.image_url || opt.audio_url) && (
+                                  <div className="pl-6 space-y-1.5">
+                                    {opt.image_url && (
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <div className="relative inline-block">
+                                          <img src={opt.image_url} alt="Opt media" className="h-14 rounded-lg object-cover border border-slate-600" />
+                                          <button
+                                            type="button"
+                                            onClick={() => updateOption(qi, oi, { image_url: undefined, image_large: false, image_scale: undefined })}
+                                            className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-600 text-white flex items-center justify-center cursor-pointer"
+                                          >
+                                            <X size={9} />
+                                          </button>
+                                        </div>
+                                        <div className="flex flex-col gap-1">
+                                          <label className="flex items-center gap-1 text-[10px] font-mono text-slate-300 cursor-pointer select-none">
+                                            <input
+                                              type="checkbox"
+                                              checked={Boolean(opt.image_large)}
+                                              onChange={(e) => updateOption(qi, oi, { image_large: e.target.checked })}
+                                              className="accent-cyan-400"
+                                            />
+                                            <span>Fit</span>
+                                          </label>
+                                          <div className="flex items-center gap-1 text-[10px] font-mono text-slate-300">
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                updateOption(qi, oi, { image_scale: Math.max(30, (opt.image_scale ?? 100) - 10) })
+                                              }
+                                              className="w-5 h-5 rounded bg-slate-900 border border-slate-700 hover:border-cyan-400 text-white font-bold cursor-pointer"
+                                            >
+                                              -
+                                            </button>
+                                            <span className="min-w-[32px] text-center font-bold text-cyan-300">
+                                              {opt.image_scale ?? 100}%
+                                            </span>
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                updateOption(qi, oi, { image_scale: Math.min(200, (opt.image_scale ?? 100) + 10) })
+                                              }
+                                              className="w-5 h-5 rounded bg-slate-900 border border-slate-700 hover:border-cyan-400 text-white font-bold cursor-pointer"
+                                            >
+                                              +
+                                            </button>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    )}
+                                    {opt.audio_url && (
+                                      <div className="flex items-center gap-1.5">
+                                        <audio controls src={opt.audio_url} className="h-7 flex-1" />
+                                        <button
+                                          type="button"
+                                          onClick={() => updateOption(qi, oi, { audio_url: undefined })}
+                                          className="p-1 rounded bg-rose-950 text-rose-400 cursor-pointer"
+                                        >
+                                          <X size={10} />
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            )
+                          })}
+                        </div>
+                        <p className="text-[10px] text-slate-500 font-mono">
+                          Select the radio button next to the correct answer. Each question/option supports text, photo, and/or voice.
+                        </p>
                       </div>
-
-                      <input
-                        type="text"
-                        value={q.question}
-                        onChange={(e) => updateQuestion(qi, 'question', e.target.value)}
-                        placeholder="Enter the question text…"
-                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2 text-white text-sm placeholder-slate-500 outline-none focus:border-cyan-500 transition-colors"
-                      />
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {q.options.map((opt, oi) => {
-                          const isCorrect = q.correct_answer === oi
-
-                          return (
-                            <div
-                              key={oi}
-                              className={`flex items-center gap-2 p-1.5 rounded-xl border transition-colors ${
-                                isCorrect ? 'border-cyan-500/80 bg-cyan-500/10' : 'border-slate-700/60 bg-slate-800/60'
-                              }`}
-                            >
-                              <label className="flex items-center gap-2 flex-1 cursor-pointer">
-                                <input
-                                  type="radio"
-                                  name={`correct_${qi}`}
-                                  checked={isCorrect}
-                                  onChange={() => updateQuestion(qi, 'correct_answer', oi)}
-                                  className="accent-cyan-400 ml-1.5 shrink-0"
-                                  title="Mark as correct answer"
-                                />
-                                <input
-                                  type="text"
-                                  value={opt}
-                                  onChange={(e) => updateOption(qi, oi, e.target.value)}
-                                  placeholder={`Option ${String.fromCharCode(65 + oi)}`}
-                                  className="flex-1 bg-transparent px-2 py-1 text-white text-xs placeholder-slate-500 outline-none"
-                                />
-                              </label>
-                              {isCorrect && (
-                                <span className="text-[10px] font-mono text-cyan-400 font-bold pr-2">
-                                  ✓ Correct
-                                </span>
-                              )}
-                            </div>
-                          )
-                        })}
-                      </div>
-                      <p className="text-[10px] text-slate-500 font-mono">
-                        Select the radio button next to the correct answer.
-                      </p>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               </div>
 
@@ -5726,6 +6718,309 @@ export default function AdminPage() {
                 Close
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* CREATE / EDIT ARTICLE MODAL */}
+      {showArticleModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-start justify-center p-4 overflow-y-auto">
+          <div className="relative w-full max-w-4xl bg-[#0e1e2e] border border-slate-700/80 rounded-3xl shadow-2xl my-6 overflow-hidden">
+            <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-slate-800">
+              <div className="flex items-center gap-2">
+                <Newspaper size={20} className="text-cyan-400" weight="fill" />
+                <h2 className="font-headline font-black text-lg text-white">
+                  {editingArticle ? 'Edit Article' : 'Create New Article'}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowArticleModal(false)}
+                className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveArticle} className="p-6 sm:p-7 space-y-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-mono text-slate-400 uppercase tracking-wider mb-1.5 font-bold">
+                    Article Title *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={articleForm.title}
+                    onChange={(e) => setArticleForm((p) => ({ ...p, title: e.target.value }))}
+                    placeholder="e.g. Introduction to Neural Networks"
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-white text-sm placeholder-slate-500 outline-none focus:border-cyan-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-mono text-slate-400 uppercase tracking-wider mb-1.5 font-bold">
+                    Assets Folder Name
+                  </label>
+                  <input
+                    type="text"
+                    value={articleForm.folder}
+                    onChange={(e) => setArticleForm((p) => ({ ...p, folder: slugifyFolder(e.target.value) }))}
+                    placeholder="article-folder"
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-cyan-300 font-mono text-sm placeholder-slate-500 outline-none focus:border-cyan-500"
+                  />
+                  <p className="text-[10px] text-slate-500 font-mono mt-1">
+                    Stored in <code>/assets/articles/{articleForm.folder || 'article'}/</code>
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-mono text-slate-400 uppercase tracking-wider mb-1.5 font-bold">
+                    Article Date
+                  </label>
+                  <input
+                    type="date"
+                    value={articleForm.date}
+                    onChange={(e) => setArticleForm((p) => ({ ...p, date: e.target.value }))}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-white text-sm outline-none focus:border-cyan-500 font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-mono text-slate-400 uppercase tracking-wider mb-1.5 font-bold">
+                    Visibility
+                  </label>
+                  <label className="flex items-center gap-2.5 h-[42px] px-4 rounded-xl bg-slate-900 border border-slate-700 text-xs font-mono text-slate-200 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={articleForm.is_visible === false}
+                      onChange={(e) => setArticleForm((p) => ({ ...p, is_visible: !e.target.checked }))}
+                      className="accent-rose-400 w-4 h-4"
+                    />
+                    <span>Hide this article from website</span>
+                  </label>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-mono text-slate-400 uppercase tracking-wider mb-1.5 font-bold">
+                    Short Description
+                  </label>
+                  <input
+                    type="text"
+                    value={articleForm.description}
+                    onChange={(e) => setArticleForm((p) => ({ ...p, description: e.target.value }))}
+                    placeholder="Optional summary shown in admin panel..."
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-white text-sm placeholder-slate-500 outline-none focus:border-cyan-500"
+                  />
+                </div>
+
+                {/* Background Cover Image */}
+                <div className="sm:col-span-2 bg-slate-900/80 border border-slate-700/80 rounded-2xl p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-xs font-mono font-bold text-cyan-400 uppercase tracking-wider">
+                        Background Cover (Optional)
+                      </h3>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        Shown as the article card cover and page background cover.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {articleForm.cover_image && (
+                        <button
+                          type="button"
+                          onClick={() => setArticleForm((p) => ({ ...p, cover_image: '' }))}
+                          className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-rose-400 font-mono text-xs cursor-pointer"
+                        >
+                          Remove Cover
+                        </button>
+                      )}
+                      <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-cyan-300 font-mono font-bold text-xs cursor-pointer transition-colors">
+                        <ImageIcon size={14} weight="bold" />
+                        <span>{uploadingArticlePhoto ? 'Uploading…' : 'Upload Cover'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            handleUploadArticleCover(e.target.files?.[0] || null)
+                            e.target.value = ''
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                  {articleForm.cover_image && (
+                    <div className="relative h-32 w-full rounded-xl overflow-hidden border border-slate-700">
+                      <img
+                        src={articleForm.cover_image}
+                        alt="Article background cover"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Article Media (Photos, Videos, Audio) Uploader */}
+              <div className="bg-slate-900/80 border border-slate-700/80 rounded-2xl p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-xs font-mono font-bold text-cyan-400 uppercase tracking-wider">
+                      Article Media — Photos, Video &amp; Audio ({articleImages.length})
+                    </h3>
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      Upload photos, videos, or audio files into this article&apos;s folder and reference them by filename (e.g. <code>src=&quot;filename.mp4&quot;</code>).
+                    </p>
+                  </div>
+                  <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-mono font-bold text-xs cursor-pointer transition-colors">
+                    <UploadSimple size={14} weight="bold" />
+                    <span>{uploadingArticlePhoto ? 'Uploading…' : 'Upload Media'}</span>
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/*,video/*,audio/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        handleUploadArticlePhotos(e.target.files)
+                        e.target.value = ''
+                      }}
+                    />
+                  </label>
+                </div>
+
+                {articleImages.length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                    {articleImages.map((mediaUrl) => {
+                      const fname = mediaUrl.split('/').pop() || mediaUrl
+                      const isVideoFile = /\.(mp4|webm|mov|ogv)$/i.test(fname)
+                      const isAudioFile = /\.(mp3|wav|ogg|m4a)$/i.test(fname)
+                      const copySnippet = isVideoFile
+                        ? `<video controls src="${fname}" style="max-width:100%"></video>`
+                        : isAudioFile
+                        ? `<audio controls src="${fname}"></audio>`
+                        : `<img src="${fname}" alt="" />`
+
+                      return (
+                        <div
+                          key={mediaUrl}
+                          className="bg-slate-800/80 border border-slate-700 rounded-xl p-2 flex flex-col gap-1.5"
+                        >
+                          <div className="relative h-28 rounded-lg overflow-hidden bg-slate-950 flex items-center justify-center">
+                            {isVideoFile ? (
+                              <video controls src={mediaUrl} className="w-full h-full object-contain" />
+                            ) : isAudioFile ? (
+                              <audio controls src={mediaUrl} className="w-full px-2" />
+                            ) : (
+                              <img src={mediaUrl} alt={fname} className="w-full h-full object-cover" />
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteArticlePhoto(mediaUrl)}
+                              className="absolute top-1 right-1 w-6 h-6 rounded-full bg-rose-600/90 hover:bg-rose-500 text-white flex items-center justify-center cursor-pointer"
+                              title="Delete Media"
+                            >
+                              <Trash size={12} />
+                            </button>
+                          </div>
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[10px] font-mono text-slate-300 truncate" title={fname}>
+                              {fname}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard.writeText(copySnippet)
+                                showNotification(`Copied HTML tag for ${fname}!`)
+                              }}
+                              className="px-1.5 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-cyan-300 text-[9px] font-mono font-bold cursor-pointer shrink-0"
+                            >
+                              {isVideoFile ? 'Copy video' : isAudioFile ? 'Copy audio' : 'Copy img'}
+                            </button>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* HTML Code */}
+              <div>
+                <label className="block text-xs font-mono text-slate-400 uppercase tracking-wider mb-1.5 font-bold">
+                  HTML Code *
+                </label>
+                <textarea
+                  rows={10}
+                  value={articleForm.html_content}
+                  onChange={(e) => setArticleForm((p) => ({ ...p, html_content: e.target.value }))}
+                  placeholder="<article>...</article>"
+                  className="w-full bg-slate-950 border border-slate-700 rounded-2xl p-4 text-emerald-300 font-mono text-xs leading-relaxed placeholder-slate-600 outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              {/* Optional Separate CSS Upload / Editor */}
+              <div className="bg-slate-900/80 border border-slate-700/80 rounded-2xl p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-xs font-mono font-bold text-slate-300 uppercase tracking-wider">
+                      CSS Stylesheet (Optional)
+                    </h3>
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      Upload a separate <code>.css</code> file or paste CSS below (not required).
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {articleForm.css_content && (
+                      <button
+                        type="button"
+                        onClick={() => setArticleForm((p) => ({ ...p, css_content: '' }))}
+                        className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-rose-400 font-mono text-xs cursor-pointer"
+                      >
+                        Clear CSS
+                      </button>
+                    )}
+                    <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-cyan-300 font-mono font-bold text-xs cursor-pointer transition-colors">
+                      <UploadSimple size={14} weight="bold" />
+                      <span>Upload .css File</span>
+                      <input
+                        type="file"
+                        accept=".css,text/css"
+                        className="hidden"
+                        onChange={(e) => {
+                          handleUploadArticleCss(e.target.files?.[0] || null)
+                          e.target.value = ''
+                        }}
+                      />
+                    </label>
+                  </div>
+                </div>
+                <textarea
+                  rows={5}
+                  value={articleForm.css_content}
+                  onChange={(e) => setArticleForm((p) => ({ ...p, css_content: e.target.value }))}
+                  placeholder="/* Optional CSS rules */"
+                  className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-cyan-200 font-mono text-xs leading-relaxed placeholder-slate-600 outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setShowArticleModal(false)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-mono hover:bg-slate-700 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingArticle}
+                  className="px-6 py-2.5 rounded-xl bg-cyan-500 text-slate-950 font-headline font-black text-xs uppercase tracking-wider hover:bg-cyan-400 disabled:opacity-50 cursor-pointer shadow-md"
+                >
+                  {savingArticle ? 'Saving…' : editingArticle ? 'Save Changes' : 'Publish Article'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

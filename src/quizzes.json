@@ -1,38 +1,58 @@
-{
-  "id": "quiz-1796075782353-k59mc",
-  "title": "test",
-  "description": "",
-  "time_per_question": 10,
-  "time_between_questions": 5,
-  "state": "closed",
-  "is_active": false,
-  "created_at": "2026-11-30T21:56:22.353Z",
-  "quiz_started_at": null,
-  "winners_revealed": false,
-  "questions": [
-    {
-      "question": "test",
-      "options": [
-        "t1",
-        "3",
-        "t2",
-        "4"
-      ],
-      "correct_answer": 0
-    },
-    {
-      "question": "test2",
-      "options": [
-        "1",
-        "2",
-        "3",
-        "4"
-      ],
-      "correct_answer": 0
-    }
-  ],
-  "registered_players": [],
-  "player_answers": [],
-  "participants": [],
-  "rankings_resolved": false
-}
+[
+  {
+    "id": "quiz-1796937568441-iokro",
+    "title": "test",
+    "description": "",
+    "quiz_mode": "standard",
+    "starting_time": 0,
+    "time_per_question": 0,
+    "time_between_questions": 0,
+    "state": "finished",
+    "is_active": true,
+    "created_at": "2026-12-10T21:19:28.441Z",
+    "quiz_started_at": "2026-12-10T21:20:59.474Z",
+    "winners_revealed": false,
+    "questions": [
+      {
+        "id": "q_1_1796938579477",
+        "question": "test",
+        "options": [
+          {
+            "text": "",
+            "image_url": "/assets/quizzes/1796937530381/img_1796937530383_rwip.webp",
+            "image_large": true
+          },
+          {
+            "text": "test",
+            "image_url": "/assets/quizzes/1796937557977/img_1796937557978_wd47.webp"
+          },
+          {
+            "text": "test",
+            "image_url": "/assets/quizzes/1796937560898/img_1796937560899_jhwp.webp"
+          },
+          {
+            "text": "test",
+            "image_url": "/assets/quizzes/1796937562921/img_1796937562922_p8el.webp"
+          }
+        ],
+        "correct_answer": 0,
+        "points": 1000
+      }
+    ],
+    "registered_players": [],
+    "player_answers": [],
+    "participants": [
+      {
+        "id": "solo_1796939358275_qf5l",
+        "name": "hello",
+        "score": 1000,
+        "correct_count": 1,
+        "total_questions": 1,
+        "total_time_seconds": 0,
+        "completed_at": "2026-12-10T21:49:18.275Z"
+      }
+    ],
+    "rankings_resolved": true,
+    "allow_retake": false
+  }
+]

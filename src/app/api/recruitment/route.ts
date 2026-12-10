@@ -58,6 +58,7 @@ export async function POST(request: Request) {
       interests: (interests || '').trim(),
       motivation: (motivation || '').trim(),
       portfolio: (portfolio || '').trim(),
+      status: 'active',
       created_at: new Date().toISOString(),
     };
 
@@ -95,6 +96,34 @@ export async function PUT(request: Request) {
   } catch (err) {
     return NextResponse.json(
       { error: (err as Error).message || 'Failed to update recruitment status' },
+      { status: 500 }
+    );
+  }
+}
+
+// Admin update applicant status (active vs history)
+export async function PATCH(request: Request) {
+  if (!isAdminRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  try {
+    const body = await request.json();
+    const { id, status } = body;
+    if (!id) {
+      return NextResponse.json({ error: 'Application ID is required' }, { status: 400 });
+    }
+    const data = getRecruitmentData();
+    const idx = data.applications.findIndex((a) => a.id === id);
+    if (idx === -1) {
+      return NextResponse.json({ error: 'Application not found' }, { status: 404 });
+    }
+    data.applications[idx] = {
+      ...data.applications[idx],
+      status: status === 'history' ? 'history' : 'active',
+    };
+    saveRecruitmentData(data);
+    return NextResponse.json({ success: true, application: data.applications[idx] });
+  } catch (err) {
+    return NextResponse.json(
+      { error: (err as Error).message || 'Failed to update application' },
       { status: 500 }
     );
   }
