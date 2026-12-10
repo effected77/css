@@ -85,6 +85,10 @@ export default function Navbar() {
   ]
 
   useEffect(() => {
+    if (pathname.startsWith('/articles')) {
+      setActiveItem('#articles')
+    }
+
     const handleScroll = () => {
       setScrolled(window.scrollY > 20)
 
@@ -96,7 +100,7 @@ export default function Navbar() {
           'testimonials',
           'about',
           'events',
-          ...(hasVisibleArticles ? ['articles'] : []),
+          'articles',
           'upcoming-event',
           'home',
         ]
@@ -115,7 +119,7 @@ export default function Navbar() {
     window.addEventListener('scroll', handleScroll, { passive: true })
     handleScroll()
     return () => window.removeEventListener('scroll', handleScroll)
-  }, [pathname])
+  }, [pathname, hasVisibleArticles])
 
   const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     if (pathname === '/' && href.startsWith('#')) {

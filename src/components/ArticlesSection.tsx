@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowRight, CalendarBlank } from '@phosphor-icons/react'
+import { ArrowRight, CalendarBlank, QrCode } from '@phosphor-icons/react'
 import { useLanguage } from '@/context/LanguageContext'
+import { QrCodeModal } from '@/components/QrCodeWithLogo'
 
 interface PublicArticle {
   id: string
@@ -21,8 +23,20 @@ interface PublicArticle {
 export default function ArticlesSection() {
   const [articles, setArticles] = useState<PublicArticle[]>([])
   const [loaded, setLoaded] = useState(false)
+  const [qrModal, setQrModal] = useState<{ open: boolean; url: string; title: string }>({
+    open: false,
+    url: '',
+    title: '',
+  })
   const shouldReduceMotion = useReducedMotion()
+  const router = useRouter()
   const { t, isRTL } = useLanguage()
+
+  const getArticleDirectUrl = (id: string) => {
+    const origin =
+      typeof window !== 'undefined' ? window.location.origin : 'https://css-club.univ-saida.dz'
+    return `${origin}/articles/${id}`
+  }
 
   useEffect(() => {
     fetch('/api/articles?public=1', { cache: 'no-store' })
@@ -62,8 +76,35 @@ export default function ArticlesSection() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.4, delay: index * 0.05 }}
-              className="group relative min-h-[380px] sm:min-h-[420px] rounded-2xl overflow-hidden border border-divider bg-surface shadow-xs hover:shadow-lg hover:border-accent/60 transition-all flex flex-col justify-end"
+              onClick={() => router.push(`/articles/${art.id}`)}
+              role="link"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  router.push(`/articles/${art.id}`)
+                }
+              }}
+              className="group relative min-h-[380px] sm:min-h-[420px] rounded-2xl overflow-hidden border border-divider bg-surface shadow-xs hover:shadow-lg hover:border-accent/60 transition-all flex flex-col justify-end cursor-pointer"
             >
+              {/* Top-right QR Code button */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setQrModal({
+                    open: true,
+                    url: getArticleDirectUrl(art.id),
+                    title: art.title,
+                  })
+                }}
+                className="absolute top-3 right-3 z-20 p-2 rounded-xl bg-white/90 hover:bg-white text-slate-800 border border-slate-200/80 shadow-sm transition-transform hover:scale-105 cursor-pointer"
+                title="QR Code"
+                aria-label={`QR Code for ${art.title}`}
+              >
+                <QrCode size={18} weight="bold" />
+              </button>
+
               {coverImg && (
                 <>
                   <img
@@ -110,6 +151,7 @@ export default function ArticlesSection() {
                 <div className="pt-2">
                   <Link
                     href={`/articles/${art.id}`}
+                    onClick={(e) => e.stopPropagation()}
                     className={`inline-flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider transition-colors ${
                       coverImg
                         ? 'text-cyan-400 hover:text-white'
@@ -125,6 +167,14 @@ export default function ArticlesSection() {
           )
         })}
       </div>
+
+      <QrCodeModal
+        isOpen={qrModal.open}
+        onClose={() => setQrModal((prev) => ({ ...prev, open: false }))}
+        url={qrModal.url}
+        title={qrModal.title}
+        subtitle={t('articles.read_btn')}
+      />
     </section>
   )
 }
