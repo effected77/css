@@ -70,6 +70,7 @@ export async function POST(
         image_large: q.image_large,
         image_scale: q.image_scale,
         audio_url: q.audio_url,
+        video_url: q.video_url,
         options: q.options,
         selected_option: selectedOption,
         correct_answer: q.correct_answer,

@@ -4,6 +4,7 @@ export interface QuizOption {
   image_large?: boolean;
   image_scale?: number;
   audio_url?: string;
+  video_url?: string;
 }
 
 export interface QuizQuestion {
@@ -13,6 +14,7 @@ export interface QuizQuestion {
   image_large?: boolean;
   image_scale?: number;
   audio_url?: string;
+  video_url?: string;
   options: (string | QuizOption)[];
   correct_answer: number;
   points?: number;

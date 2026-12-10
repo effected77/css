@@ -85,7 +85,7 @@ export async function POST(request: Request) {
     const mimeBase = (file.type || '').split(';')[0].trim().toLowerCase();
     const isMemberUpload = type === 'member';
     const isImage = Boolean(imageExtensions[mimeBase]) || (isMemberUpload && MEMBER_IMAGE_FILE_EXTENSIONS.has(path.extname(file.name).toLowerCase()));
-    const isVideo = (type === 'article' || type === 'event') && Boolean(videoExtensions[mimeBase] || ['.mp4', '.m4v', '.webm', '.mov', '.ogv'].includes(path.extname(file.name).toLowerCase()));
+    const isVideo = (type === 'article' || type === 'event' || type === 'quiz') && Boolean(videoExtensions[mimeBase] || ['.mp4', '.m4v', '.webm', '.mov', '.ogv'].includes(path.extname(file.name).toLowerCase()));
     const isAudio = (type === 'quiz' || type === 'article') && !isVideo && Boolean(audioExtensions[mimeBase]);
 
     if (isMemberUpload) {
@@ -157,15 +157,19 @@ export async function POST(request: Request) {
       if (!fs.existsSync(quizDir)) {
         fs.mkdirSync(quizDir, { recursive: true });
       }
-      const ext = isAudio ? audioExtensions[mimeBase] : imageExtensions[mimeBase];
-      const prefix = isAudio ? 'voice' : 'img';
+      const ext = isVideo
+        ? (videoExtensions[mimeBase] || path.extname(file.name).toLowerCase())
+        : isAudio
+        ? audioExtensions[mimeBase]
+        : imageExtensions[mimeBase];
+      const prefix = isVideo ? 'vid' : isAudio ? 'voice' : 'img';
       const fileName = `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}${ext}`;
       const filePath = path.join(quizDir, fileName);
       fs.writeFileSync(filePath, buffer);
 
       return NextResponse.json({
         success: true,
-        mediaType: isAudio ? 'audio' : 'image',
+        mediaType: isVideo ? 'video' : isAudio ? 'audio' : 'image',
         url: `/assets/quizzes/${safeFolder}/${fileName}`,
       });
     } else if (type === 'article') {

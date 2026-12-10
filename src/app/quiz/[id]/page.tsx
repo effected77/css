@@ -32,6 +32,7 @@ interface NormalizedQuestion {
   image_large?: boolean
   image_scale?: number
   audio_url?: string
+  video_url?: string
   options: QuizOption[]
   points?: number
   index: number
@@ -85,6 +86,7 @@ interface StandardResultItem {
   image_large?: boolean
   image_scale?: number
   audio_url?: string
+  video_url?: string
   options: QuizOption[]
   selected_option: number | null
   correct_answer: number
@@ -107,23 +109,26 @@ function normalizeClientOption(opt: string | QuizOption): QuizOption {
     image_large: Boolean(opt?.image_large) || undefined,
     image_scale: typeof opt?.image_scale === 'number' ? opt.image_scale : undefined,
     audio_url: opt?.audio_url || undefined,
+    video_url: opt?.video_url || undefined,
   }
 }
 
 function QuizMediaBlock({
   imageUrl,
   audioUrl,
+  videoUrl,
   compact = false,
   large = false,
   scale = 100,
 }: {
   imageUrl?: string
   audioUrl?: string
+  videoUrl?: string
   compact?: boolean
   large?: boolean
   scale?: number
 }) {
-  if (!imageUrl && !audioUrl) return null
+  if (!imageUrl && !audioUrl && !videoUrl) return null
   const clampedScale = Math.min(200, Math.max(30, scale || 100))
   const baseMaxPx = compact ? 160 : 288
   const scaledMaxPx = Math.round(baseMaxPx * (clampedScale / 100))
@@ -145,6 +150,21 @@ function QuizMediaBlock({
               maxWidth: '100%',
               maxHeight: `${scaledMaxPx}px`,
             }}
+          />
+        </div>
+      )}
+      {videoUrl && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className={`overflow-hidden rounded-xl border border-slate-700/80 bg-[#08121d] ${
+            compact ? 'max-h-48' : 'max-h-80 mx-auto w-full'
+          }`}
+        >
+          <video
+            controls
+            preload="metadata"
+            src={videoUrl}
+            className={`w-full object-contain ${compact ? 'max-h-48' : 'max-h-80'}`}
           />
         </div>
       )}
@@ -830,7 +850,7 @@ export default function QuizPage() {
                 </h2>
               )}
 
-              <QuizMediaBlock imageUrl={q.image_url} audioUrl={q.audio_url} large={Boolean(q.image_large)} scale={q.image_scale} />
+              <QuizMediaBlock imageUrl={q.image_url} audioUrl={q.audio_url} videoUrl={q.video_url} large={Boolean(q.image_large)} scale={q.image_scale} />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
                 {q.options.map((rawOpt, i) => {
@@ -857,7 +877,7 @@ export default function QuizPage() {
                         </span>
                         {opt.text && <span className="flex-1 break-words">{opt.text}</span>}
                       </div>
-                      <QuizMediaBlock imageUrl={opt.image_url} audioUrl={opt.audio_url} compact large={Boolean(opt.image_large)} scale={opt.image_scale} />
+                      <QuizMediaBlock imageUrl={opt.image_url} audioUrl={opt.audio_url} videoUrl={opt.video_url} compact large={Boolean(opt.image_large)} scale={opt.image_scale} />
                     </button>
                   )
                 })}
@@ -996,7 +1016,7 @@ export default function QuizPage() {
                   <h3 className="text-base sm:text-lg font-headline font-bold text-white mb-3">{item.question}</h3>
                 )}
 
-                <QuizMediaBlock imageUrl={item.image_url} audioUrl={item.audio_url} large={Boolean(item.image_large)} scale={item.image_scale} />
+                <QuizMediaBlock imageUrl={item.image_url} audioUrl={item.audio_url} videoUrl={item.video_url} large={Boolean(item.image_large)} scale={item.image_scale} />
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {item.options.map((rawOpt, optIdx) => {
@@ -1033,7 +1053,7 @@ export default function QuizPage() {
                             )}
                           </div>
                         </div>
-                        <QuizMediaBlock imageUrl={opt.image_url} audioUrl={opt.audio_url} compact large={Boolean(opt.image_large)} scale={opt.image_scale} />
+                        <QuizMediaBlock imageUrl={opt.image_url} audioUrl={opt.audio_url} videoUrl={opt.video_url} compact large={Boolean(opt.image_large)} scale={opt.image_scale} />
                       </div>
                     )
                   })}
@@ -1294,7 +1314,7 @@ export default function QuizPage() {
                 </h2>
               )}
 
-              <QuizMediaBlock imageUrl={q.image_url} audioUrl={q.audio_url} large={Boolean(q.image_large)} scale={q.image_scale} />
+              <QuizMediaBlock imageUrl={q.image_url} audioUrl={q.audio_url} videoUrl={q.video_url} large={Boolean(q.image_large)} scale={q.image_scale} />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
                 {q.options.map((rawOpt, i) => {
@@ -1329,7 +1349,7 @@ export default function QuizPage() {
                         </div>
                         {isLocked && <LockKey size={18} weight="fill" className="text-cyan-400 shrink-0" />}
                       </div>
-                      <QuizMediaBlock imageUrl={opt.image_url} audioUrl={opt.audio_url} compact large={Boolean(opt.image_large)} scale={opt.image_scale} />
+                      <QuizMediaBlock imageUrl={opt.image_url} audioUrl={opt.audio_url} videoUrl={opt.video_url} compact large={Boolean(opt.image_large)} scale={opt.image_scale} />
                     </button>
                   )
                 })}

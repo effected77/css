@@ -69,6 +69,7 @@ interface QuizOptionInput {
   image_large?: boolean
   image_scale?: number
   audio_url?: string
+  video_url?: string
 }
 
 interface QuizQuestion {
@@ -78,6 +79,7 @@ interface QuizQuestion {
   image_large?: boolean
   image_scale?: number
   audio_url?: string
+  video_url?: string
   options: (string | QuizOptionInput)[]
   correct_answer: number
   points?: number
@@ -296,6 +298,7 @@ export default function AdminPage() {
       image_large?: boolean
       image_scale?: number
       audio_url?: string
+      video_url?: string
       options: QuizOptionInput[]
       correct_answer: number
     }>
@@ -889,6 +892,7 @@ export default function AdminPage() {
           image_large: Boolean(o?.image_large),
           image_scale: o?.image_scale,
           audio_url: o?.audio_url,
+          video_url: o?.video_url,
         }
 
   const openNewQuizModal = () => {
@@ -940,6 +944,7 @@ export default function AdminPage() {
               image_large: Boolean(q.image_large),
               image_scale: q.image_scale,
               audio_url: q.audio_url,
+              video_url: q.video_url,
               options: normOpts,
               correct_answer: q.correct_answer,
             }
@@ -1004,7 +1009,7 @@ export default function AdminPage() {
   const handleUploadQuizMedia = async (
     targetKey: string,
     file: File,
-    field: 'image_url' | 'audio_url',
+    field: 'image_url' | 'audio_url' | 'video_url',
     qIdx: number,
     optIdx?: number
   ) => {
@@ -1072,12 +1077,12 @@ export default function AdminPage() {
       return
     }
     const validQs = quizQuestions.filter((q) => {
-      const hasQContent = Boolean(q.question.trim() || q.image_url || q.audio_url)
-      const validOpts = q.options.filter((o) => Boolean(o.text.trim() || o.image_url || o.audio_url))
+      const hasQContent = Boolean(q.question.trim() || q.image_url || q.audio_url || q.video_url)
+      const validOpts = q.options.filter((o) => Boolean(o.text.trim() || o.image_url || o.audio_url || o.video_url))
       return hasQContent && validOpts.length >= 1
     })
     if (validQs.length === 0) {
-      showNotification('At least one question (text/photo/audio) with 1+ option is required', 'error')
+      showNotification('At least one question (text/photo/audio/video) with 1+ option is required', 'error')
       return
     }
 
@@ -1088,13 +1093,14 @@ export default function AdminPage() {
         questions: validQs.map((q) => ({
           ...q,
           options: q.options
-            .filter((o) => Boolean(o.text.trim() || o.image_url || o.audio_url))
+            .filter((o) => Boolean(o.text.trim() || o.image_url || o.audio_url || o.video_url))
             .map((o) => ({
               text: o.text.trim(),
               image_url: o.image_url || undefined,
               image_large: o.image_url && o.image_large ? true : undefined,
               image_scale: o.image_url && o.image_scale && o.image_scale !== 100 ? o.image_scale : undefined,
               audio_url: o.audio_url || undefined,
+              video_url: o.video_url || undefined,
             })),
         })),
       }
@@ -6540,6 +6546,7 @@ export default function AdminPage() {
                   {quizQuestions.map((q, qi) => {
                     const qImgKey = `q-${qi}-img`
                     const qAudKey = `q-${qi}-aud`
+                    const qVidKey = `q-${qi}-vid`
                     return (
                       <div key={qi} className="bg-slate-900/80 border border-slate-700/80 rounded-2xl p-4 space-y-3">
                         <div className="flex items-center justify-between">
@@ -6596,6 +6603,20 @@ export default function AdminPage() {
                               }}
                             />
                           </label>
+                          <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] font-mono cursor-pointer">
+                            <UploadSimple size={13} className="text-violet-400" />
+                            <span>{uploadingQuizMediaKey === qVidKey ? 'Uploading…' : 'Video'}</span>
+                            <input
+                              type="file"
+                              accept="video/*"
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0]
+                                if (f) handleUploadQuizMedia(qVidKey, f, 'video_url', qi)
+                                e.target.value = ''
+                              }}
+                            />
+                          </label>
                           <button
                             type="button"
                             onClick={() => toggleRecordQuizAudio(qAudKey, qi)}
@@ -6610,7 +6631,7 @@ export default function AdminPage() {
                           </button>
                         </div>
 
-                        {(q.image_url || q.audio_url) && (
+                        {(q.image_url || q.audio_url || q.video_url) && (
                           <div className="flex flex-wrap items-center gap-3 p-2.5 rounded-xl bg-slate-800/70 border border-slate-700">
                             {q.image_url && (
                               <div className="flex flex-wrap items-center gap-3">
@@ -6673,6 +6694,18 @@ export default function AdminPage() {
                                 </button>
                               </div>
                             )}
+                            {q.video_url && (
+                              <div className="relative flex items-center gap-2">
+                                <video controls src={q.video_url} className="h-24 rounded-lg border border-slate-600 bg-black" />
+                                <button
+                                  type="button"
+                                  onClick={() => updateQuestion(qi, 'video_url', undefined)}
+                                  className="p-1.5 rounded-lg bg-rose-950 text-rose-400 hover:bg-rose-900 cursor-pointer"
+                                >
+                                  <X size={12} />
+                                </button>
+                              </div>
+                            )}
                           </div>
                         )}
 
@@ -6695,6 +6728,7 @@ export default function AdminPage() {
                             const isCorrect = q.correct_answer === oi
                             const oImgKey = `q-${qi}-o-${oi}-img`
                             const oAudKey = `q-${qi}-o-${oi}-aud`
+                            const oVidKey = `q-${qi}-o-${oi}-vid`
 
                             return (
                               <div
@@ -6765,6 +6799,20 @@ export default function AdminPage() {
                                       }}
                                     />
                                   </label>
+                                  <label className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700 text-slate-300 text-[10px] font-mono cursor-pointer hover:border-violet-500/50">
+                                    <UploadSimple size={11} className="text-violet-400" />
+                                    <span>{uploadingQuizMediaKey === oVidKey ? '…' : 'Video'}</span>
+                                    <input
+                                      type="file"
+                                      accept="video/*"
+                                      className="hidden"
+                                      onChange={(e) => {
+                                        const f = e.target.files?.[0]
+                                        if (f) handleUploadQuizMedia(oVidKey, f, 'video_url', qi, oi)
+                                        e.target.value = ''
+                                      }}
+                                    />
+                                  </label>
                                   <button
                                     type="button"
                                     onClick={() => toggleRecordQuizAudio(oAudKey, qi, oi)}
@@ -6779,7 +6827,7 @@ export default function AdminPage() {
                                   </button>
                                 </div>
 
-                                {(opt.image_url || opt.audio_url) && (
+                                {(opt.image_url || opt.audio_url || opt.video_url) && (
                                   <div className="pl-6 space-y-1.5">
                                     {opt.image_url && (
                                       <div className="flex flex-wrap items-center gap-2">
@@ -6835,6 +6883,18 @@ export default function AdminPage() {
                                         <button
                                           type="button"
                                           onClick={() => updateOption(qi, oi, { audio_url: undefined })}
+                                          className="p-1 rounded bg-rose-950 text-rose-400 cursor-pointer"
+                                        >
+                                          <X size={10} />
+                                        </button>
+                                      </div>
+                                    )}
+                                    {opt.video_url && (
+                                      <div className="flex items-center gap-1.5">
+                                        <video controls src={opt.video_url} className="h-20 rounded-lg border border-slate-600 bg-black" />
+                                        <button
+                                          type="button"
+                                          onClick={() => updateOption(qi, oi, { video_url: undefined })}
                                           className="p-1 rounded bg-rose-950 text-rose-400 cursor-pointer"
                                         >
                                           <X size={10} />

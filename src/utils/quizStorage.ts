@@ -13,6 +13,7 @@ export function normalizeQuizOption(opt: string | QuizOption): QuizOption {
     image_large: Boolean(opt?.image_large) || undefined,
     image_scale: Number.isFinite(scale) && scale > 0 ? Math.min(200, Math.max(30, scale)) : undefined,
     audio_url: typeof opt?.audio_url === 'string' && opt.audio_url ? opt.audio_url : undefined,
+    video_url: typeof opt?.video_url === 'string' && opt.video_url ? opt.video_url : undefined,
   };
 }
 
@@ -28,6 +29,7 @@ export function normalizeQuizQuestion(q: any, index = 0): QuizQuestion {
     image_large: Boolean(q?.image_large) || undefined,
     image_scale: Number.isFinite(scale) && scale > 0 ? Math.min(200, Math.max(30, scale)) : undefined,
     audio_url: typeof q?.audio_url === 'string' && q.audio_url ? q.audio_url : undefined,
+    video_url: typeof q?.video_url === 'string' && q.video_url ? q.video_url : undefined,
     options,
     correct_answer: typeof q?.correct_answer === 'number' ? q.correct_answer : 0,
     points: q?.points || 1000,
