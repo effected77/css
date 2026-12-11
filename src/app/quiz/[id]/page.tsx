@@ -34,6 +34,7 @@ interface NormalizedQuestion {
   audio_url?: string
   video_url?: string
   options: QuizOption[]
+  correct_answer?: number
   points?: number
   index: number
   total: number
@@ -55,6 +56,8 @@ interface SessionData {
   description: string
   quiz_mode?: QuizMode
   allow_retake?: boolean
+  show_answer_immediately?: boolean
+  randomize_options?: boolean
   starting_time: number
   time_per_question: number
   time_between_questions: number
@@ -237,6 +240,8 @@ export default function QuizPage() {
   const [soloPhase, setSoloPhase] = useState<'intro' | 'starting' | 'active' | 'between' | 'results'>('intro')
   const [soloQIndex, setSoloQIndex] = useState(0)
   const [soloAnswers, setSoloAnswers] = useState<Record<number, number>>({})
+  const [soloLocked, setSoloLocked] = useState<Record<number, boolean>>({})
+  const [soloOptionOrder, setSoloOptionOrder] = useState<Record<number, number[]>>({})
   const [soloCountdown, setSoloCountdown] = useState(0)
   const [soloSubmitting, setSoloSubmitting] = useState(false)
   const [soloSubmitError, setSoloSubmitError] = useState('')
@@ -409,10 +414,27 @@ export default function QuizPage() {
     }
   }, [session?.quiz_mode, soloPhase, soloCountdown, soloQIndex, standardQuestions.length])
 
+  const buildSoloOptionOrder = (questionsList: NormalizedQuestion[], randomize: boolean) => {
+    const orderMap: Record<number, number[]> = {}
+    questionsList.forEach((q, qIdx) => {
+      const indices = q.options.map((_, i) => i)
+      if (randomize && indices.length > 1) {
+        for (let i = indices.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1))
+          ;[indices[i], indices[j]] = [indices[j], indices[i]]
+        }
+      }
+      orderMap[qIdx] = indices
+    })
+    return orderMap
+  }
+
   const handleStartSoloQuiz = (e: React.FormEvent) => {
     e.preventDefault()
     if (!session) return
     setSoloAnswers({})
+    setSoloLocked({})
+    setSoloOptionOrder(buildSoloOptionOrder(standardQuestions, Boolean(session.randomize_options)))
     setSoloResult(null)
     setSoloSubmitError('')
     setSoloQIndex(0)
@@ -865,8 +887,16 @@ export default function QuizPage() {
     if (soloPhase === 'active') {
       const q = standardQuestions[soloQIndex]
       const currentSelected = soloAnswers[soloQIndex] ?? null
+      const isCurrentLocked = Boolean(soloLocked[soloQIndex])
       const isLast = soloQIndex + 1 >= standardQuestions.length
       const hasTimer = (session.time_per_question ?? 0) > 0
+      const optionIndices =
+        q && soloOptionOrder[soloQIndex]?.length === q.options.length
+          ? soloOptionOrder[soloQIndex]
+          : q
+          ? q.options.map((_, idx) => idx)
+          : []
+      const showImmediate = Boolean(session.show_answer_immediately) && isCurrentLocked && typeof q?.correct_answer === 'number'
 
       return (
         <div dir={isRTL ? 'rtl' : 'ltr'} className="flex-1 flex flex-col max-w-3xl w-full mx-auto p-4 sm:p-6 justify-between">
@@ -906,29 +936,63 @@ export default function QuizPage() {
               <QuizMediaBlock imageUrl={q.image_url} audioUrl={q.audio_url} videoUrl={q.video_url} large={Boolean(q.image_large)} scale={q.image_scale} />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
-                {q.options.map((rawOpt, i) => {
+                {optionIndices.map((origIdx, dispIdx) => {
+                  const rawOpt = q.options[origIdx]
                   const opt = normalizeClientOption(rawOpt)
-                  const isSelected = currentSelected === i
+                  const isSelected = currentSelected === origIdx
+                  const isCorrectReveal = showImmediate && origIdx === q.correct_answer
+                  const isWrongReveal = showImmediate && isSelected && origIdx !== q.correct_answer
+
+                  let btnClass =
+                    'bg-[#08121d] border-slate-800 text-slate-200 hover:border-slate-600 hover:bg-slate-800/40'
+                  if (isCorrectReveal) {
+                    btnClass = 'bg-emerald-950/60 border-emerald-400 text-emerald-100 ring-2 ring-emerald-400 shadow-lg'
+                  } else if (isWrongReveal) {
+                    btnClass = 'bg-rose-950/60 border-rose-500 text-rose-100 ring-2 ring-rose-500 shadow-lg'
+                  } else if (isSelected) {
+                    btnClass = 'bg-cyan-500/20 border-cyan-400 text-cyan-100 ring-2 ring-cyan-400 shadow-lg'
+                  }
+
                   return (
                     <button
-                      key={i}
+                      key={origIdx}
                       type="button"
-                      onClick={() => setSoloAnswers((prev) => ({ ...prev, [soloQIndex]: i }))}
-                      className={`p-4 rounded-2xl border text-start transition-all flex flex-col gap-2 text-sm font-medium cursor-pointer ${
-                        isSelected
-                          ? 'bg-cyan-500/20 border-cyan-400 text-cyan-100 ring-2 ring-cyan-400 shadow-lg'
-                          : 'bg-[#08121d] border-slate-800 text-slate-200 hover:border-slate-600 hover:bg-slate-800/40'
-                      }`}
+                      disabled={isCurrentLocked}
+                      onClick={() => {
+                        if (isCurrentLocked) return
+                        setSoloAnswers((prev) => ({ ...prev, [soloQIndex]: origIdx }))
+                      }}
+                      className={`p-4 rounded-2xl border text-start transition-all flex flex-col gap-2 text-sm font-medium ${
+                        isCurrentLocked ? 'cursor-default' : 'cursor-pointer'
+                      } ${btnClass}`}
                     >
-                      <div className="flex items-center gap-3 w-full">
-                        <span
-                          className={`w-8 h-8 rounded-xl flex items-center justify-center font-mono font-bold text-xs shrink-0 ${
-                            isSelected ? 'bg-cyan-400 text-slate-950' : 'bg-slate-800 text-slate-300'
-                          }`}
-                        >
-                          {String.fromCharCode(65 + i)}
-                        </span>
-                        {opt.text && <span className="flex-1 break-words">{opt.text}</span>}
+                      <div className="flex items-center justify-between gap-2 w-full">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span
+                            className={`w-8 h-8 rounded-xl flex items-center justify-center font-mono font-bold text-xs shrink-0 ${
+                              isCorrectReveal
+                                ? 'bg-emerald-400 text-slate-950'
+                                : isWrongReveal
+                                ? 'bg-rose-500 text-white'
+                                : isSelected
+                                ? 'bg-cyan-400 text-slate-950'
+                                : 'bg-slate-800 text-slate-300'
+                            }`}
+                          >
+                            {String.fromCharCode(65 + dispIdx)}
+                          </span>
+                          {opt.text && <span className="flex-1 break-words">{opt.text}</span>}
+                        </div>
+                        {isCorrectReveal && (
+                          <span className="px-2 py-0.5 rounded bg-emerald-400 text-slate-950 text-[10px] font-mono font-bold shrink-0">
+                            {t('quiz.correct_answer')}
+                          </span>
+                        )}
+                        {isWrongReveal && (
+                          <span className="px-2 py-0.5 rounded bg-rose-500 text-white text-[10px] font-mono font-bold shrink-0">
+                            {t('quiz.incorrect_badge')}
+                          </span>
+                        )}
                       </div>
                       <QuizMediaBlock imageUrl={opt.image_url} audioUrl={opt.audio_url} videoUrl={opt.video_url} compact large={Boolean(opt.image_large)} scale={opt.image_scale} />
                     </button>
@@ -942,7 +1006,7 @@ export default function QuizPage() {
                 </div>
               )}
 
-              <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between gap-3">
+              <div className="pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
                 <button
                   type="button"
                   disabled={soloQIndex === 0 || hasTimer}
@@ -953,21 +1017,35 @@ export default function QuizPage() {
                   <span>{t('quiz.prev_question_btn')}</span>
                 </button>
 
-                <button
-                  type="button"
-                  disabled={soloSubmitting}
-                  onClick={handleSoloNext}
-                  className="px-6 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-headline font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer shadow-md disabled:opacity-50"
-                >
-                  <span>
-                    {soloSubmitting
-                      ? t('quiz.submitting')
-                      : isLast
-                      ? t('quiz.finish_quiz_btn')
-                      : t('quiz.next_question_btn')}
-                  </span>
-                  <ArrowRight size={15} weight="bold" />
-                </button>
+                <div className="flex items-center gap-2">
+                  {session.show_answer_immediately && !isCurrentLocked && (
+                    <button
+                      type="button"
+                      disabled={currentSelected === null}
+                      onClick={() => setSoloLocked((prev) => ({ ...prev, [soloQIndex]: true }))}
+                      className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-headline font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer shadow-md disabled:opacity-40"
+                    >
+                      <LockKey size={15} weight="bold" />
+                      <span>{t('quiz.lock_answer_btn')}</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={soloSubmitting || (Boolean(session.show_answer_immediately) && currentSelected !== null && !isCurrentLocked)}
+                    onClick={handleSoloNext}
+                    className="px-6 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-headline font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer shadow-md disabled:opacity-50"
+                  >
+                    <span>
+                      {soloSubmitting
+                        ? t('quiz.submitting')
+                        : isLast
+                        ? t('quiz.finish_quiz_btn')
+                        : t('quiz.next_question_btn')}
+                    </span>
+                    <ArrowRight size={15} weight="bold" />
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -1023,6 +1101,8 @@ export default function QuizPage() {
                       localStorage.removeItem(`quiz_solo_result_${quizId}`)
                     }
                     setSoloAnswers({})
+                    setSoloLocked({})
+                    setSoloOptionOrder(buildSoloOptionOrder(standardQuestions, Boolean(session.randomize_options)))
                     setSoloResult(null)
                     setSoloQIndex(0)
                     setSoloPhase('intro')

@@ -1,0 +1,21 @@
+[
+  {
+    "id": "duel-1797014805883-v2mo",
+    "question": "Name a player that won the world cup.",
+    "duration_seconds": 60,
+    "player1_name": "",
+    "player2_name": "",
+    "player1_remaining_ms": 60000,
+    "player2_remaining_ms": 60000,
+    "active_player": 1,
+    "state": "lobby",
+    "turn_started_at": null,
+    "winner": null,
+    "loser": null,
+    "host_session_token": null,
+    "created_at": "2026-12-11T18:46:45.883Z",
+    "updated_at": "2026-12-11T18:55:42.287Z",
+    "countdown_ends_at": null,
+    "countdown_seconds": 3
+  }
+]

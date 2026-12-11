@@ -6,9 +6,9 @@
     "html_content": "<article class=\"article-wrap\">\n  <h1>Article Title</h1>\n  <p>Write or paste your HTML article content here...</p>\n</article>",
     "css_content": ".article-wrap { max-width: 820px; margin: 0 auto; padding: 2rem 1.25rem; color: #e2e8f0; }\n.article-wrap h1 { font-size: 2rem; font-weight: 800; color: #38bdf8; margin-bottom: 1rem; }\n.article-wrap img { border-radius: 14px; max-width: 100%; height: auto; margin: 1rem 0; }",
     "folder": "article-1796939366607",
-    "is_visible": true,
+    "is_visible": false,
     "created_at": "2026-12-10T21:49:46.496Z",
-    "updated_at": "2026-12-10T21:53:25.446Z",
+    "updated_at": "2026-12-11T18:54:42.680Z",
     "date": "2026-12-10",
     "cover_image": "/assets/articles/1796939597221/489697072_17870270295343724_7503741417642155324_n.webp"
   }

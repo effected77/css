@@ -25,6 +25,8 @@ export async function GET(request: Request) {
       description: q.description,
       quiz_mode: quizMode,
       allow_retake: Boolean(q.allow_retake),
+      show_answer_immediately: Boolean(q.show_answer_immediately),
+      randomize_options: Boolean(q.randomize_options),
       starting_time: q.starting_time ?? (quizMode === 'standard' ? 0 : 20),
       time_per_question: q.time_per_question ?? (quizMode === 'standard' ? 0 : 20),
       time_between_questions: q.time_between_questions ?? (quizMode === 'standard' ? 0 : 5),
@@ -48,7 +50,7 @@ export async function POST(request: Request) {
   if (!isAdminRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   try {
     const body = await request.json();
-    const { title, description, quiz_mode, allow_retake, starting_time, time_per_question, time_between_questions, questions } = body;
+    const { title, description, quiz_mode, allow_retake, show_answer_immediately, randomize_options, starting_time, time_per_question, time_between_questions, questions } = body;
 
     if (!title || !title.trim()) {
       return NextResponse.json({ error: 'Quiz title is required' }, { status: 400 });
@@ -68,6 +70,8 @@ export async function POST(request: Request) {
       description: (description || '').trim(),
       quiz_mode: mode,
       allow_retake: Boolean(allow_retake),
+      show_answer_immediately: mode === 'standard' ? Boolean(show_answer_immediately) : false,
+      randomize_options: mode === 'standard' ? Boolean(randomize_options) : false,
       starting_time: parseTimer(starting_time, mode === 'standard' ? 0 : 20, 300),
       time_per_question: parseTimer(time_per_question, mode === 'standard' ? 0 : 20, 3600),
       time_between_questions: parseTimer(time_between_questions, mode === 'standard' ? 0 : 5, 300),

@@ -717,6 +717,7 @@ export const translations: Translations = {
   'quiz.correct_badge': { en: 'Correct', fr: 'Correct', ar: 'صحيحة' },
   'quiz.incorrect_badge': { en: 'Incorrect', fr: 'Incorrect', ar: 'خاطئة' },
   'quiz.try_again': { en: 'Try Again', fr: 'Réessayer', ar: 'حاول مرة أخرى' },
+  'quiz.lock_answer_btn': { en: 'Lock Answer', fr: 'Valider la Réponse', ar: 'تأكيد الإجابة' },
   'quiz.not_started_title': { en: "This quiz hasn't started yet", fr: "Ce quiz n'a pas encore commencé", ar: 'هذه المسابقة لم تبدأ بعد' },
   'quiz.not_started_desc': { en: 'Please wait for the administrator to start this quiz.', fr: "Veuillez attendre que l'administrateur démarre ce quiz.", ar: 'يرجى الانتظار حتى يقوم المشرف ببدء هذه المسابقة.' },
   'quiz.error_submit': { en: 'Failed to submit quiz', fr: 'Échec de l\'envoi du quiz', ar: 'فشل إرسال المسابقة' },

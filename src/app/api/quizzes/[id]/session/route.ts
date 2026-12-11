@@ -39,7 +39,8 @@ export async function GET(
     }
   }
 
-  // For standard solo quizzes, send all questions (without correct_answer) when not closed
+  // For standard solo quizzes, send all questions (include correct_answer ONLY if show_answer_immediately is enabled)
+  const includeCorrectForStandard = quizMode === 'standard' && Boolean(quiz.show_answer_immediately);
   const standardQuestions =
     quizMode === 'standard' && quiz.state !== 'closed'
       ? quiz.questions.map((rawQ, idx) => {
@@ -53,6 +54,7 @@ export async function GET(
             audio_url: q.audio_url,
             video_url: q.video_url,
             options: q.options,
+            ...(includeCorrectForStandard ? { correct_answer: q.correct_answer } : {}),
             points: q.points ?? 1000,
             index: idx,
             total: quiz.questions.length,
@@ -70,6 +72,8 @@ export async function GET(
       description: quiz.description,
       quiz_mode: quizMode,
       allow_retake: Boolean(quiz.allow_retake),
+      show_answer_immediately: quizMode === 'standard' ? Boolean(quiz.show_answer_immediately) : false,
+      randomize_options: quizMode === 'standard' ? Boolean(quiz.randomize_options) : false,
       starting_time: quiz.starting_time ?? (quizMode === 'standard' ? 0 : 20),
       time_per_question: quiz.time_per_question ?? (quizMode === 'standard' ? 0 : 20),
       time_between_questions: quiz.time_between_questions ?? (quizMode === 'standard' ? 0 : 5),

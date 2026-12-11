@@ -59,6 +59,7 @@ import {
   Newspaper,
   Microphone,
   StopCircle,
+  Sword,
 } from '@phosphor-icons/react'
 import { QrCodeWithLogo, QrCodeModal } from '@/components/QrCodeWithLogo'
 
@@ -118,6 +119,8 @@ interface QuizItem {
   description: string
   quiz_mode?: 'live' | 'standard'
   allow_retake?: boolean
+  show_answer_immediately?: boolean
+  randomize_options?: boolean
   starting_time?: number
   time_per_question: number
   time_between_questions: number
@@ -227,8 +230,32 @@ export default function AdminPage() {
   const [loginError, setLoginError] = useState('')
   const [isLoggingIn, setIsLoggingIn] = useState(false)
 
-  const [activeTab, setActiveTab] = useState<'events' | 'articles' | 'members' | 'overview' | 'quizzes' | 'messages' | 'recruitment' | 'antispam' | 'qrcode'>('overview')
+interface DuelItem {
+  id: string
+  question: string
+  duration_seconds: number
+  player1_name: string
+  player2_name: string
+  player1_remaining_ms: number
+  player2_remaining_ms: number
+  active_player: 1 | 2
+  state: 'lobby' | 'running' | 'paused' | 'finished'
+  winner: 1 | 2 | null
+  loser: 1 | 2 | null
+  created_at: string
+}
+
+  const [activeTab, setActiveTab] = useState<'events' | 'articles' | 'members' | 'overview' | 'quizzes' | 'duels' | 'messages' | 'recruitment' | 'antispam' | 'qrcode'>('overview')
   const adminStateRestored = useRef(false)
+
+  // ─── Countdown Duel state ─────────────────────────────────────
+  const [duels, setDuels] = useState<DuelItem[]>([])
+  const [loadingDuels, setLoadingDuels] = useState(false)
+  const [duelQuestionInput, setDuelQuestionInput] = useState('')
+  const [duelDurationValue, setDuelDurationValue] = useState(60)
+  const [duelDurationUnit, setDuelDurationUnit] = useState<'seconds' | 'minutes'>('seconds')
+  const [creatingDuel, setCreatingDuel] = useState(false)
+  const [copiedDuelLink, setCopiedDuelLink] = useState<string | null>(null)
 
   // ─── Articles state ───────────────────────────────────────────
   const [articles, setArticles] = useState<ArticleItem[]>([])
@@ -286,6 +313,8 @@ export default function AdminPage() {
     description: '',
     quiz_mode: 'live' as 'live' | 'standard',
     allow_retake: false,
+    show_answer_immediately: false,
+    randomize_options: false,
     starting_time: 20,
     time_per_question: 20,
     time_between_questions: 5,
@@ -665,11 +694,87 @@ export default function AdminPage() {
     if (isAuthenticated) {
       void fetchData()
       void fetchQuizzes(true)
+      void fetchDuels(true)
       void fetchArticles(true)
       void fetchMessages()
       void fetchRecruitment()
     }
   }, [isAuthenticated])
+
+  const fetchDuels = async (silent = false) => {
+    if (!silent) setLoadingDuels(true)
+    try {
+      const res = await fetch('/api/duels', { cache: 'no-store' })
+      if (res.ok) {
+        const data = await res.json()
+        setDuels(Array.isArray(data) ? data : [])
+      }
+    } finally {
+      if (!silent) setLoadingDuels(false)
+    }
+  }
+
+  const handleCreateDuel = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!duelQuestionInput.trim()) {
+      showNotification('Question or category is required', 'error')
+      return
+    }
+    const rawVal = Math.max(1, Math.floor(Number(duelDurationValue) || 60))
+    const durationSeconds = duelDurationUnit === 'minutes' ? rawVal * 60 : rawVal
+    setCreatingDuel(true)
+    try {
+      const res = await fetch('/api/duels', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          question: duelQuestionInput.trim(),
+          duration_seconds: Math.min(3600, Math.max(5, durationSeconds)),
+        }),
+      })
+      const data = await res.json()
+      if (res.ok) {
+        setDuelQuestionInput('')
+        showNotification('Countdown Duel lobby created!')
+        fetchDuels()
+      } else {
+        showNotification(data.error || 'Failed to create duel', 'error')
+      }
+    } catch {
+      showNotification('Network error creating duel', 'error')
+    } finally {
+      setCreatingDuel(false)
+    }
+  }
+
+  const handleResetDuelAdmin = async (duel: DuelItem) => {
+    try {
+      const res = await fetch(`/api/duels/${duel.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reset' }),
+      })
+      if (res.ok) {
+        showNotification('Duel reset to lobby!')
+        fetchDuels()
+      }
+    } catch {
+      showNotification('Failed to reset duel', 'error')
+    }
+  }
+
+  const handleDeleteDuel = async (duel: DuelItem) => {
+    if (!confirm('Delete this Countdown Duel lobby?')) return
+    try {
+      const res = await fetch(`/api/duels/${duel.id}`, { method: 'DELETE' })
+      if (res.ok) {
+        showNotification('Duel deleted')
+        fetchDuels()
+      }
+    } catch {
+      showNotification('Failed to delete duel', 'error')
+    }
+  }
 
   const fetchArticles = async (silent = false) => {
     if (!silent) setLoadingArticles(true)
@@ -783,6 +888,7 @@ export default function AdminPage() {
       }, 3000)
       return () => window.clearInterval(refreshTimer)
     }
+    if (activeTab === 'duels') fetchDuels()
     if (activeTab === 'articles') fetchArticles()
     if (activeTab === 'messages') fetchMessages()
     if (activeTab === 'recruitment') fetchRecruitment()
@@ -903,6 +1009,8 @@ export default function AdminPage() {
       description: '',
       quiz_mode: 'live',
       allow_retake: false,
+      show_answer_immediately: false,
+      randomize_options: false,
       starting_time: 20,
       time_per_question: 20,
       time_between_questions: 5,
@@ -930,6 +1038,8 @@ export default function AdminPage() {
           description: full.description,
           quiz_mode: mode,
           allow_retake: Boolean(full.allow_retake),
+          show_answer_immediately: Boolean(full.show_answer_immediately),
+          randomize_options: Boolean(full.randomize_options),
           starting_time: full.starting_time ?? (mode === 'standard' ? 0 : 20),
           time_per_question: full.time_per_question ?? (mode === 'standard' ? 0 : 20),
           time_between_questions: full.time_between_questions ?? (mode === 'standard' ? 0 : 5),
@@ -2338,6 +2448,17 @@ export default function AdminPage() {
           >
             <Lightning size={16} />
             <span>Quizzes ({quizzes.length})</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('duels')}
+            className={`px-4 py-2.5 font-bold border-b-2 transition-colors flex items-center gap-1.5 ${
+              activeTab === 'duels'
+                ? 'border-cyan-400 text-cyan-400'
+                : 'border-transparent text-slate-400 hover:text-white'
+            }`}
+          >
+            <Sword size={16} />
+            <span>Countdown Duel ({duels.length})</span>
           </button>
           <button
             onClick={() => setActiveTab('messages')}
@@ -4000,6 +4121,204 @@ export default function AdminPage() {
                         </div>
                       </div>
                     ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* TAB: COUNTDOWN DUEL */}
+            {activeTab === 'duels' && (
+              <div className="space-y-6">
+                <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-xs">
+                  <h2 className="text-xl font-headline font-black text-[#0e1e2e] flex items-center gap-2 mb-1">
+                    <Sword size={22} className="text-cyan-600" weight="fill" />
+                    Countdown Duel Manager
+                  </h2>
+                  <p className="text-xs text-slate-500 font-mono mb-5">
+                    Create a two-player turn-based duel lobby, share its QR code, and compete on one device.
+                  </p>
+
+                  <form onSubmit={handleCreateDuel} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                    <div className="md:col-span-6">
+                      <label className="block text-[11px] font-mono uppercase tracking-wider text-slate-600 font-bold mb-1">
+                        Question or Category *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={duelQuestionInput}
+                        onChange={(e) => setDuelQuestionInput(e.target.value)}
+                        placeholder="e.g. Name a programming language"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-cyan-500"
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="block text-[11px] font-mono uppercase tracking-wider text-slate-600 font-bold mb-1">
+                        Timer
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={3600}
+                        value={duelDurationValue}
+                        onChange={(e) => setDuelDurationValue(Math.max(1, Number(e.target.value)))}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-mono text-slate-900 focus:outline-none focus:border-cyan-500"
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="block text-[11px] font-mono uppercase tracking-wider text-slate-600 font-bold mb-1">
+                        Unit
+                      </label>
+                      <select
+                        value={duelDurationUnit}
+                        onChange={(e) => setDuelDurationUnit(e.target.value as 'seconds' | 'minutes')}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-mono text-slate-900 focus:outline-none focus:border-cyan-500"
+                      >
+                        <option value="seconds">Seconds</option>
+                        <option value="minutes">Minutes</option>
+                      </select>
+                    </div>
+                    <div className="md:col-span-2">
+                      <button
+                        type="submit"
+                        disabled={creatingDuel}
+                        className="w-full py-2.5 px-4 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-black text-sm transition-colors cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
+                      >
+                        <Plus size={16} weight="bold" />
+                        <span>{creatingDuel ? 'Creating…' : 'Create'}</span>
+                      </button>
+                    </div>
+                  </form>
+                </div>
+
+                {loadingDuels ? (
+                  <div className="py-12 text-center bg-white rounded-2xl border border-slate-200 shadow-xs">
+                    <div className="w-8 h-8 border-2 border-cyan-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+                    <p className="text-slate-500 font-mono text-sm">Loading duels…</p>
+                  </div>
+                ) : duels.length === 0 ? (
+                  <div className="py-14 text-center border border-dashed border-slate-300 rounded-2xl bg-white shadow-xs">
+                    <Sword size={40} className="text-slate-300 mx-auto mb-3" />
+                    <p className="text-slate-600 font-bold">No Countdown Duels yet</p>
+                    <p className="text-slate-400 text-xs mt-1">Create a duel lobby above to get its link and QR code.</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {duels.map((d) => {
+                      const duelUrl =
+                        typeof window !== 'undefined'
+                          ? `${window.location.origin}/duel/${d.id}`
+                          : `/duel/${d.id}`
+                      return (
+                        <div
+                          key={d.id}
+                          className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col justify-between gap-4"
+                        >
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase border ${
+                                    d.state === 'lobby'
+                                      ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                      : d.state === 'running'
+                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                      : d.state === 'paused'
+                                      ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                      : 'bg-slate-100 text-slate-600 border-slate-200'
+                                  }`}
+                                >
+                                  {d.state}
+                                </span>
+                                <span className="text-[11px] font-mono text-slate-500">
+                                  {d.duration_seconds}s / player
+                                </span>
+                              </div>
+                              <h3 className="text-base font-headline font-black text-[#0e1e2e] break-words">
+                                {d.question}
+                              </h3>
+                              {(d.player1_name || d.player2_name) && (
+                                <p className="text-xs font-mono text-slate-500 mt-1">
+                                  {d.player1_name || 'P1'} vs {d.player2_name || 'P2'}
+                                  {d.state === 'finished' && d.winner && (
+                                    <span className="ml-2 text-emerald-700 font-bold">
+                                      · Winner: {d.winner === 1 ? d.player1_name : d.player2_name}
+                                    </span>
+                                  )}
+                                </p>
+                              )}
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openQrModal(duelUrl, d.question, 'Scan QR code to open this Countdown Duel lobby')
+                              }
+                              className="shrink-0 cursor-pointer hover:scale-105 transition-transform"
+                              title="Enlarge QR Code"
+                            >
+                              <QrCodeWithLogo url={duelUrl} size={76} />
+                            </button>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard.writeText(duelUrl)
+                                  setCopiedDuelLink(d.id)
+                                  setTimeout(() => setCopiedDuelLink(null), 2000)
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-mono font-bold cursor-pointer"
+                              >
+                                {copiedDuelLink === d.id ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
+                                <span>{copiedDuelLink === d.id ? 'Copied' : 'Copy Link'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openQrModal(duelUrl, d.question, 'Scan QR code to open this Countdown Duel lobby')
+                                }
+                                className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+                                title="Show QR Code"
+                              >
+                                <QrCode size={15} />
+                              </button>
+                              <a
+                                href={`/duel/${d.id}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-mono font-bold"
+                              >
+                                <span>Open Duel</span>
+                                <ArrowSquareOut size={14} />
+                              </a>
+                            </div>
+
+                            <div className="flex items-center gap-1.5">
+                              {d.state !== 'lobby' && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleResetDuelAdmin(d)}
+                                  className="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-mono font-bold cursor-pointer"
+                                >
+                                  Reset
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteDuel(d)}
+                                className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 cursor-pointer"
+                                title="Delete Duel"
+                              >
+                                <Trash size={15} />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    })}
                   </div>
                 )}
               </div>
@@ -6514,15 +6833,35 @@ export default function AdminPage() {
                     </button>
                   </div>
                   {quizForm.quiz_mode === 'standard' && (
-                    <label className="mt-3 flex items-center gap-2.5 p-3 rounded-xl bg-slate-900/90 border border-slate-700/80 text-xs font-mono text-slate-200 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(quizForm.allow_retake)}
-                        onChange={(e) => setQuizForm((p) => ({ ...p, allow_retake: e.target.checked }))}
-                        className="accent-violet-400 w-4 h-4"
-                      />
-                      <span>Allow participants to retake this quiz (shows &quot;Try Again&quot; after completion)</span>
-                    </label>
+                    <div className="mt-3 space-y-2">
+                      <label className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-900/90 border border-slate-700/80 text-xs font-mono text-slate-200 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(quizForm.allow_retake)}
+                          onChange={(e) => setQuizForm((p) => ({ ...p, allow_retake: e.target.checked }))}
+                          className="accent-violet-400 w-4 h-4"
+                        />
+                        <span>Allow participants to retake this quiz (shows &quot;Try Again&quot; after completion)</span>
+                      </label>
+                      <label className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-900/90 border border-slate-700/80 text-xs font-mono text-slate-200 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(quizForm.show_answer_immediately)}
+                          onChange={(e) => setQuizForm((p) => ({ ...p, show_answer_immediately: e.target.checked }))}
+                          className="accent-emerald-400 w-4 h-4"
+                        />
+                        <span>Show the right answer immediately after locking each answer</span>
+                      </label>
+                      <label className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-900/90 border border-slate-700/80 text-xs font-mono text-slate-200 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(quizForm.randomize_options)}
+                          onChange={(e) => setQuizForm((p) => ({ ...p, randomize_options: e.target.checked }))}
+                          className="accent-cyan-400 w-4 h-4"
+                        />
+                        <span>Randomize answer positions for each attempt</span>
+                      </label>
+                    </div>
                   )}
                 </div>
 

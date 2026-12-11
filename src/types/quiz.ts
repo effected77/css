@@ -56,6 +56,8 @@ export interface Quiz {
   description: string;
   quiz_mode?: QuizMode; // 'live' (synchronized competition) | 'standard' (solo self-paced)
   allow_retake?: boolean; // allow standard solo quiz participants to retake the quiz
+  show_answer_immediately?: boolean; // standard solo quiz only: reveal right answer right after locking
+  randomize_options?: boolean; // standard solo quiz only: randomize option order per attempt
   starting_time: number; // in seconds (countdown after Start before Question 1, default 20 for live, 0 for standard)
   time_per_question: number; // in seconds (0 = unlimited in standard mode)
   time_between_questions: number; // in seconds (0 = no wait time)

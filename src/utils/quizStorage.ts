@@ -55,6 +55,8 @@ export function getQuizzes(): Quiz[] {
         ...q,
         quiz_mode: mode,
         allow_retake: Boolean(q.allow_retake),
+        show_answer_immediately: Boolean(q.show_answer_immediately),
+        randomize_options: Boolean(q.randomize_options),
         starting_time:
           q.starting_time !== undefined && Number.isFinite(Number(q.starting_time))
             ? Math.max(0, Number(q.starting_time))

@@ -87,47 +87,59 @@ export default function ArticlePage() {
 
   if (loading) {
     return (
-      <div dir={isRTL ? 'rtl' : 'ltr'} className="max-w-4xl mx-auto px-4 py-20 text-center">
-        <div className="w-10 h-10 border-3 border-cyan-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-        <p className="text-sm font-mono text-slate-400">{t('article.loading')}</p>
+      <div dir={isRTL ? 'rtl' : 'ltr'} className="min-h-[70vh] bg-base flex flex-col items-center justify-center px-4 py-20 text-center">
+        <div className="w-10 h-10 border-3 border-accent-dark border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+        <p className="text-sm font-mono text-ink-body">{t('article.loading')}</p>
       </div>
     )
   }
 
   if (unavailable) {
     return (
-      <div dir={isRTL ? 'rtl' : 'ltr'} className="max-w-md mx-auto px-4 py-20 text-center">
-        <div className="w-16 h-16 rounded-2xl bg-amber-950/60 border border-amber-800 text-amber-400 flex items-center justify-center mx-auto mb-4">
-          <WarningCircle size={36} />
+      <div dir={isRTL ? 'rtl' : 'ltr'} className="min-h-[70vh] bg-base flex items-center justify-center px-4 py-20">
+        <div className="max-w-md w-full text-center rounded-3xl bg-white border border-divider p-8 sm:p-10 shadow-sm">
+          <div className="w-16 h-16 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto mb-5">
+            <WarningCircle size={34} weight="duotone" />
+          </div>
+          <h1 className="text-2xl font-headline font-bold text-ink-heading mb-2">
+            {t('article.unavailable_title')}
+          </h1>
+          <p className="text-sm text-ink-body leading-relaxed mb-7">
+            {t('article.unavailable_desc')}
+          </p>
+          <Link
+            href="/"
+            className="btn-primary-action inline-flex items-center gap-2 px-5 py-2.5 text-xs font-mono uppercase font-bold"
+          >
+            <ArrowLeft size={16} />
+            <span>{t('article.back_home')}</span>
+          </Link>
         </div>
-        <h1 className="text-2xl font-headline font-black text-white">{t('article.unavailable_title')}</h1>
-        <p className="text-sm text-slate-400 mt-2">{t('article.unavailable_desc')}</p>
-        <Link
-          href="/"
-          className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-400 font-mono text-xs uppercase font-bold transition-colors"
-        >
-          <ArrowLeft size={16} />
-          <span>{t('article.back_home')}</span>
-        </Link>
       </div>
     )
   }
 
   if (notFound || !article) {
     return (
-      <div dir={isRTL ? 'rtl' : 'ltr'} className="max-w-md mx-auto px-4 py-20 text-center">
-        <div className="w-16 h-16 rounded-2xl bg-rose-950/60 border border-rose-800 text-rose-400 flex items-center justify-center mx-auto mb-4">
-          <WarningCircle size={36} />
+      <div dir={isRTL ? 'rtl' : 'ltr'} className="min-h-[70vh] bg-base flex items-center justify-center px-4 py-20">
+        <div className="max-w-md w-full text-center rounded-3xl bg-white border border-divider p-8 sm:p-10 shadow-sm">
+          <div className="w-16 h-16 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mx-auto mb-5">
+            <WarningCircle size={34} weight="duotone" />
+          </div>
+          <h1 className="text-2xl font-headline font-bold text-ink-heading mb-2">
+            {t('article.not_found_title')}
+          </h1>
+          <p className="text-sm text-ink-body leading-relaxed mb-7">
+            {t('article.not_found_desc')}
+          </p>
+          <Link
+            href="/"
+            className="btn-primary-action inline-flex items-center gap-2 px-5 py-2.5 text-xs font-mono uppercase font-bold"
+          >
+            <ArrowLeft size={16} />
+            <span>{t('article.back_home')}</span>
+          </Link>
         </div>
-        <h1 className="text-2xl font-headline font-black text-white">{t('article.not_found_title')}</h1>
-        <p className="text-sm text-slate-400 mt-2">{t('article.not_found_desc')}</p>
-        <Link
-          href="/"
-          className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-400 font-mono text-xs uppercase font-bold transition-colors"
-        >
-          <ArrowLeft size={16} />
-          <span>{t('article.back_home')}</span>
-        </Link>
       </div>
     )
   }

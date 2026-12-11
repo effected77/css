@@ -53,6 +53,14 @@ export async function PUT(
       description: body.description !== undefined ? body.description : current.description,
       quiz_mode: nextMode,
       allow_retake: body.allow_retake !== undefined ? Boolean(body.allow_retake) : Boolean(current.allow_retake),
+      show_answer_immediately:
+        nextMode === 'standard'
+          ? (body.show_answer_immediately !== undefined ? Boolean(body.show_answer_immediately) : Boolean(current.show_answer_immediately))
+          : false,
+      randomize_options:
+        nextMode === 'standard'
+          ? (body.randomize_options !== undefined ? Boolean(body.randomize_options) : Boolean(current.randomize_options))
+          : false,
       starting_time: parseOptTimer(body.starting_time, current.starting_time ?? (nextMode === 'standard' ? 0 : 20), 300),
       time_per_question: parseOptTimer(body.time_per_question, current.time_per_question ?? (nextMode === 'standard' ? 0 : 20), 3600),
       time_between_questions: parseOptTimer(body.time_between_questions, current.time_between_questions ?? (nextMode === 'standard' ? 0 : 5), 300),
