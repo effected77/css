@@ -61,14 +61,15 @@ function MemberPhotoImg({
   className: string
   fallbackClassName: string
 }) {
-  const candidates = getMemberPhotoCandidates(id, image)
+  const isExplicitlyEmpty = typeof image === 'string' && image.trim() === ''
+  const candidates = isExplicitlyEmpty ? [] : getMemberPhotoCandidates(id, image)
   const [candidateIndex, setCandidateIndex] = useState(0)
 
   useEffect(() => {
     setCandidateIndex(0)
   }, [id, image])
 
-  if (candidateIndex >= candidates.length) {
+  if (isExplicitlyEmpty || candidateIndex >= candidates.length) {
     return (
       <div className={fallbackClassName}>
         {name.charAt(0)}

@@ -1989,7 +1989,7 @@ interface DuelItem {
       email: mem.email || '',
       position: mem.position || mem.postion || 'CSS Member',
       description: mem.description || '',
-      image: mem.image || `/images/members/${mem.id}.jpg`,
+      image: mem.image ?? `/images/members/${mem.id}.jpg`,
       board: resolvedBoard,
       points: Number.isFinite(Number(mem.points)) ? Math.round(Number(mem.points)) : 0,
       notes: mem.notes || '',
@@ -3329,7 +3329,7 @@ interface DuelItem {
                   {filteredMembersList.map((mem) => {
                     const isBoard = mem.board === 'executive' || (mem.board !== 'normal' && mem.id <= 4)
                     const role = mem.position || mem.postion || 'CSS Member'
-                    const photoSrc = mem.image || `/images/members/${mem.id}.jpg`
+                    const photoSrc = mem.image !== undefined ? mem.image : `/images/members/${mem.id}.jpg`
                     return (
                       <div
                         key={mem.id}
@@ -3339,14 +3339,18 @@ interface DuelItem {
                           <div className="flex items-start justify-between gap-2 mb-3">
                             <div className="flex items-center gap-3">
                               <div className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center font-headline font-bold text-lg text-slate-800 overflow-hidden shrink-0">
-                                <img
-                                  src={photoSrc}
-                                  alt={mem.name}
-                                  className="w-full h-full object-cover"
-                                  onError={(e) => {
-                                    (e.target as HTMLElement).style.display = 'none'
-                                  }}
-                                />
+                                {photoSrc ? (
+                                  <img
+                                    src={photoSrc}
+                                    alt={mem.name}
+                                    className="w-full h-full object-cover"
+                                    onError={(e) => {
+                                      (e.target as HTMLElement).style.display = 'none'
+                                    }}
+                                  />
+                                ) : (
+                                  <span>{mem.name.charAt(0)}</span>
+                                )}
                               </div>
                               <div>
                                 <h3 className="font-bold text-sm text-[#0e1e2e] leading-snug">
@@ -5940,9 +5944,19 @@ interface DuelItem {
                       type="text"
                       value={memberForm.image}
                       onChange={(e) => setMemberForm({ ...memberForm, image: e.target.value })}
-                      placeholder="/images/members/1.jpg"
+                      placeholder="Leave empty for generic icon, or enter path"
                       className="flex-1 px-2.5 py-1 border border-slate-300 bg-white rounded-lg text-xs font-mono focus:outline-none focus:border-cyan-500"
                     />
+                    {memberForm.image && (
+                      <button
+                        type="button"
+                        onClick={() => setMemberForm({ ...memberForm, image: '' })}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-mono cursor-pointer transition-colors"
+                        title="Clear photo path to show generic icon"
+                      >
+                        Remove
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>

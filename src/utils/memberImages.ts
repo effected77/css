@@ -69,9 +69,11 @@ function localMemberFileExists(imageUrl: string): boolean {
  * supported image extension matching the member ID.
  */
 export function resolveMemberImageUrl(id: number | string, configuredImage?: string): string {
-  const trimmed = typeof configuredImage === 'string' ? configuredImage.trim() : '';
-
-  if (trimmed) {
+  if (typeof configuredImage === 'string') {
+    const trimmed = configuredImage.trim();
+    if (trimmed === '') {
+      return '';
+    }
     if (trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('data:')) {
       return trimmed;
     }
@@ -93,7 +95,7 @@ export function resolveMemberImageUrl(id: number | string, configuredImage?: str
     return `/images/members/${publicMatch}`;
   }
 
-  return trimmed || `/images/members/${idStr}.jpg`;
+  return (typeof configuredImage === 'string' ? configuredImage.trim() : '') || `/images/members/${idStr}.jpg`;
 }
 
 /**
