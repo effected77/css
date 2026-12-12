@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
 import { isAdminRequest } from '@/utils/adminAuth';
+import { removeExistingMemberImages } from '@/utils/memberImages';
+import { deleteLocalAssetUrl, stripUrlQuery } from '@/utils/mediaCleanup';
 
 interface MemberItem {
   id: number;
@@ -121,6 +123,17 @@ export async function PUT(
     members[index] = updatedMember;
     saveMembers(members);
 
+    if (body.image !== undefined) {
+      const nextImg = typeof body.image === 'string' ? body.image.trim() : '';
+      const prevImg = typeof current.image === 'string' ? current.image.trim() : '';
+      if (!nextImg) {
+        removeExistingMemberImages(String(memberId));
+        if (prevImg) deleteLocalAssetUrl(prevImg);
+      } else if (prevImg && stripUrlQuery(prevImg) !== stripUrlQuery(nextImg)) {
+        deleteLocalAssetUrl(prevImg);
+      }
+    }
+
     return NextResponse.json({
       success: true,
       member: updatedMember,
@@ -149,6 +162,11 @@ export async function DELETE(
 
     const removed = members.splice(index, 1);
     saveMembers(members);
+
+    removeExistingMemberImages(String(memberId));
+    if (removed[0]?.image) {
+      deleteLocalAssetUrl(removed[0].image);
+    }
 
     return NextResponse.json({
       success: true,

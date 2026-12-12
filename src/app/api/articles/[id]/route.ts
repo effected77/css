@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import path from 'path';
 import {
   getArticles,
   saveArticles,
@@ -9,6 +10,7 @@ import {
   listArticleMedia,
 } from '@/utils/articleStorage';
 import { isAdminRequest } from '@/utils/adminAuth';
+import { deleteLocalAssetUrl, deleteAssetFolder, stripUrlQuery } from '@/utils/mediaCleanup';
 
 export const dynamic = 'force-dynamic';
 
@@ -89,6 +91,13 @@ export async function PUT(
     articles[index] = updated;
     saveArticles(articles);
 
+    if (
+      current.cover_image &&
+      stripUrlQuery(current.cover_image) !== stripUrlQuery(updated.cover_image)
+    ) {
+      deleteLocalAssetUrl(current.cover_image);
+    }
+
     return NextResponse.json({
       ...updated,
       images: listArticleImages(safeFolder),
@@ -111,10 +120,21 @@ export async function DELETE(
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   const articles = getArticles();
-  const filtered = articles.filter((a) => a.id !== id);
-  if (filtered.length === articles.length) {
+  const target = articles.find((a) => a.id === id);
+  if (!target) {
     return NextResponse.json({ error: 'Article not found' }, { status: 404 });
   }
+  const filtered = articles.filter((a) => a.id !== id);
   saveArticles(filtered);
+
+  const safeFolder = target.folder ? sanitizeArticleFolder(target.folder, '') : '';
+  const folderStillUsed = safeFolder && filtered.some((a) => sanitizeArticleFolder(a.folder, '') === safeFolder);
+  if (safeFolder && !folderStillUsed) {
+    deleteAssetFolder(path.join('articles', safeFolder));
+  }
+  if (target.cover_image) {
+    deleteLocalAssetUrl(target.cover_image);
+  }
+
   return NextResponse.json({ success: true });
 }

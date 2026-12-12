@@ -5,6 +5,7 @@ import { calculateEventStatus } from '@/utils/algiersTime';
 import { isAdminRequest } from '@/utils/adminAuth';
 import { getEventRegistrationFields, sanitizeRegistrationFields } from '@/utils/registrationForm';
 import { listEventMedia } from '@/utils/eventMedia';
+import { deleteAssetFolder, deleteLocalAssetUrl, stripUrlQuery } from '@/utils/mediaCleanup';
 
 interface EventItem {
   title: string;
@@ -133,6 +134,15 @@ export async function PUT(
 
     fs.writeFileSync(eventsFilePath, JSON.stringify(eventsData, null, 2), 'utf8');
 
+    if (Array.isArray(body.images) && Array.isArray(current.images)) {
+      const nextSet = new Set(body.images.map((u: unknown) => stripUrlQuery(typeof u === 'string' ? u : '')));
+      for (const prevImg of current.images) {
+        if (typeof prevImg === 'string' && !nextSet.has(stripUrlQuery(prevImg))) {
+          deleteLocalAssetUrl(prevImg);
+        }
+      }
+    }
+
     return NextResponse.json({
       success: true,
       event: {
@@ -170,6 +180,25 @@ export async function DELETE(
     const removed = eventsData.events.splice(eventIndex, 1);
 
     fs.writeFileSync(eventsFilePath, JSON.stringify(eventsData, null, 2), 'utf8');
+
+    const removedEvent = removed[0];
+    if (Array.isArray(removedEvent?.images)) {
+      for (const img of removedEvent.images) {
+        if (typeof img === 'string') deleteLocalAssetUrl(img);
+      }
+    }
+    if (typeof removedEvent?.folder === 'string' && removedEvent.folder.trim()) {
+      const safeFolder = removedEvent.folder.trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+      const reservedFolders = new Set(['articles', 'quizzes', 'members']);
+      const stillUsed = eventsData.events.some(
+        (ev: EventItem) =>
+          typeof ev.folder === 'string' &&
+          ev.folder.trim().replace(/[^a-zA-Z0-9_-]/g, '_') === safeFolder
+      );
+      if (safeFolder && !reservedFolders.has(safeFolder) && !stillUsed) {
+        deleteAssetFolder(safeFolder);
+      }
+    }
 
     return NextResponse.json({
       success: true,

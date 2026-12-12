@@ -1,7 +1,33 @@
 import { NextResponse } from 'next/server';
+import path from 'path';
 import { getQuizzes, saveQuizzes, getQuizById, computeScores, normalizeQuizQuestion } from '@/utils/quizStorage';
 import { QuizMode } from '@/types/quiz';
 import { isAdminRequest } from '@/utils/adminAuth';
+import {
+  deleteAssetFolder,
+  deleteLocalAssetUrl,
+  removeAssetFolderIfEmpty,
+  stripUrlQuery,
+} from '@/utils/mediaCleanup';
+
+function collectQuizMediaUrls(questions: any[]): string[] {
+  const urls: string[] = [];
+  for (const q of questions || []) {
+    if (!q || typeof q !== 'object') continue;
+    for (const key of ['image_url', 'audio_url', 'video_url'] as const) {
+      if (typeof q[key] === 'string' && q[key].trim()) urls.push(q[key].trim());
+    }
+    if (Array.isArray(q.options)) {
+      for (const opt of q.options) {
+        if (!opt || typeof opt !== 'object') continue;
+        for (const key of ['image_url', 'audio_url', 'video_url'] as const) {
+          if (typeof opt[key] === 'string' && opt[key].trim()) urls.push(opt[key].trim());
+        }
+      }
+    }
+  }
+  return urls;
+}
 
 export async function GET(
   request: Request,
@@ -74,6 +100,14 @@ export async function PUT(
     quizzes[index] = updated;
     saveQuizzes(quizzes);
 
+    const prevUrls = collectQuizMediaUrls(current.questions || []);
+    const nextUrlSet = new Set(collectQuizMediaUrls(updated.questions || []).map(stripUrlQuery));
+    for (const prevUrl of prevUrls) {
+      if (!nextUrlSet.has(stripUrlQuery(prevUrl))) {
+        deleteLocalAssetUrl(prevUrl);
+      }
+    }
+
     return NextResponse.json({ success: true, quiz: updated });
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message || 'Failed to update quiz' }, { status: 500 });
@@ -87,15 +121,30 @@ export async function DELETE(
   const { id } = await params;
   if (!isAdminRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   try {
-    let quizzes = getQuizzes();
-    const initialLen = quizzes.length;
-    quizzes = quizzes.filter((q) => q.id !== id);
-
-    if (quizzes.length === initialLen) {
+    const quizzes = getQuizzes();
+    const targetQuiz = quizzes.find((q) => q.id === id);
+    if (!targetQuiz) {
       return NextResponse.json({ error: 'Quiz not found' }, { status: 404 });
     }
 
-    saveQuizzes(quizzes);
+    const remaining = quizzes.filter((q) => q.id !== id);
+    saveQuizzes(remaining);
+
+    const foldersToCheck = new Set<string>();
+    for (const url of collectQuizMediaUrls(targetQuiz.questions || [])) {
+      const clean = stripUrlQuery(url);
+      if (clean.startsWith('/assets/quizzes/')) {
+        const sub = clean.slice('/assets/quizzes/'.length).split('/')[0];
+        if (sub) foldersToCheck.add(path.join('quizzes', sub));
+      }
+      deleteLocalAssetUrl(url);
+    }
+    foldersToCheck.forEach((relFolder) => removeAssetFolderIfEmpty(relFolder));
+    const safeQuizFolder = id.replace(/[^a-zA-Z0-9_-]/g, '_');
+    if (safeQuizFolder) {
+      deleteAssetFolder(path.join('quizzes', safeQuizFolder));
+    }
+
     return NextResponse.json({ success: true });
   } catch (err) {
     return NextResponse.json({ error: (err as Error).message || 'Failed to delete quiz' }, { status: 500 });
