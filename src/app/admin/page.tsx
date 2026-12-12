@@ -263,6 +263,7 @@ interface DuelItem {
   const [showArticleModal, setShowArticleModal] = useState(false)
   const [editingArticle, setEditingArticle] = useState<ArticleItem | null>(null)
   const [articleForm, setArticleForm] = useState({
+    id: '',
     title: '',
     description: '',
     date: '',
@@ -1263,6 +1264,7 @@ interface DuelItem {
     const defaultFolder = `article-${Date.now()}`
     const todayDate = new Date().toISOString().split('T')[0]
     setArticleForm({
+      id: '',
       title: '',
       description: '',
       date: todayDate,
@@ -1282,6 +1284,7 @@ interface DuelItem {
     setEditingArticle(art)
     const fallbackDate = art.created_at ? art.created_at.split('T')[0] : new Date().toISOString().split('T')[0]
     setArticleForm({
+      id: art.id,
       title: art.title,
       description: art.description || '',
       date: art.date || fallbackDate,
@@ -1403,6 +1406,10 @@ interface DuelItem {
     e.preventDefault()
     if (!articleForm.title.trim()) {
       showNotification('Article title is required', 'error')
+      return
+    }
+    if (editingArticle && !slugifyFolder(articleForm.id)) {
+      showNotification('Article URL name cannot be empty', 'error')
       return
     }
     setSavingArticle(true)
@@ -7592,6 +7599,34 @@ interface DuelItem {
                   />
                   <p className="text-[10px] text-slate-500 font-mono mt-1">
                     Stored in <code>/assets/articles/{articleForm.folder || 'article'}/</code>
+                  </p>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-mono text-slate-400 uppercase tracking-wider mb-1.5 font-bold">
+                    Article URL Name (Slug) {editingArticle ? '*' : '(Optional)'}
+                  </label>
+                  <input
+                    type="text"
+                    required={Boolean(editingArticle)}
+                    value={articleForm.id}
+                    onChange={(e) =>
+                      setArticleForm((p) => ({
+                        ...p,
+                        id: e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, '-'),
+                      }))
+                    }
+                    onBlur={() =>
+                      setArticleForm((p) => ({
+                        ...p,
+                        id: slugifyFolder(p.id),
+                      }))
+                    }
+                    placeholder={editingArticle ? editingArticle.id : 'my-name-article (leave empty to auto-generate)'}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-cyan-300 font-mono text-sm placeholder-slate-500 outline-none focus:border-cyan-500"
+                  />
+                  <p className="text-[10px] text-slate-500 font-mono mt-1">
+                    Public URL: <code>/articles/{articleForm.id || (editingArticle ? editingArticle.id : 'auto-generated')}</code>
                   </p>
                 </div>
 

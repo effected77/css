@@ -4,6 +4,7 @@ import {
   saveArticles,
   getArticleById,
   ensureArticleFolder,
+  sanitizeArticleFolder,
   listArticleImages,
   listArticleMedia,
 } from '@/utils/articleStorage';
@@ -48,10 +49,23 @@ export async function PUT(
     }
 
     const current = articles[index];
+    let nextId = current.id;
+    if (body.id !== undefined && String(body.id).trim() !== current.id) {
+      const sanitizedId = sanitizeArticleFolder(String(body.id), '');
+      if (!sanitizedId) {
+        return NextResponse.json({ error: 'Article URL name cannot be empty or invalid' }, { status: 400 });
+      }
+      if (articles.some((a, i) => i !== index && a.id === sanitizedId)) {
+        return NextResponse.json({ error: 'An article with this URL name already exists' }, { status: 409 });
+      }
+      nextId = sanitizedId;
+    }
+
     const safeFolder = body.folder !== undefined ? ensureArticleFolder(body.folder || current.folder) : current.folder;
 
     const updated = {
       ...current,
+      id: nextId,
       title: body.title !== undefined ? String(body.title).trim() : current.title,
       description: body.description !== undefined ? String(body.description).trim() : current.description,
       date:

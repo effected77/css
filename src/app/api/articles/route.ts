@@ -3,6 +3,7 @@ import {
   getArticles,
   saveArticles,
   ensureArticleFolder,
+  sanitizeArticleFolder,
   listArticleImages,
   listArticleMedia,
   ArticleItem,
@@ -33,13 +34,23 @@ export async function POST(request: Request) {
   }
   try {
     const body = await request.json();
-    const { title, description, date, cover_image, html_content, css_content, folder, is_visible } = body;
+    const { id: requestedId, title, description, date, cover_image, html_content, css_content, folder, is_visible } = body;
 
     if (!title || !String(title).trim()) {
       return NextResponse.json({ error: 'Article title is required' }, { status: 400 });
     }
 
-    const id = `art-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+    const articles = getArticles();
+    const customSlug = typeof requestedId === 'string' && requestedId.trim()
+      ? sanitizeArticleFolder(requestedId, '')
+      : '';
+    if (typeof requestedId === 'string' && requestedId.trim() && !customSlug) {
+      return NextResponse.json({ error: 'Invalid article URL name' }, { status: 400 });
+    }
+    const id = customSlug || `art-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+    if (articles.some((a) => a.id === id)) {
+      return NextResponse.json({ error: 'An article with this URL name already exists' }, { status: 409 });
+    }
     const safeFolder = ensureArticleFolder(folder || id);
     const now = new Date().toISOString();
     const todayDate = now.split('T')[0];
@@ -58,7 +69,6 @@ export async function POST(request: Request) {
       updated_at: now,
     };
 
-    const articles = getArticles();
     articles.unshift(newArticle);
     saveArticles(articles);
 
