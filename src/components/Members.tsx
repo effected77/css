@@ -32,50 +32,87 @@ function formatRole(position: string) {
   return position.replace(/--/g, '-').replace(/-/g, ' · ').trim()
 }
 
-// Photo component with graceful fallback for Main Member cards
-function MainMemberPhoto({ id, name, image }: { id: number; name: string; image?: string }) {
-  const [hasError, setHasError] = useState(false)
-  const src = image || `/images/members/${id}.jpg`
+const MEMBER_FALLBACK_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif', '.svg', '.bmp']
+
+function getMemberPhotoCandidates(id: number, image?: string): string[] {
+  const candidates: string[] = []
+  if (image && image.trim()) {
+    candidates.push(image.trim())
+  }
+  for (const ext of MEMBER_FALLBACK_EXTENSIONS) {
+    candidates.push(`/assets/members/${id}${ext}`)
+  }
+  for (const ext of MEMBER_FALLBACK_EXTENSIONS) {
+    candidates.push(`/images/members/${id}${ext}`)
+  }
+  return Array.from(new Set(candidates))
+}
+
+function MemberPhotoImg({
+  id,
+  name,
+  image,
+  className,
+  fallbackClassName,
+}: {
+  id: number
+  name: string
+  image?: string
+  className: string
+  fallbackClassName: string
+}) {
+  const candidates = getMemberPhotoCandidates(id, image)
+  const [candidateIndex, setCandidateIndex] = useState(0)
+
+  useEffect(() => {
+    setCandidateIndex(0)
+  }, [id, image])
+
+  if (candidateIndex >= candidates.length) {
+    return (
+      <div className={fallbackClassName}>
+        {name.charAt(0)}
+      </div>
+    )
+  }
 
   return (
+    <img
+      src={candidates[candidateIndex]}
+      alt={name}
+      className={className}
+      onError={() => setCandidateIndex((prev) => prev + 1)}
+      loading="lazy"
+    />
+  )
+}
+
+// Photo component with graceful fallback for Main Member cards
+function MainMemberPhoto({ id, name, image }: { id: number; name: string; image?: string }) {
+  return (
     <div className="relative aspect-[4/5] w-full overflow-hidden bg-slate-100 flex items-center justify-center">
-      {!hasError ? (
-        <img
-          src={src}
-          alt={name}
-          className="w-full h-full object-cover object-top transition-transform duration-500 ease-out group-hover:scale-105"
-          onError={() => setHasError(true)}
-          loading="lazy"
-        />
-      ) : (
-        <div className="w-full h-full flex items-center justify-center bg-slate-200/80 text-ink-heading font-headline font-bold text-4xl">
-          {name.charAt(0)}
-        </div>
-      )}
+      <MemberPhotoImg
+        id={id}
+        name={name}
+        image={image}
+        className="w-full h-full object-cover object-top transition-transform duration-500 ease-out group-hover:scale-105"
+        fallbackClassName="w-full h-full flex items-center justify-center bg-slate-200/80 text-ink-heading font-headline font-bold text-4xl"
+      />
     </div>
   )
 }
 
 // Circular Avatar component with graceful fallback for Other Member grid cells
 function OtherMemberAvatar({ id, name, image }: { id: number; name: string; image?: string }) {
-  const [hasError, setHasError] = useState(false)
-  const src = image || `/images/members/${id}.jpg`
-
   return (
     <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-full overflow-hidden bg-slate-100 border-2 border-slate-200/90 group-hover:border-accent-dark transition-colors mb-3.5 relative shadow-xs flex items-center justify-center shrink-0">
-      {!hasError ? (
-        <img
-          src={src}
-          alt={name}
-          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-          onError={() => setHasError(true)}
-          loading="lazy"
-        />
-      ) : (
-        <div className="w-full h-full flex items-center justify-center bg-slate-200 text-ink-heading font-headline font-bold text-xl">
-          {name.charAt(0)}
-        </div>
-      )}
+      <MemberPhotoImg
+        id={id}
+        name={name}
+        image={image}
+        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+        fallbackClassName="w-full h-full flex items-center justify-center bg-slate-200 text-ink-heading font-headline font-bold text-xl"
+      />
     </div>
   )
 }

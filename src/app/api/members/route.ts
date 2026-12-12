@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
 import { isAdminRequest } from '@/utils/adminAuth';
+import { resolveMemberImageUrl } from '@/utils/memberImages';
 
 export const dynamic = 'force-dynamic';
 
@@ -64,6 +65,7 @@ export async function GET(request: Request) {
       return NextResponse.json(
         members.map((m) => ({
           ...m,
+          image: resolveMemberImageUrl(m.id, m.image),
           points: Number.isFinite(Number(m.points)) ? Math.round(Number(m.points)) : 0,
           notes: typeof m.notes === 'string' ? m.notes : '',
           point_history: Array.isArray(m.point_history) ? m.point_history : [],
@@ -73,7 +75,10 @@ export async function GET(request: Request) {
 
     // Never expose admin-only points, notes, or point history on public endpoints
     return NextResponse.json(
-      members.map(({ points: _points, notes: _notes, point_history: _ph, ...publicMember }) => publicMember)
+      members.map(({ points: _points, notes: _notes, point_history: _ph, ...publicMember }) => ({
+        ...publicMember,
+        image: resolveMemberImageUrl(publicMember.id, publicMember.image),
+      }))
     );
   } catch (error) {
     console.error('Error reading members:', error);
@@ -108,7 +113,7 @@ export async function POST(request: Request) {
       position: position || postion || 'CSS Member',
       postion: position || postion || 'CSS Member',
       description: description || '',
-      image: image || `/images/members/${newId}.jpg`,
+      image: resolveMemberImageUrl(newId, image),
       board: resolvedBoard,
       points: parsedPoints,
       notes: cleanNotes,

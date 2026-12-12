@@ -5,13 +5,22 @@ import { randomUUID } from 'crypto';
 import { isAdminRequest } from '@/utils/adminAuth';
 import { nextEventMediaOrder } from '@/utils/eventMedia';
 import { sanitizeArticleFolder } from '@/utils/articleStorage';
+import { MEMBER_IMAGE_EXTENSIONS, removeExistingMemberImages } from '@/utils/memberImages';
 
 const MAX_MEMBER_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_EVENT_MEDIA_BYTES = 100 * 1024 * 1024;
 const IMAGE_EXTENSIONS: Record<string, string> = {
   'image/jpeg': '.jpg',
+  'image/jpg': '.jpg',
+  'image/pjpeg': '.jpg',
   'image/png': '.png',
+  'image/x-png': '.png',
   'image/webp': '.webp',
+  'image/gif': '.gif',
+  'image/avif': '.avif',
+  'image/bmp': '.bmp',
+  'image/x-ms-bmp': '.bmp',
+  'image/svg+xml': '.svg',
 };
 const EVENT_MEDIA_EXTENSIONS: Record<string, string> = {
   ...IMAGE_EXTENSIONS,
@@ -21,7 +30,7 @@ const EVENT_MEDIA_EXTENSIONS: Record<string, string> = {
   'video/ogg': '.ogv',
   'video/x-m4v': '.m4v',
 };
-const MEMBER_IMAGE_FILE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
+const MEMBER_IMAGE_FILE_EXTENSIONS = new Set<string>(MEMBER_IMAGE_EXTENSIONS);
 const EVENT_MEDIA_FILE_EXTENSIONS = new Set([
   '.jpg',
   '.jpeg',
@@ -93,9 +102,13 @@ export async function POST(request: Request) {
       if (file.size <= 0 || file.size > MAX_MEMBER_IMAGE_BYTES) {
         return NextResponse.json({ error: 'Member photos must be 5 MB or smaller' }, { status: 413 });
       }
-      const ext = IMAGE_EXTENSIONS[mimeBase] || path.extname(file.name).toLowerCase();
-      if (!MEMBER_IMAGE_FILE_EXTENSIONS.has(ext)) {
-        return NextResponse.json({ error: 'Upload a JPEG, PNG, or WebP image' }, { status: 415 });
+      const ext = path.extname(file.name).toLowerCase() || IMAGE_EXTENSIONS[mimeBase] || '';
+      const resolvedExt = MEMBER_IMAGE_FILE_EXTENSIONS.has(ext) ? ext : (IMAGE_EXTENSIONS[mimeBase] || '');
+      if (!MEMBER_IMAGE_FILE_EXTENSIONS.has(resolvedExt)) {
+        return NextResponse.json(
+          { error: 'Upload a JPEG, PNG, WebP, GIF, AVIF, BMP, or SVG image' },
+          { status: 415 }
+        );
       }
     } else if (type === 'event') {
       if (file.size <= 0 || file.size > MAX_EVENT_MEDIA_BYTES) {
@@ -136,21 +149,23 @@ export async function POST(request: Request) {
     const buffer = Buffer.from(bytes);
 
     if (type === 'member') {
-      const membersDir = path.join(process.cwd(), 'public', 'images', 'members');
+      const membersDir = path.join(process.cwd(), 'src', 'assets', 'members');
       if (!fs.existsSync(membersDir)) {
         fs.mkdirSync(membersDir, { recursive: true });
       }
       if (!/^\d{1,8}$/.test(targetId)) {
         return NextResponse.json({ error: 'Invalid member identifier' }, { status: 400 });
       }
-      const ext = IMAGE_EXTENSIONS[mimeBase] || path.extname(file.name).toLowerCase();
+      const rawExt = path.extname(file.name).toLowerCase();
+      const ext = MEMBER_IMAGE_FILE_EXTENSIONS.has(rawExt) ? rawExt : (IMAGE_EXTENSIONS[mimeBase] || '.jpg');
+      removeExistingMemberImages(targetId);
       const fileName = `${targetId}${ext}`;
       const filePath = path.join(membersDir, fileName);
       fs.writeFileSync(filePath, buffer);
 
       return NextResponse.json({
         success: true,
-        url: `/images/members/${fileName}?t=${Date.now()}`,
+        url: `/assets/members/${fileName}?t=${Date.now()}`,
       });
     } else if (type === 'quiz') {
       const safeFolder = targetId.replace(/[^a-zA-Z0-9_-]/g, '_') || 'general';

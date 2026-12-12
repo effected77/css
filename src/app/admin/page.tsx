@@ -2055,7 +2055,7 @@ interface DuelItem {
         setMemberForm((prev) => ({ ...prev, image: data.url }))
         showNotification('Member photo uploaded!')
       } else {
-        showNotification('Failed to upload member photo', 'error')
+        showNotification(data.error || 'Failed to upload member photo', 'error')
       }
     } catch {
       showNotification('Error uploading member photo', 'error')
@@ -5910,6 +5910,7 @@ interface DuelItem {
                 <div className="w-16 h-16 rounded-xl bg-white border border-slate-300 overflow-hidden flex items-center justify-center shrink-0">
                   {memberForm.image ? (
                     <img
+                      key={memberForm.image}
                       src={memberForm.image}
                       alt="Member preview"
                       className="w-full h-full object-cover"
