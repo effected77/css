@@ -171,20 +171,11 @@ export default function UpcomingEvent() {
                       </div>
                     )}
 
-                    {/* Status Badge (hidden if unspecified) */}
-                    {currentEvent.status !== 'unspecified' && (
+                    {/* Status Badge (only shown when started/live) */}
+                    {currentEvent.status === 'started' && (
                       <div className="absolute top-4 left-4 bg-white/95 backdrop-blur-md border border-divider px-3 py-1 rounded-full text-xs font-semibold text-ink-heading flex items-center gap-2 shadow-xs">
-                        {currentEvent.status === 'started' ? (
-                          <>
-                            <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-                            <span className="text-amber-800 font-bold">{t('spotlight.started', 'Started · Live Now')}</span>
-                          </>
-                        ) : (
-                          <>
-                            <span className="w-2 h-2 rounded-full bg-accent animate-pulse" />
-                            <span>{t('spotlight.next_session', 'Next Live Session')}</span>
-                          </>
-                        )}
+                        <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                        <span className="text-amber-800 font-bold">{t('spotlight.started', 'Started · Live Now')}</span>
                       </div>
                     )}
                   </div>
