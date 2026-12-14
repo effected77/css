@@ -37,9 +37,9 @@ export default function ImageCarousel({ images }: ImageCarouselProps) {
 
   return (
     <>
-      <div className="relative overflow-hidden rounded-xl border border-divider bg-slate-100">
+      <div className="relative overflow-hidden rounded-xl border border-divider bg-black">
         {/* Main Stage */}
-        <div className="relative w-full aspect-[16/10] sm:aspect-[16/9] overflow-hidden">
+        <div className="relative w-full aspect-[16/10] sm:aspect-[16/9] overflow-hidden bg-black">
           <AnimatePresence initial={false} mode="wait">
             <motion.div
               key={currentIndex}
@@ -47,7 +47,7 @@ export default function ImageCarousel({ images }: ImageCarouselProps) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.35 }}
-              className="absolute inset-0 flex items-center justify-center bg-slate-100"
+              className="absolute inset-0 flex items-center justify-center bg-black"
             >
               {isVideoMedia(images[currentIndex]) ? (
                 <video
