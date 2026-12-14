@@ -4,7 +4,7 @@ import path from 'path';
 import { calculateEventStatus } from '@/utils/algiersTime';
 import { isAdminRequest } from '@/utils/adminAuth';
 import { getEventRegistrationFields, sanitizeRegistrationFields } from '@/utils/registrationForm';
-import { listEventMedia } from '@/utils/eventMedia';
+import { listEventMedia, saveEventMediaOrder } from '@/utils/eventMedia';
 import { deleteAssetFolder, deleteLocalAssetUrl, stripUrlQuery } from '@/utils/mediaCleanup';
 
 interface EventItem {
@@ -133,6 +133,14 @@ export async function PUT(
     };
 
     fs.writeFileSync(eventsFilePath, JSON.stringify(eventsData, null, 2), 'utf8');
+
+    const updatedFolder = eventsData.events[eventIndex]?.folder;
+    if (updatedFolder && Array.isArray(body.media_order)) {
+      const folderPath = path.join(process.cwd(), 'src', 'assets', updatedFolder);
+      if (fs.existsSync(folderPath)) {
+        saveEventMediaOrder(folderPath, body.media_order);
+      }
+    }
 
     if (Array.isArray(body.images) && Array.isArray(current.images)) {
       const nextSet = new Set(body.images.map((u: unknown) => stripUrlQuery(typeof u === 'string' ? u : '')));

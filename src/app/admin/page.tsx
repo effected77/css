@@ -54,6 +54,8 @@ import {
   QrCode,
   CaretDown,
   CaretUp,
+  CaretLeft,
+  CaretRight,
   Hourglass,
   ClockCounterClockwise,
   Newspaper,
@@ -406,6 +408,9 @@ interface DuelItem {
   const [uploadingEventImg, setUploadingEventImg] = useState(false)
   const [currentEventImages, setCurrentEventImages] = useState<string[]>([])
   const [deletingImage, setDeletingImage] = useState<string | null>(null)
+  const [draggedEventMediaIdx, setDraggedEventMediaIdx] = useState<number | null>(null)
+  const [dragOverEventMediaIdx, setDragOverEventMediaIdx] = useState<number | null>(null)
+  const handleReorderEventMediaRef = useRef<(fromIdx: number, toIdx: number) => void>(() => {})
 
   // Event Inscription / Participants Modal State
   const [selectedEventForParticipants, setSelectedEventForParticipants] = useState<EventItem | null>(null)
@@ -1707,6 +1712,102 @@ interface DuelItem {
     }
   }
 
+  const handleReorderEventMedia = async (fromIdx: number, toIdx: number) => {
+    if (
+      fromIdx === toIdx ||
+      fromIdx < 0 ||
+      toIdx < 0 ||
+      fromIdx >= currentEventImages.length ||
+      toIdx >= currentEventImages.length
+    ) {
+      return
+    }
+
+    const nextImages = [...currentEventImages]
+    const [moved] = nextImages.splice(fromIdx, 1)
+    nextImages.splice(toIdx, 0, moved)
+
+    setCurrentEventImages(nextImages)
+    if (editingEvent) {
+      setEditingEvent((prev) => (prev ? { ...prev, images: nextImages } : null))
+      setEvents((prev) =>
+        prev.map((ev) => (ev.id === editingEvent.id ? { ...ev, images: nextImages } : ev))
+      )
+    }
+
+    const activeFolder = eventForm.folder || editingEvent?.folder
+    if (activeFolder) {
+      try {
+        const res = await fetch('/api/events/images', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ folder: activeFolder, order: nextImages }),
+        })
+        if (!res.ok) {
+          showNotification('Failed to save media order', 'error')
+        }
+      } catch {
+        showNotification('Error saving media order', 'error')
+      }
+    }
+  }
+
+  handleReorderEventMediaRef.current = handleReorderEventMedia
+
+  const startEventMediaPointerDrag = (idx: number, e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    if ((e.target as HTMLElement).closest('button')) return
+
+    const startX = e.clientX
+    const startY = e.clientY
+    let hasMoved = false
+    let targetIdx: number | null = idx
+
+    const onPointerMove = (moveEvent: PointerEvent) => {
+      const dx = moveEvent.clientX - startX
+      const dy = moveEvent.clientY - startY
+      if (!hasMoved && Math.hypot(dx, dy) < 5) return
+
+      if (!hasMoved) {
+        hasMoved = true
+        setDraggedEventMediaIdx(idx)
+      }
+
+      const el = document
+        .elementsFromPoint(moveEvent.clientX, moveEvent.clientY)
+        .find((node) => node instanceof HTMLElement && node.dataset.eventMediaIdx !== undefined) as
+        | HTMLElement
+        | undefined
+
+      if (el && el.dataset.eventMediaIdx !== undefined) {
+        const overIdx = Number(el.dataset.eventMediaIdx)
+        if (Number.isInteger(overIdx)) {
+          targetIdx = overIdx
+          setDragOverEventMediaIdx(overIdx)
+        }
+      }
+    }
+
+    const cleanup = () => {
+      window.removeEventListener('pointermove', onPointerMove)
+      window.removeEventListener('pointerup', onPointerUp)
+      window.removeEventListener('pointercancel', cleanup)
+      setDraggedEventMediaIdx(null)
+      setDragOverEventMediaIdx(null)
+    }
+
+    const onPointerUp = () => {
+      if (hasMoved && targetIdx !== null && targetIdx !== idx) {
+        handleReorderEventMediaRef.current(idx, targetIdx)
+      }
+      cleanup()
+    }
+
+    window.addEventListener('pointermove', onPointerMove)
+    window.addEventListener('pointerup', onPointerUp)
+    window.addEventListener('pointercancel', cleanup)
+  }
+
   const handleSaveEvent = async (e: React.FormEvent) => {
     e.preventDefault()
     if (eventForm.has_start_time) {
@@ -1745,6 +1846,7 @@ interface DuelItem {
       registration_enabled: eventForm.registration_enabled,
       max_seats: Math.max(1, Math.floor(Number(eventForm.max_seats)) || 60),
       registration_fields: eventForm.registration_fields,
+      media_order: currentEventImages,
     }
 
     try {
@@ -5732,7 +5834,7 @@ interface DuelItem {
                         ? `${currentEventImages.length} media item${currentEventImages.length === 1 ? '' : 's'} in this event archive`
                         : 'No photos or videos uploaded for this workshop yet'}
                     </p>
-                    <p className="text-[10px] text-slate-400">Photos: JPEG, PNG, WebP. Videos: MP4, M4V, WebM, MOV, OGV (100 MB max each).</p>
+                    <p className="text-[10px] text-slate-400">Photos: JPEG, PNG, WebP. Videos: MP4, M4V, WebM, MOV, OGV (100 MB max each). Drag &amp; drop items to reorder (first photo is the home page cover).</p>
                   </div>
 
                   <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-white text-xs font-mono font-medium cursor-pointer transition-colors shadow-xs">
@@ -5783,7 +5885,15 @@ interface DuelItem {
                     {currentEventImages.map((img, idx) => (
                       <div
                         key={img}
-                        className="relative group aspect-square rounded-lg overflow-hidden border border-slate-200 bg-slate-100 shadow-2xs"
+                        data-event-media-idx={idx}
+                        onPointerDown={(e) => startEventMediaPointerDrag(idx, e)}
+                        className={`relative group aspect-square rounded-lg overflow-hidden border bg-slate-100 shadow-2xs cursor-grab active:cursor-grabbing select-none touch-none transition-all ${
+                          draggedEventMediaIdx === idx
+                            ? 'opacity-45 scale-95 border-cyan-500'
+                            : dragOverEventMediaIdx === idx
+                            ? 'border-cyan-500 ring-2 ring-cyan-400 scale-[1.03]'
+                            : 'border-slate-200'
+                        }`}
                       >
                         {isVideoMedia(img) ? (
                           <>
@@ -5791,10 +5901,10 @@ interface DuelItem {
                               src={img}
                               muted
                               preload="metadata"
-                              className="w-full h-full object-cover"
+                              className="w-full h-full object-cover pointer-events-none"
                               aria-label={`Workshop video ${idx + 1}`}
                             />
-                            <span className="absolute top-1 right-1 rounded bg-slate-950/80 px-1.5 py-0.5 text-[8px] font-mono font-bold text-white">
+                            <span className="absolute top-1 right-1 rounded bg-slate-950/80 px-1.5 py-0.5 text-[8px] font-mono font-bold text-white pointer-events-none">
                               VIDEO
                             </span>
                           </>
@@ -5802,31 +5912,55 @@ interface DuelItem {
                           <img
                             src={img}
                             alt={`Workshop photo ${idx + 1}`}
-                            className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105"
+                            className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105 pointer-events-none"
                             onError={(e) => {
                               (e.target as HTMLImageElement).src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 24 24" fill="none" stroke="%2394a3b8" stroke-width="1.5"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>'
                             }}
                           />
                         )}
 
-                        {/* Mark the first photo as the event card cover. */}
-                        {idx === currentEventImages.findIndex((media) => !isVideoMedia(media)) && !isVideoMedia(img) && (
+                        {/* Mark the first photo as the event card cover, and show position index */}
+                        {idx === currentEventImages.findIndex((media) => !isVideoMedia(media)) && !isVideoMedia(img) ? (
                           <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-cyan-700/90 text-white shadow-xs pointer-events-none">
                             Cover
                           </span>
+                        ) : (
+                          <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-slate-900/75 text-white shadow-xs pointer-events-none">
+                            #{idx + 1}
+                          </span>
                         )}
 
-                        {/* Delete button overlay */}
-                        <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 p-1">
+                        {/* Reorder & Delete button overlay */}
+                        <div className="absolute inset-0 bg-slate-900/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1 p-1">
+                          {idx > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => handleReorderEventMedia(idx, idx - 1)}
+                              className="p-1.5 rounded-lg bg-white/95 hover:bg-white text-slate-800 shadow transition-transform hover:scale-110 cursor-pointer"
+                              title="Move earlier"
+                            >
+                              <CaretLeft size={13} weight="bold" />
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => handleDeleteEventImage(img)}
                             disabled={deletingImage === img}
-                            className="p-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white shadow transition-transform hover:scale-110 disabled:opacity-50"
+                            className="p-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white shadow transition-transform hover:scale-110 disabled:opacity-50 cursor-pointer"
                             title="Delete this media from this event"
                           >
                             <Trash size={14} />
                           </button>
+                          {idx < currentEventImages.length - 1 && (
+                            <button
+                              type="button"
+                              onClick={() => handleReorderEventMedia(idx, idx + 1)}
+                              className="p-1.5 rounded-lg bg-white/95 hover:bg-white text-slate-800 shadow transition-transform hover:scale-110 cursor-pointer"
+                              title="Move later"
+                            >
+                              <CaretRight size={13} weight="bold" />
+                            </button>
+                          )}
                         </div>
 
                         {/* File name hint at bottom */}

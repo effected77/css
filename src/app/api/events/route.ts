@@ -4,7 +4,7 @@ import path from 'path';
 import { calculateEventStatus } from '@/utils/algiersTime';
 import { isAdminRequest } from '@/utils/adminAuth';
 import { getEventRegistrationFields, sanitizeRegistrationFields } from '@/utils/registrationForm';
-import { listEventMedia } from '@/utils/eventMedia';
+import { listEventMedia, saveEventMediaOrder } from '@/utils/eventMedia';
 
 export const dynamic = 'force-dynamic';
 
@@ -125,12 +125,23 @@ export async function POST(request: Request) {
 
     fs.writeFileSync(eventsFilePath, JSON.stringify(eventsData, null, 2), 'utf8');
 
+    let images: string[] = [];
+    if (folder) {
+      const folderPath = path.join(process.cwd(), 'src', 'assets', folder);
+      if (fs.existsSync(folderPath)) {
+        if (Array.isArray(body.media_order)) {
+          saveEventMediaOrder(folderPath, body.media_order);
+        }
+        images = listEventMedia(folderPath).map((file) => `/assets/${folder}/${file}`);
+      }
+    }
+
     return NextResponse.json({
       success: true,
       event: {
         ...newEvent,
         id: String(eventsData.events.length - 1),
-        images: [],
+        images,
       },
     });
   } catch (error) {
