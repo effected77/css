@@ -62,7 +62,7 @@ export default function ImageCarousel({ images }: ImageCarouselProps) {
                 <img
                   src={images[currentIndex]}
                   alt={`Session image ${currentIndex + 1}`}
-                  className="w-full h-full object-cover cursor-pointer"
+                  className="w-full h-full object-contain cursor-pointer"
                   onClick={() => openLightbox(currentIndex)}
                 />
               )}
