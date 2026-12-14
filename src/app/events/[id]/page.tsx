@@ -15,6 +15,7 @@ import {
   Ticket,
 } from '@phosphor-icons/react'
 import ImageCarousel from '@/components/ImageCarousel'
+import LinkifiedText from '@/components/LinkifiedText'
 import { QrCodeWithLogo, QrCodeModal } from '@/components/QrCodeWithLogo'
 import { useLanguage } from '@/context/LanguageContext'
 import { isDateUnspecified, isDateTbd } from '@/utils/algiersTime'
@@ -327,10 +328,10 @@ export default function EventDetailPage() {
               {event.description.split('\n\n').map((paragraph, idx) => (
                 <p
                   key={idx}
-                  className="text-slate-700 text-sm sm:text-base leading-relaxed"
+                  className="text-slate-700 text-sm sm:text-base leading-relaxed whitespace-pre-line"
                   style={{ color: '#334155' }}
                 >
-                  {paragraph}
+                  <LinkifiedText text={paragraph} />
                 </p>
               ))}
             </div>

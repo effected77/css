@@ -20,6 +20,7 @@ import {
   Ticket,
 } from '@phosphor-icons/react'
 import ImageCarousel from './ImageCarousel'
+import LinkifiedText from './LinkifiedText'
 import { QrCodeModal } from '@/components/QrCodeWithLogo'
 import { useLanguage } from '@/context/LanguageContext'
 import { isDateUnspecified, isDateTbd } from '@/utils/algiersTime'
@@ -950,7 +951,7 @@ export default function Events() {
                 <div className="space-y-4">
                   {selectedEvent.description.split('\n\n').map((paragraph, idx) => (
                     <p key={idx} className="text-slate-700" style={{ color: '#334155' }}>
-                      {paragraph}
+                      <LinkifiedText text={paragraph} />
                     </p>
                   ))}
                 </div>
