@@ -4,6 +4,7 @@ import path from 'path';
 import { isAdminRequest } from '@/utils/adminAuth';
 import { removeExistingMemberImages } from '@/utils/memberImages';
 import { deleteLocalAssetUrl, stripUrlQuery } from '@/utils/mediaCleanup';
+import { sanitizeMemberSocials } from '@/utils/memberSocials';
 
 interface MemberItem {
   id: number;
@@ -115,6 +116,7 @@ export async function PUT(
       description: body.description !== undefined ? body.description : current.description,
       image: body.image !== undefined ? body.image : current.image,
       board: resolvedBoard,
+      socials: body.socials !== undefined ? sanitizeMemberSocials(body.socials) : current.socials,
       points: resolvedPoints,
       notes: resolvedNotes,
       point_history: updatedHistory,

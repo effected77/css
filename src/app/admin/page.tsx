@@ -11,6 +11,8 @@ import {
   RegistrationFieldType,
   cloneDefaultRegistrationFields,
 } from '@/utils/registrationForm'
+import { MemberSocials } from '@/utils/memberSocials'
+import FacebookIcon from '@/components/icons/FacebookIcon'
 import {
   CalendarBlank,
   Users,
@@ -60,6 +62,9 @@ import {
   ClockCounterClockwise,
   Newspaper,
   Microphone,
+  InstagramLogo,
+  LinkedinLogo,
+  XLogo,
   StopCircle,
   Sword,
 } from '@phosphor-icons/react'
@@ -210,6 +215,7 @@ interface MemberItem {
   description: string
   image?: string
   board?: 'executive' | 'normal'
+  socials?: MemberSocials
   points?: number
   notes?: string
   point_history?: MemberPointHistoryEntry[]
@@ -435,9 +441,16 @@ interface DuelItem {
     description: '',
     image: '',
     board: 'normal' as 'executive' | 'normal',
+    socials: {
+      facebook: '',
+      instagram: '',
+      twitter: '',
+      linkedin: '',
+    },
     points: 0,
     notes: '',
   })
+  const [showMemberSocials, setShowMemberSocials] = useState(false)
   const [memberPointDrafts, setMemberPointDrafts] = useState<Record<number, string>>({})
   const [memberNoteDrafts, setMemberNoteDrafts] = useState<Record<number, string>>({})
   const [savingMemberQuickId, setSavingMemberQuickId] = useState<number | null>(null)
@@ -949,9 +962,11 @@ interface DuelItem {
       description: '',
       image: `/images/members/${nextId}.jpg`,
       board: 'normal',
+      socials: { facebook: '', instagram: '', twitter: '', linkedin: '' },
       points: 0,
       notes: `-additional info:\n${additionalInfo}`,
     })
+    setShowMemberSocials(false)
     setShowMemberModal(true)
   }
 
@@ -2078,9 +2093,11 @@ interface DuelItem {
       description: '',
       image: `/images/members/${nextId}.jpg`,
       board: 'normal',
+      socials: { facebook: '', instagram: '', twitter: '', linkedin: '' },
       points: 0,
       notes: '',
     })
+    setShowMemberSocials(false)
     setShowMemberModal(true)
   }
 
@@ -2093,6 +2110,12 @@ interface DuelItem {
         : mem.id <= 4
         ? 'executive'
         : 'normal'
+    const existingSocials = {
+      facebook: mem.socials?.facebook || '',
+      instagram: mem.socials?.instagram || '',
+      twitter: mem.socials?.twitter || '',
+      linkedin: mem.socials?.linkedin || '',
+    }
     setMemberForm({
       name: mem.name,
       email: mem.email || '',
@@ -2100,9 +2123,18 @@ interface DuelItem {
       description: mem.description || '',
       image: mem.image ?? `/images/members/${mem.id}.jpg`,
       board: resolvedBoard,
+      socials: existingSocials,
       points: Number.isFinite(Number(mem.points)) ? Math.round(Number(mem.points)) : 0,
       notes: mem.notes || '',
     })
+    setShowMemberSocials(
+      Boolean(
+        existingSocials.facebook ||
+          existingSocials.instagram ||
+          existingSocials.twitter ||
+          existingSocials.linkedin
+      )
+    )
     setShowMemberModal(true)
   }
 
@@ -6185,6 +6217,104 @@ interface DuelItem {
                   placeholder="Short description of the member's passions and role in CSSC..."
                   className="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-cyan-500"
                 />
+              </div>
+
+              {/* Link Social Media Option */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 space-y-3">
+                <button
+                  type="button"
+                  onClick={() => setShowMemberSocials((prev) => !prev)}
+                  className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2 text-xs font-mono uppercase text-slate-700 font-semibold">
+                    <LinkIcon size={15} className="text-cyan-700" />
+                    <span>Link Social Media</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-mono text-cyan-700 font-semibold">
+                    <span>{showMemberSocials ? 'Hide' : 'Configure'}</span>
+                    {showMemberSocials ? <CaretUp size={13} /> : <CaretDown size={13} />}
+                  </span>
+                </button>
+
+                {showMemberSocials && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 border-t border-slate-200/80">
+                    <div>
+                      <label className="flex items-center gap-1.5 text-[11px] font-mono text-slate-600 font-semibold mb-1">
+                        <FacebookIcon className="w-3.5 h-3.5 text-[#1877F2]" />
+                        <span>Facebook</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={memberForm.socials.facebook}
+                        onChange={(e) =>
+                          setMemberForm({
+                            ...memberForm,
+                            socials: { ...memberForm.socials, facebook: e.target.value },
+                          })
+                        }
+                        placeholder="https://facebook.com/username"
+                        className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono focus:outline-none focus:border-cyan-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="flex items-center gap-1.5 text-[11px] font-mono text-slate-600 font-semibold mb-1">
+                        <InstagramLogo size={14} weight="bold" className="text-rose-600" />
+                        <span>Instagram</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={memberForm.socials.instagram}
+                        onChange={(e) =>
+                          setMemberForm({
+                            ...memberForm,
+                            socials: { ...memberForm.socials, instagram: e.target.value },
+                          })
+                        }
+                        placeholder="https://instagram.com/username"
+                        className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono focus:outline-none focus:border-cyan-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="flex items-center gap-1.5 text-[11px] font-mono text-slate-600 font-semibold mb-1">
+                        <XLogo size={14} weight="bold" className="text-slate-900" />
+                        <span>X (Twitter)</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={memberForm.socials.twitter}
+                        onChange={(e) =>
+                          setMemberForm({
+                            ...memberForm,
+                            socials: { ...memberForm.socials, twitter: e.target.value },
+                          })
+                        }
+                        placeholder="https://x.com/username"
+                        className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono focus:outline-none focus:border-cyan-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="flex items-center gap-1.5 text-[11px] font-mono text-slate-600 font-semibold mb-1">
+                        <LinkedinLogo size={14} weight="bold" className="text-[#0A66C2]" />
+                        <span>LinkedIn</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={memberForm.socials.linkedin}
+                        onChange={(e) =>
+                          setMemberForm({
+                            ...memberForm,
+                            socials: { ...memberForm.socials, linkedin: e.target.value },
+                          })
+                        }
+                        placeholder="https://linkedin.com/in/username"
+                        className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono focus:outline-none focus:border-cyan-500"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

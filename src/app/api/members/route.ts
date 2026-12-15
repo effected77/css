@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { isAdminRequest } from '@/utils/adminAuth';
 import { resolveMemberImageUrl } from '@/utils/memberImages';
+import { MemberSocials, sanitizeMemberSocials } from '@/utils/memberSocials';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +23,7 @@ interface MemberItem {
   description: string;
   image?: string;
   board?: 'executive' | 'normal';
+  socials?: MemberSocials;
   points?: number;
   notes?: string;
   point_history?: MemberPointHistoryEntry[];
@@ -90,7 +92,7 @@ export async function POST(request: Request) {
   if (!isAdminRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   try {
     const body = await request.json();
-    const { name, email, position, postion, description, image, board, points, notes } = body;
+    const { name, email, position, postion, description, image, board, socials, points, notes } = body;
 
     if (!name) {
       return NextResponse.json({ error: 'Name is required' }, { status: 400 });
@@ -115,6 +117,7 @@ export async function POST(request: Request) {
       description: description || '',
       image: resolveMemberImageUrl(newId, image),
       board: resolvedBoard,
+      socials: sanitizeMemberSocials(socials),
       points: parsedPoints,
       notes: cleanNotes,
       point_history:

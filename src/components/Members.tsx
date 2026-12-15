@@ -7,7 +7,12 @@ import {
   EnvelopeSimple,
   ShieldCheck,
   Clock,
+  InstagramLogo,
+  LinkedinLogo,
+  XLogo,
 } from '@phosphor-icons/react'
+import FacebookIcon from '@/components/icons/FacebookIcon'
+import { MemberSocials, normalizeSocialUrl } from '@/utils/memberSocials'
 import membresData from '../membres.json'
 import membersSettingsData from '../members-settings.json'
 import { useLanguage } from '@/context/LanguageContext'
@@ -24,6 +29,68 @@ export interface MemberData {
   description?: string
   image?: string
   board?: 'executive' | 'normal'
+  socials?: MemberSocials
+}
+
+function MemberSocialLinks({
+  socials,
+  compact = false,
+}: {
+  socials?: MemberSocials
+  compact?: boolean
+}) {
+  if (!socials) return null
+
+  const links = [
+    {
+      key: 'facebook',
+      label: 'Facebook',
+      href: normalizeSocialUrl(socials.facebook),
+      hoverClass: 'hover:bg-[#1877F2] hover:border-[#1877F2] hover:text-white',
+      icon: <FacebookIcon className="w-3.5 h-3.5" />,
+    },
+    {
+      key: 'instagram',
+      label: 'Instagram',
+      href: normalizeSocialUrl(socials.instagram),
+      hoverClass: 'hover:bg-gradient-to-tr hover:from-amber-500 hover:via-rose-500 hover:to-purple-600 hover:border-rose-500 hover:text-white',
+      icon: <InstagramLogo size={15} weight="bold" />,
+    },
+    {
+      key: 'twitter',
+      label: 'X (Twitter)',
+      href: normalizeSocialUrl(socials.twitter),
+      hoverClass: 'hover:bg-slate-900 hover:border-slate-900 hover:text-white',
+      icon: <XLogo size={14} weight="bold" />,
+    },
+    {
+      key: 'linkedin',
+      label: 'LinkedIn',
+      href: normalizeSocialUrl(socials.linkedin),
+      hoverClass: 'hover:bg-[#0A66C2] hover:border-[#0A66C2] hover:text-white',
+      icon: <LinkedinLogo size={15} weight="bold" />,
+    },
+  ].filter((item) => Boolean(item.href))
+
+  if (links.length === 0) return null
+
+  return (
+    <div className={`flex flex-wrap items-center justify-center gap-2 ${compact ? 'mt-2' : ''}`}>
+      {links.map((item) => (
+        <a
+          key={item.key}
+          href={item.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={item.label}
+          aria-label={item.label}
+          className={`w-7 h-7 rounded-full border border-slate-200 bg-white/95 text-slate-600 flex items-center justify-center shadow-2xs transition-all duration-200 ${item.hoverClass}`}
+        >
+          {item.icon}
+        </a>
+      ))}
+    </div>
+  )
 }
 
 // Clean position string for subtitle display
@@ -261,7 +328,7 @@ export default function Members() {
                           <a
                             href={`mailto:${member.email}`}
                             title={`Email ${member.name} (${member.email})`}
-                            className="block bg-white rounded-full py-2.5 px-4 text-center border-2 border-slate-900 shadow-sm group-hover:border-accent-dark group-hover:shadow-md transition-all duration-300"
+                            className="block bg-white rounded-3xl py-2.5 px-4 text-center border-2 border-slate-900 shadow-sm group-hover:border-accent-dark group-hover:shadow-md transition-all duration-300"
                           >
                             <h3 className="font-bold font-headline text-ink-heading text-sm sm:text-base leading-tight truncate">
                               {member.name}
@@ -269,7 +336,13 @@ export default function Members() {
                             <p className="text-xs text-slate-500 font-medium truncate mt-0.5">
                               {formatRole(role)}
                             </p>
+                            {member.email && (
+                              <p className="text-[11px] font-mono text-cyan-700 break-all mt-1">
+                                {member.email}
+                              </p>
+                            )}
                           </a>
+                          <MemberSocialLinks socials={member.socials} compact />
                         </div>
                       </motion.div>
                     )
@@ -322,15 +395,18 @@ export default function Members() {
                               </p>
                             </div>
 
-                            {member.email && (
-                              <a
-                                href={`mailto:${member.email}`}
-                                className="inline-flex items-center gap-1.5 text-xs font-mono text-cyan-700 hover:text-cyan-900 transition-colors"
-                              >
-                                <EnvelopeSimple size={15} />
-                                <span className="truncate max-w-[150px]">{member.email}</span>
-                              </a>
-                            )}
+                            <div className="w-full flex flex-col items-center gap-2.5 mt-auto">
+                              {member.email && (
+                                <a
+                                  href={`mailto:${member.email}`}
+                                  className="inline-flex items-center justify-center gap-1.5 text-xs font-mono text-cyan-700 hover:text-cyan-900 transition-colors max-w-full"
+                                >
+                                  <EnvelopeSimple size={15} className="shrink-0" />
+                                  <span className="break-all">{member.email}</span>
+                                </a>
+                              )}
+                              <MemberSocialLinks socials={member.socials} />
+                            </div>
                           </div>
                         )
                       })}
