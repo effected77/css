@@ -12,6 +12,7 @@ import {
   cloneDefaultRegistrationFields,
 } from '@/utils/registrationForm'
 import { MemberSocials } from '@/utils/memberSocials'
+import { exportMembersToPdf } from '@/utils/exportMembersPdf'
 import FacebookIcon from '@/components/icons/FacebookIcon'
 import {
   CalendarBlank,
@@ -65,6 +66,7 @@ import {
   InstagramLogo,
   LinkedinLogo,
   XLogo,
+  DownloadSimple,
   StopCircle,
   Sword,
 } from '@phosphor-icons/react'
@@ -3429,6 +3431,22 @@ interface DuelItem {
                         No
                       </button>
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (members.length === 0) {
+                          showNotification('No members to export', 'error')
+                          return
+                        }
+                        exportMembersToPdf(members)
+                        showNotification('Members exported to PDF!')
+                      }}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 text-white font-mono text-xs font-bold hover:bg-slate-900 transition-colors shadow-xs cursor-pointer"
+                    >
+                      <DownloadSimple size={16} weight="bold" />
+                      <span>Export Data</span>
+                    </button>
 
                     <button
                       onClick={openNewMemberModal}
