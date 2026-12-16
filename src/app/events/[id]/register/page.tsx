@@ -17,6 +17,7 @@ import {
   ShieldCheck,
 } from '@phosphor-icons/react'
 import { useLanguage } from '@/context/LanguageContext'
+import LinkifiedText from '@/components/LinkifiedText'
 import { useParams } from 'next/navigation'
 import { RegistrationField, DEFAULT_REGISTRATION_FIELDS, isEmailLabel, isEmailRegistrationField } from '@/utils/registrationForm'
 import { QrCodeWithLogo, QrCodeModal } from '@/components/QrCodeWithLogo'
@@ -571,8 +572,11 @@ export default function EventRegisterPage() {
                 </div>
 
                 {event.description && (
-                  <p className="mt-4 text-xs sm:text-sm text-slate-300 font-normal leading-relaxed border-t border-white/10 pt-3">
-                    {event.description}
+                  <p className="mt-4 text-xs sm:text-sm text-slate-300 font-normal leading-relaxed border-t border-white/10 pt-3 whitespace-pre-line">
+                    <LinkifiedText
+                      text={event.description}
+                      linkClassName="text-cyan-300 hover:text-cyan-200 underline underline-offset-2 font-medium"
+                    />
                   </p>
                 )}
               </div>

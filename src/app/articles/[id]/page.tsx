@@ -20,6 +20,47 @@ interface ArticleData {
   updated_at: string
 }
 
+function escapeHtmlAttr(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+}
+
+function linkifyArticleTextSegments(html: string): string {
+  // Split into HTML tags vs text nodes, and skip inside <script>, <style>, or <a> tags
+  const parts = html.split(/(<[^>]+>)/g)
+  let insideIgnoredTag = false
+
+  return parts
+    .map((part) => {
+      if (part.startsWith('<')) {
+        if (/^<(script|style|a)\b/i.test(part)) insideIgnoredTag = true
+        else if (/^<\/(script|style|a)\b/i.test(part)) insideIgnoredTag = false
+        return part
+      }
+      if (insideIgnoredTag || !part) return part
+
+      return part.replace(
+        /\(([^)]+)\)\[((?:https?:\/\/|www\.)[^\s\]]+)\]|\[([^\]]+)\]\(((?:https?:\/\/|www\.)[^\s)]+)\)/gi,
+        (full, pLabel, pUrl, mLabel, mUrl) => {
+          const label = pLabel ?? mLabel
+          const rawUrl = (pUrl ?? mUrl).trim()
+          const href = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`
+          try {
+            const parsed = new URL(href)
+            if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return full
+            return `<a href="${escapeHtmlAttr(parsed.toString())}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;text-underline-offset:3px;">${label}</a>`
+          } catch {
+            return full
+          }
+        }
+      )
+    })
+    .join('')
+}
+
 function rewriteRelativeAssets(html: string, folder: string): string {
   if (!html) return ''
   const basePath = `/assets/articles/${folder}/`
@@ -36,7 +77,7 @@ function rewriteRelativeAssets(html: string, folder: string): string {
     `$1${basePath}$2$3`
   )
 
-  return out
+  return linkifyArticleTextSegments(out)
 }
 
 export default function ArticlePage() {

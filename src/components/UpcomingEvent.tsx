@@ -8,6 +8,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { isDateUnspecified, isDateTbd } from '@/utils/algiersTime'
 import { isVideoMedia } from '@/utils/media'
 import { QrCodeModal } from '@/components/QrCodeWithLogo'
+import LinkifiedText from './LinkifiedText'
 
 interface EventItem {
   id: string
@@ -232,7 +233,7 @@ export default function UpcomingEvent() {
                       </div>
 
                       <p className="text-sm sm:text-base text-ink-body leading-relaxed mb-8 max-w-2xl whitespace-pre-line">
-                        {currentEvent.description}
+                        <LinkifiedText text={currentEvent.description} />
                       </p>
                     </div>
 

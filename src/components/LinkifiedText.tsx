@@ -2,7 +2,8 @@
 
 import React from 'react'
 
-const TOKEN_REGEX = /(\[[^\]]+\]\(https?:\/\/[^\s)]+\)|(?:https?:\/\/|www\.)[^\s<>"']+)/gi
+const TOKEN_REGEX =
+  /(\[[^\]]+\]\((?:https?:\/\/|www\.)[^\s)]+\)|\([^)]+\)\[(?:https?:\/\/|www\.)[^\s\]]+\]|(?:https?:\/\/|www\.)[^\s<>"']+)/gi
 
 function splitTrailingPunctuation(rawUrl: string): { url: string; trailing: string } {
   let url = rawUrl
@@ -47,7 +48,13 @@ function toSafeHttpHref(rawUrl: string): string | null {
   }
 }
 
-export default function LinkifiedText({ text }: { text: string }) {
+export default function LinkifiedText({
+  text,
+  linkClassName = 'text-cyan-700 hover:text-cyan-800 underline underline-offset-2 font-medium',
+}: {
+  text: string
+  linkClassName?: string
+}) {
   if (!text) return null
 
   const parts: React.ReactNode[] = []
@@ -61,11 +68,13 @@ export default function LinkifiedText({ text }: { text: string }) {
     }
 
     const token = match[0]
-    const mdMatch = /^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/i.exec(token)
+    const mdMatch = /^\[([^\]]+)\]\(((?:https?:\/\/|www\.)[^\s)]+)\)$/i.exec(token)
+    const parenMatch = /^\(([^)]+)\)\[((?:https?:\/\/|www\.)[^\s\]]+)\]$/i.exec(token)
+    const labeledMatch = mdMatch || parenMatch
 
-    if (mdMatch) {
-      const label = mdMatch[1]
-      const href = toSafeHttpHref(mdMatch[2])
+    if (labeledMatch) {
+      const label = labeledMatch[1]
+      const href = toSafeHttpHref(labeledMatch[2])
       if (href) {
         parts.push(
           <a
@@ -73,7 +82,8 @@ export default function LinkifiedText({ text }: { text: string }) {
             href={href}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-cyan-700 hover:text-cyan-800 underline underline-offset-2 break-words font-medium"
+            onClick={(e) => e.stopPropagation()}
+            className={`${linkClassName} break-words`}
           >
             {label}
           </a>
@@ -91,7 +101,8 @@ export default function LinkifiedText({ text }: { text: string }) {
             href={href}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-cyan-700 hover:text-cyan-800 underline underline-offset-2 break-all font-medium"
+            onClick={(e) => e.stopPropagation()}
+            className={`${linkClassName} break-all`}
           >
             {url}
           </a>

@@ -7,6 +7,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, CalendarBlank, QrCode } from '@phosphor-icons/react'
 import { useLanguage } from '@/context/LanguageContext'
 import { QrCodeModal } from '@/components/QrCodeWithLogo'
+import LinkifiedText from './LinkifiedText'
 
 interface PublicArticle {
   id: string
@@ -147,7 +148,14 @@ export default function ArticlesSection() {
                       coverImg ? 'text-slate-200' : 'text-ink-body'
                     }`}
                   >
-                    {art.description}
+                    <LinkifiedText
+                      text={art.description}
+                      linkClassName={
+                        coverImg
+                          ? 'text-cyan-300 hover:text-white underline underline-offset-2 font-medium'
+                          : undefined
+                      }
+                    />
                   </p>
                 )}
 
