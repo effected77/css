@@ -74,6 +74,8 @@ export async function GET(
       status,
       images,
       registration_enabled: Boolean(event.registration_enabled),
+      registration_type: event.registration_type === 'external' ? 'external' : 'onsite',
+      registration_url: typeof event.registration_url === 'string' ? event.registration_url : '',
       max_seats: event.max_seats !== undefined ? Math.max(1, Number(event.max_seats) || 60) : 60,
       registration_fields: getEventRegistrationFields(event),
       registered_participant_count: (event.registered_participants || []).length,
@@ -119,6 +121,14 @@ export async function PUT(
       folder: body.folder !== undefined ? body.folder : current.folder,
       status: body.status !== undefined ? body.status : current.status,
       registration_enabled: body.registration_enabled !== undefined ? Boolean(body.registration_enabled) : (current.registration_enabled || false),
+      registration_type:
+        body.registration_type !== undefined
+          ? (body.registration_type === 'external' ? 'external' : 'onsite')
+          : (current.registration_type === 'external' ? 'external' : 'onsite'),
+      registration_url:
+        body.registration_url !== undefined
+          ? (typeof body.registration_url === 'string' ? body.registration_url.trim() : '')
+          : (typeof current.registration_url === 'string' ? current.registration_url : ''),
       max_seats:
         body.max_seats !== undefined && body.max_seats !== ''
           ? Math.max(1, Math.floor(Number(body.max_seats)) || 60)

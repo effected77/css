@@ -91,7 +91,7 @@ export async function POST(request: Request) {
   if (!isAdminRequest(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   try {
     const body = await request.json();
-    const { title, date, type, start_time, duration_days, location, description, folder, status, registration_enabled, max_seats, registration_fields } = body;
+    const { title, date, type, start_time, duration_days, location, description, folder, status, registration_enabled, registration_type, registration_url, max_seats, registration_fields } = body;
 
     if (!title || !date) {
       return NextResponse.json({ error: 'Title and date are required' }, { status: 400 });
@@ -116,6 +116,8 @@ export async function POST(request: Request) {
       folder: folder || '',
       status: status || 'upcoming',
       registration_enabled: Boolean(registration_enabled),
+      registration_type: registration_type === 'external' ? 'external' : 'onsite',
+      registration_url: typeof registration_url === 'string' ? registration_url.trim() : '',
       max_seats: max_seats !== undefined && max_seats !== '' ? Math.max(1, Math.floor(Number(max_seats)) || 60) : 60,
       registration_fields: registration_fields ? sanitizeRegistrationFields(registration_fields) : undefined,
       registered_participants: [],

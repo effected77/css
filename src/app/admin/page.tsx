@@ -194,6 +194,8 @@ interface EventItem {
   type?: 'workshop' | 'bootcamp' | 'news' | 'unclassified'
   images?: string[]
   registration_enabled?: boolean
+  registration_type?: 'onsite' | 'external'
+  registration_url?: string
   max_seats?: number
   registration_fields?: RegistrationField[]
   registered_participants?: EventParticipant[]
@@ -410,6 +412,8 @@ interface DuelItem {
     status: 'upcoming' as 'upcoming' | 'started' | 'completed' | 'unspecified',
     type: 'workshop' as 'workshop' | 'bootcamp' | 'news' | 'unclassified',
     registration_enabled: false,
+    registration_type: 'onsite' as 'onsite' | 'external',
+    registration_url: '',
     max_seats: 60 as number | string,
     registration_fields: cloneDefaultRegistrationFields(),
   })
@@ -1591,6 +1595,8 @@ interface DuelItem {
       status: 'upcoming',
       type: 'workshop',
       registration_enabled: false,
+      registration_type: 'onsite',
+      registration_url: '',
       max_seats: 60,
       registration_fields: cloneDefaultRegistrationFields(),
     })
@@ -1618,6 +1624,8 @@ interface DuelItem {
       status: ev.status || 'upcoming',
       type: ev.type || 'unclassified',
       registration_enabled: Boolean(ev.registration_enabled),
+      registration_type: ev.registration_type === 'external' ? 'external' : 'onsite',
+      registration_url: ev.registration_url || '',
       max_seats: ev.max_seats ?? 60,
       registration_fields:
         ev.registration_fields && ev.registration_fields.length > 0
@@ -1850,6 +1858,14 @@ interface DuelItem {
         ? 'TBD'
         : eventForm.date
 
+    if (eventForm.registration_enabled && eventForm.registration_type === 'external') {
+      const trimmedUrl = eventForm.registration_url.trim()
+      if (!trimmedUrl || !/^https?:\/\/.+/i.test(trimmedUrl)) {
+        showNotification('Please enter a valid external registration URL (starting with http:// or https://)', 'error')
+        return
+      }
+    }
+
     const payload = {
       title: eventForm.title,
       date: resolvedDate,
@@ -1861,6 +1877,8 @@ interface DuelItem {
       status: eventForm.status,
       type: eventForm.type,
       registration_enabled: eventForm.registration_enabled,
+      registration_type: eventForm.registration_type,
+      registration_url: eventForm.registration_type === 'external' ? eventForm.registration_url.trim() : '',
       max_seats: Math.max(1, Math.floor(Number(eventForm.max_seats)) || 60),
       registration_fields: eventForm.registration_fields,
       media_order: currentEventImages,
@@ -5495,91 +5513,147 @@ interface DuelItem {
                 </div>
 
                 {eventForm.registration_enabled && (
-                  <div className="pt-2 border-t border-slate-200/60 space-y-2">
-                    <div className="text-[11px] font-mono text-cyan-800 bg-cyan-50 border border-cyan-200 p-2.5 rounded-lg flex items-start gap-2">
-                      <GraduationCap size={16} className="text-cyan-600 shrink-0 mt-0.5" />
-                      <span>
-                        Students who open this invite link will fill out your configured registration form. Only admins can see and manage the registered participants.
-                      </span>
-                    </div>
-
-                    {/* Max Seat Limit per Event (Default 60, preserved even if closed & reopened) */}
-                    <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
+                  <div className="pt-2 border-t border-slate-200/60 space-y-3">
+                    {/* Registration Type Selector (On-site vs External) */}
+                    <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2.5">
                       <div>
                         <label className="text-[11px] font-mono uppercase text-slate-700 font-bold block">
-                          Event Seat Limit (Default: 60)
+                          Registration Type
                         </label>
                         <p className="text-[11px] text-slate-500">
-                          Maximum attendees allowed to register online before showing &quot;Places are full&quot;.
+                          Choose whether students register on this website or get redirected to an external link.
                         </p>
                       </div>
-                      <input
-                        type="number"
-                        min={1}
-                        max={10000}
-                        value={eventForm.max_seats}
-                        onChange={(e) => setEventForm({ ...eventForm, max_seats: e.target.value })}
-                        className="w-24 px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-mono font-bold text-[#0e1e2e] focus:outline-none focus:border-cyan-500"
-                      />
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setEventForm({ ...eventForm, registration_type: 'onsite' })}
+                          className={`px-3 py-2 rounded-lg border text-xs font-mono font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                            eventForm.registration_type === 'onsite'
+                              ? 'bg-cyan-50 border-cyan-500 text-cyan-900 ring-1 ring-cyan-500'
+                              : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                          }`}
+                        >
+                          <GraduationCap size={15} />
+                          <span>On-site Form</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEventForm({ ...eventForm, registration_type: 'external' })}
+                          className={`px-3 py-2 rounded-lg border text-xs font-mono font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                            eventForm.registration_type === 'external'
+                              ? 'bg-cyan-50 border-cyan-500 text-cyan-900 ring-1 ring-cyan-500'
+                              : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                          }`}
+                        >
+                          <ArrowSquareOut size={15} />
+                          <span>External Link</span>
+                        </button>
+                      </div>
+
+                      {eventForm.registration_type === 'external' && (
+                        <div className="pt-1">
+                          <label className="text-[11px] font-mono uppercase text-slate-700 font-bold block mb-1">
+                            External Registration URL *
+                          </label>
+                          <input
+                            type="url"
+                            required
+                            value={eventForm.registration_url}
+                            onChange={(e) => setEventForm({ ...eventForm, registration_url: e.target.value })}
+                            placeholder="https://forms.gle/..."
+                            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs font-mono text-slate-800 focus:outline-none focus:border-cyan-500"
+                          />
+                        </div>
+                      )}
                     </div>
 
-                    {editingEvent && (
-                      <div className="space-y-2 pt-1">
-                        <label className="text-[10px] font-mono uppercase text-slate-500 font-semibold block">
-                          Generated Public Invitation URL &amp; QR Code:
-                        </label>
-                        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                          <div className="flex-1 flex items-center gap-2">
-                            <input
-                              type="text"
-                              readOnly
-                              value={`${getBaseUrl()}/events/${editingEvent.id}/register`}
-                              className="flex-1 px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-700 focus:outline-none"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => handleCopyInviteLink(editingEvent.id)}
-                              className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-mono font-semibold inline-flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer"
-                            >
-                              <Copy size={13} />
-                              <span>Copy Link</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                openQrModal(
-                                  `${getBaseUrl()}/events/${editingEvent.id}/register`,
-                                  editingEvent.title,
-                                  'Scan QR code to open the event registration form'
-                                )
-                              }
-                              className="px-2.5 py-1.5 bg-cyan-600 hover:bg-cyan-700 text-white rounded-lg text-xs font-mono font-semibold inline-flex items-center gap-1 transition-colors shrink-0 cursor-pointer"
-                              title="Enlarge & Download QR Code"
-                            >
-                              <QrCode size={14} />
-                              <span>QR</span>
-                            </button>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              openQrModal(
-                                `${getBaseUrl()}/events/${editingEvent.id}/register`,
-                                editingEvent.title,
-                                'Scan QR code to open the event registration form'
-                              )
-                            }
-                            className="shrink-0 self-start sm:self-center cursor-pointer hover:scale-105 transition-transform"
-                            title="Click to enlarge or download QR Code"
-                          >
-                            <QrCodeWithLogo
-                              url={`${getBaseUrl()}/events/${editingEvent.id}/register`}
-                              size={84}
-                            />
-                          </button>
+                    {eventForm.registration_type === 'onsite' && (
+                      <>
+                        <div className="text-[11px] font-mono text-cyan-800 bg-cyan-50 border border-cyan-200 p-2.5 rounded-lg flex items-start gap-2">
+                          <GraduationCap size={16} className="text-cyan-600 shrink-0 mt-0.5" />
+                          <span>
+                            Students who open this invite link will fill out your configured registration form. Only admins can see and manage the registered participants.
+                          </span>
                         </div>
-                      </div>
-                    )}
+
+                        {/* Max Seat Limit per Event (Default 60, preserved even if closed & reopened) */}
+                        <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
+                          <div>
+                            <label className="text-[11px] font-mono uppercase text-slate-700 font-bold block">
+                              Event Seat Limit (Default: 60)
+                            </label>
+                            <p className="text-[11px] text-slate-500">
+                              Maximum attendees allowed to register online before showing &quot;Places are full&quot;.
+                            </p>
+                          </div>
+                          <input
+                            type="number"
+                            min={1}
+                            max={10000}
+                            value={eventForm.max_seats}
+                            onChange={(e) => setEventForm({ ...eventForm, max_seats: e.target.value })}
+                            className="w-24 px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-mono font-bold text-[#0e1e2e] focus:outline-none focus:border-cyan-500"
+                          />
+                        </div>
+
+                        {editingEvent && (
+                          <div className="space-y-2 pt-1">
+                            <label className="text-[10px] font-mono uppercase text-slate-500 font-semibold block">
+                              Generated Public Invitation URL &amp; QR Code:
+                            </label>
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                              <div className="flex-1 flex items-center gap-2">
+                                <input
+                                  type="text"
+                                  readOnly
+                                  value={`${getBaseUrl()}/events/${editingEvent.id}/register`}
+                                  className="flex-1 px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-700 focus:outline-none"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyInviteLink(editingEvent.id)}
+                                  className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-mono font-semibold inline-flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer"
+                                >
+                                  <Copy size={13} />
+                                  <span>Copy Link</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openQrModal(
+                                      `${getBaseUrl()}/events/${editingEvent.id}/register`,
+                                      editingEvent.title,
+                                      'Scan QR code to open the event registration form'
+                                    )
+                                  }
+                                  className="px-2.5 py-1.5 bg-cyan-600 hover:bg-cyan-700 text-white rounded-lg text-xs font-mono font-semibold inline-flex items-center gap-1 transition-colors shrink-0 cursor-pointer"
+                                  title="Enlarge & Download QR Code"
+                                >
+                                  <QrCode size={14} />
+                                  <span>QR</span>
+                                </button>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openQrModal(
+                                    `${getBaseUrl()}/events/${editingEvent.id}/register`,
+                                    editingEvent.title,
+                                    'Scan QR code to open the event registration form'
+                                  )
+                                }
+                                className="shrink-0 self-start sm:self-center cursor-pointer hover:scale-105 transition-transform"
+                                title="Click to enlarge or download QR Code"
+                              >
+                                <QrCodeWithLogo
+                                  url={`${getBaseUrl()}/events/${editingEvent.id}/register`}
+                                  size={84}
+                                />
+                              </button>
+                            </div>
+                          </div>
+                        )}
 
                     {/* Dynamic Registration Form Builder */}
                     <div className="pt-3 mt-2 border-t border-slate-200/80 space-y-2.5">
@@ -5868,6 +5942,8 @@ interface DuelItem {
                         </button>
                       </div>
                     </div>
+                      </>
+                    )}
                   </div>
                 )}
               </div>

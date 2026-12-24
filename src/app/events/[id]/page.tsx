@@ -11,6 +11,7 @@ import {
   ArrowLeft,
   CircleNotch,
   ArrowRight,
+  ArrowSquareOut,
   FolderOpen,
   Ticket,
 } from '@phosphor-icons/react'
@@ -33,6 +34,8 @@ interface Event {
   type?: 'workshop' | 'bootcamp' | 'news' | 'unclassified'
   status?: 'upcoming' | 'started' | 'completed' | 'unspecified'
   registration_enabled?: boolean
+  registration_type?: 'onsite' | 'external'
+  registration_url?: string
 }
 
 export default function EventDetailPage() {
@@ -287,14 +290,27 @@ export default function EventDetailPage() {
 
               {event.registration_enabled && (
                 <div className="mt-5">
-                  <Link
-                    href={`/events/${event.id}/register`}
-                    className="btn-primary-action inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider px-5 py-2.5"
-                  >
-                    <Ticket size={16} weight="bold" />
-                    <span>{t('spotlight.register_btn', 'Register for Event')}</span>
-                    <ArrowRight size={15} weight="bold" />
-                  </Link>
+                  {event.registration_type === 'external' && event.registration_url ? (
+                    <a
+                      href={event.registration_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-primary-action inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider px-5 py-2.5"
+                    >
+                      <Ticket size={16} weight="bold" />
+                      <span>{t('spotlight.register_btn', 'Register for Event')}</span>
+                      <ArrowSquareOut size={15} weight="bold" />
+                    </a>
+                  ) : (
+                    <Link
+                      href={`/events/${event.id}/register`}
+                      className="btn-primary-action inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider px-5 py-2.5"
+                    >
+                      <Ticket size={16} weight="bold" />
+                      <span>{t('spotlight.register_btn', 'Register for Event')}</span>
+                      <ArrowRight size={15} weight="bold" />
+                    </Link>
+                  )}
                 </div>
               )}
             </div>

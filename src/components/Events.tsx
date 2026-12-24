@@ -38,6 +38,8 @@ interface Event {
   status?: 'upcoming' | 'started' | 'completed' | 'unspecified'
   type?: 'workshop' | 'bootcamp' | 'news' | 'unclassified'
   registration_enabled?: boolean
+  registration_type?: 'onsite' | 'external'
+  registration_url?: string
 }
 
 export default function Events() {
@@ -931,14 +933,27 @@ export default function Events() {
 
                 {selectedEvent.registration_enabled && (
                   <div className="mt-4">
-                    <Link
-                      href={`/events/${selectedEvent.id}/register`}
-                      className="btn-primary-action inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider px-5 py-2.5 shadow-sm"
-                    >
-                      <Ticket size={16} weight="bold" />
-                      <span>{t('spotlight.register_btn', 'Register for Event')}</span>
-                      <ArrowRight size={15} weight="bold" />
-                    </Link>
+                    {selectedEvent.registration_type === 'external' && selectedEvent.registration_url ? (
+                      <a
+                        href={selectedEvent.registration_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn-primary-action inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider px-5 py-2.5 shadow-sm"
+                      >
+                        <Ticket size={16} weight="bold" />
+                        <span>{t('spotlight.register_btn', 'Register for Event')}</span>
+                        <ArrowSquareOut size={15} weight="bold" />
+                      </a>
+                    ) : (
+                      <Link
+                        href={`/events/${selectedEvent.id}/register`}
+                        className="btn-primary-action inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider px-5 py-2.5 shadow-sm"
+                      >
+                        <Ticket size={16} weight="bold" />
+                        <span>{t('spotlight.register_btn', 'Register for Event')}</span>
+                        <ArrowRight size={15} weight="bold" />
+                      </Link>
+                    )}
                   </div>
                 )}
               </div>

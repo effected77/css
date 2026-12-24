@@ -219,6 +219,10 @@ export default function EventRegisterPage() {
         return
       }
       if (!res.ok || !data.success) {
+        if (res.status === 400 && /security check/i.test(data.error || '')) {
+          setCaptchaToken('')
+          setCaptchaResetKey((current) => current + 1)
+        }
         setErrorMsg(data.code === 'INVALID_ALLOWED_EMAIL'
           ? t('event_otp.allowed_email_error').replace('{services}', allowedEmailServices)
           : data.error || t('event_otp.send_error'))
@@ -232,8 +236,6 @@ export default function EventRegisterPage() {
       setErrorMsg(t('event_otp.service_error'))
     } finally {
       setSendingOtp(false)
-      setCaptchaToken('')
-      setCaptchaResetKey((current) => current + 1)
     }
   }
 
@@ -642,8 +644,6 @@ export default function EventRegisterPage() {
                         }
                         setOtpSentFor('')
                         setOtpCode('')
-                        setCaptchaToken('')
-                        setCaptchaResetKey((current) => current + 1)
                         setResendAvailableAt(0)
                         setErrorMsg('')
                       }}
@@ -654,8 +654,8 @@ export default function EventRegisterPage() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3">
-                    {turnstileEnabled && !codeSentForCurrentEmail && (
-                      <div className="w-full rounded-xl border border-slate-200 bg-white p-3">
+                    {turnstileEnabled && (
+                      <div className={!codeSentForCurrentEmail ? 'w-full rounded-xl border border-slate-200 bg-white p-3' : 'hidden'}>
                         <p className="mb-2 text-xs font-mono text-slate-600">{t('event_otp.captcha_send')}</p>
                         <TurnstileWidget
                           siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || ''}
