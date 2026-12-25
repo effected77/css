@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import {
   CalendarBlank,
   MapPin,
@@ -40,8 +40,8 @@ interface EventItem {
 export default function UpcomingEvent() {
   const [upcomingEvents, setUpcomingEvents] = useState<EventItem[]>([])
   const [activeIndex, setActiveIndex] = useState(0)
-  const [slideDirection, setSlideDirection] = useState<1 | -1>(1)
   const [autoScrollPaused, setAutoScrollPaused] = useState(false)
+  const [windowWidth, setWindowWidth] = useState(1200)
   const [highlightedEventId, setHighlightedEventId] = useState<string | null>(null)
   const [qrModal, setQrModal] = useState<{ open: boolean; url: string; title: string }>({
     open: false,
@@ -51,6 +51,13 @@ export default function UpcomingEvent() {
   const [loading, setLoading] = useState(true)
   const shouldReduceMotion = useReducedMotion()
   const { t, isRTL } = useLanguage()
+
+  useEffect(() => {
+    const handleResize = () => setWindowWidth(window.innerWidth)
+    handleResize()
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [])
 
   const getEventDirectUrl = (id: string) => {
     const origin =
@@ -113,11 +120,10 @@ export default function UpcomingEvent() {
     return () => window.clearTimeout(timer)
   }, [loading, highlightedEventId, upcomingEvents])
 
-  // Automatic vertical scroll when there are multiple upcoming events (stops when user presses arrows/dots)
+  // Automatic scroll when there are multiple upcoming events (stops when user presses arrows/dots)
   useEffect(() => {
     if (upcomingEvents.length <= 1 || autoScrollPaused || shouldReduceMotion) return
     const interval = window.setInterval(() => {
-      setSlideDirection(1)
       setActiveIndex((prev) => (prev + 1) % upcomingEvents.length)
     }, 5500)
     return () => window.clearInterval(interval)
@@ -129,25 +135,56 @@ export default function UpcomingEvent() {
   const handlePrevUpcoming = () => {
     if (upcomingEvents.length <= 1) return
     setAutoScrollPaused(true)
-    setSlideDirection(-1)
-    setActiveIndex((prev) => (prev - 1 + upcomingEvents.length) % upcomingEvents.length)
+    setActiveIndex((prev) => (prev > 0 ? prev - 1 : upcomingEvents.length - 1))
   }
 
   const handleNextUpcoming = () => {
     if (upcomingEvents.length <= 1) return
     setAutoScrollPaused(true)
-    setSlideDirection(1)
-    setActiveIndex((prev) => (prev + 1) % upcomingEvents.length)
+    setActiveIndex((prev) => (prev < upcomingEvents.length - 1 ? prev + 1 : 0))
   }
 
   const handleSelectUpcoming = (index: number) => {
-    if (index === safeActiveIndex) {
-      setAutoScrollPaused(true)
-      return
-    }
     setAutoScrollPaused(true)
-    setSlideDirection(index > safeActiveIndex ? 1 : -1)
     setActiveIndex(index)
+  }
+
+  const getUpcomingCardStyle = (index: number) => {
+    const distance = index - safeActiveIndex
+    const isMobile = windowWidth < 640
+    const isTablet = windowWidth >= 640 && windowWidth < 1024
+
+    if (distance === 0) {
+      return {
+        x: 0,
+        y: 0,
+        scale: 1,
+        opacity: 1,
+        zIndex: 30,
+        pointerEvents: 'auto' as const,
+      }
+    }
+
+    const offsetX = isMobile ? 160 : isTablet ? 240 : 320
+    if (distance === 1 || distance === -1) {
+      return {
+        x: distance * offsetX,
+        y: isMobile ? 10 : 14,
+        scale: isMobile ? 0.88 : 0.9,
+        opacity: 0.45,
+        zIndex: 20,
+        pointerEvents: 'auto' as const,
+      }
+    }
+
+    return {
+      x: (distance > 0 ? 1 : -1) * offsetX * 1.8,
+      y: 24,
+      scale: 0.72,
+      opacity: 0,
+      zIndex: 0,
+      pointerEvents: 'none' as const,
+    }
   }
 
   return (
@@ -177,64 +214,7 @@ export default function UpcomingEvent() {
           </div>
         ) : upcomingEvents.length > 0 ? (
           <div>
-            <div className="relative flex items-center justify-center">
-              {/* Left & Right Background Peek Cards (semi-transparent behind active card) */}
-              {upcomingEvents.length > 1 && (() => {
-                const prevIndex = (safeActiveIndex - 1 + upcomingEvents.length) % upcomingEvents.length
-                const nextIndex = (safeActiveIndex + 1) % upcomingEvents.length
-                const prevEvent = upcomingEvents[prevIndex]
-                const nextEvent = upcomingEvents[nextIndex]
-                const prevImg = prevEvent.images?.find((media) => !isVideoMedia(media))
-                const nextImg = nextEvent.images?.find((media) => !isVideoMedia(media))
-                return (
-                  <>
-                    <div
-                      onClick={handlePrevUpcoming}
-                      aria-hidden="true"
-                      className="hidden lg:flex absolute left-0 top-5 bottom-5 w-[48%] rounded-2xl bg-base border border-divider shadow-sm opacity-45 hover:opacity-65 scale-[0.94] -translate-x-4 origin-left z-0 overflow-hidden cursor-pointer transition-all duration-300 select-none"
-                    >
-                      <div className="w-2/5 bg-slate-100 h-full flex items-center justify-center overflow-hidden border-r border-divider">
-                        {prevImg ? (
-                          <img src={prevImg} alt="" className="w-full h-full object-cover" />
-                        ) : (
-                          <Sparkle size={28} weight="duotone" className="text-accent-dark/60" />
-                        )}
-                      </div>
-                      <div className="w-3/5 p-6 flex flex-col justify-center">
-                        <span className="text-[10px] font-mono uppercase tracking-wider text-ink-muted mb-1">
-                          {prevEvent.date}
-                        </span>
-                        <h4 className="font-headline font-bold text-lg text-ink-heading line-clamp-2">
-                          {prevEvent.title}
-                        </h4>
-                      </div>
-                    </div>
-
-                    <div
-                      onClick={handleNextUpcoming}
-                      aria-hidden="true"
-                      className="hidden lg:flex absolute right-0 top-5 bottom-5 w-[48%] rounded-2xl bg-base border border-divider shadow-sm opacity-45 hover:opacity-65 scale-[0.94] translate-x-4 origin-right z-0 overflow-hidden cursor-pointer transition-all duration-300 select-none"
-                    >
-                      <div className="w-2/5 bg-slate-100 h-full flex items-center justify-center overflow-hidden border-r border-divider">
-                        {nextImg ? (
-                          <img src={nextImg} alt="" className="w-full h-full object-cover" />
-                        ) : (
-                          <Sparkle size={28} weight="duotone" className="text-accent-dark/60" />
-                        )}
-                      </div>
-                      <div className="w-3/5 p-6 flex flex-col justify-center">
-                        <span className="text-[10px] font-mono uppercase tracking-wider text-ink-muted mb-1">
-                          {nextEvent.date}
-                        </span>
-                        <h4 className="font-headline font-bold text-lg text-ink-heading line-clamp-2">
-                          {nextEvent.title}
-                        </h4>
-                      </div>
-                    </div>
-                  </>
-                )
-              })()}
-
+            <div className="relative flex items-center justify-center overflow-hidden py-2">
               {/* Circular Left Arrow Button */}
               {upcomingEvents.length > 1 && (
                 <button
@@ -242,41 +222,69 @@ export default function UpcomingEvent() {
                   onClick={handlePrevUpcoming}
                   aria-label="Previous upcoming event"
                   title="Previous upcoming event"
-                  className="absolute left-2 sm:left-3 lg:-left-5 top-1/2 -translate-y-1/2 z-30 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-white/95 hover:bg-white text-ink-heading border border-divider hover:border-cyan-500 shadow-md flex items-center justify-center transition-all hover:scale-105 cursor-pointer"
+                  className="absolute left-2 sm:left-4 md:left-6 top-1/2 -translate-y-1/2 z-40 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-white/95 hover:bg-white text-ink-heading hover:text-accent-dark border border-slate-200 hover:border-accent-dark shadow-md flex items-center justify-center transition-all hover:scale-105 active:scale-95 focus:outline-none cursor-pointer"
                 >
                   <CaretLeft size={20} weight="bold" />
                 </button>
               )}
 
-              {/* Active Center Card */}
-              <div className={`w-full ${upcomingEvents.length > 1 ? 'lg:mx-10' : ''} relative z-20 overflow-hidden`}>
-                <AnimatePresence mode="wait" initial={false}>
-                  {(() => {
-                    const currentEvent = upcomingEvents[safeActiveIndex]
-                    const isHighlighted = highlightedEventId === String(currentEvent.id)
-                    const evType = currentEvent.type || 'unclassified'
-                    return (
-                      <motion.div
-                        key={currentEvent.id}
-                        id={`upcoming-event-card-${currentEvent.id}`}
-                        initial={
-                          shouldReduceMotion
-                            ? false
-                            : { opacity: 0, x: slideDirection * 48 }
+              {/* Cards Track (same spring & swipe animation as Archives) */}
+              <div className={`w-full grid grid-cols-1 items-center justify-items-center ${upcomingEvents.length > 1 ? 'px-2 sm:px-8 lg:px-14' : ''}`}>
+                {upcomingEvents.map((currentEvent, index) => {
+                  const style = getUpcomingCardStyle(index)
+                  const isCurrent = index === safeActiveIndex
+                  const isHighlighted = highlightedEventId === String(currentEvent.id)
+                  const evType = currentEvent.type || 'unclassified'
+                  return (
+                    <motion.div
+                      key={currentEvent.id}
+                      id={`upcoming-event-card-${currentEvent.id}`}
+                      initial={false}
+                      animate={{
+                        x: style.x,
+                        y: style.y,
+                        scale: style.scale,
+                        opacity: style.opacity,
+                        zIndex: style.zIndex,
+                      }}
+                      transition={{
+                        type: 'spring',
+                        stiffness: shouldReduceMotion ? 500 : 200,
+                        damping: 25,
+                        mass: 0.9,
+                      }}
+                      drag={upcomingEvents.length > 1 && isCurrent ? 'x' : false}
+                      dragConstraints={{ left: 0, right: 0 }}
+                      dragElastic={0.2}
+                      onDragEnd={(_, { offset, velocity }) => {
+                        if (offset.x > 50 || velocity.x > 200) {
+                          handlePrevUpcoming()
+                        } else if (offset.x < -50 || velocity.x < -200) {
+                          handleNextUpcoming()
                         }
-                        animate={{ opacity: 1, x: 0 }}
-                        exit={
-                          shouldReduceMotion
-                            ? undefined
-                            : { opacity: 0, x: slideDirection * -48 }
+                      }}
+                      style={{
+                        pointerEvents: style.pointerEvents,
+                      }}
+                      onClick={() => {
+                        if (!isCurrent) {
+                          handleSelectUpcoming(index)
                         }
-                        transition={{ duration: 0.32, ease: 'easeInOut' }}
-                        className={`rounded-2xl bg-base border overflow-hidden relative transition-shadow ${
-                          isHighlighted
-                            ? 'border-cyan-500 ring-2 ring-cyan-400/70 shadow-[0_20px_50px_rgba(14,116,144,0.18)]'
-                            : 'border-divider shadow-[0_15px_40px_rgba(14,30,46,0.08)]'
-                        }`}
-                      >
+                      }}
+                      className={`col-start-1 row-start-1 w-full rounded-2xl bg-base border overflow-hidden relative transition-shadow select-none ${
+                        isCurrent
+                          ? upcomingEvents.length > 1
+                            ? 'cursor-grab active:cursor-grabbing'
+                            : ''
+                          : 'cursor-pointer hover:opacity-75'
+                      } ${
+                        isHighlighted
+                          ? 'border-cyan-500 ring-2 ring-cyan-400/70 shadow-[0_20px_50px_rgba(14,116,144,0.18)]'
+                          : isCurrent
+                          ? 'border-divider shadow-[0_20px_50px_rgba(14,30,46,0.14)]'
+                          : 'border-divider shadow-md'
+                      }`}
+                    >
                 <button
                   type="button"
                   onClick={() =>
@@ -416,9 +424,8 @@ export default function UpcomingEvent() {
                   </div>
                 </div>
               </motion.div>
-                    )
-                  })()}
-                </AnimatePresence>
+                  )
+                })}
               </div>
 
               {/* Circular Right Arrow Button */}
@@ -428,7 +435,7 @@ export default function UpcomingEvent() {
                   onClick={handleNextUpcoming}
                   aria-label="Next upcoming event"
                   title="Next upcoming event"
-                  className="absolute right-2 sm:right-3 lg:-right-5 top-1/2 -translate-y-1/2 z-30 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-white/95 hover:bg-white text-ink-heading border border-divider hover:border-cyan-500 shadow-md flex items-center justify-center transition-all hover:scale-105 cursor-pointer"
+                  className="absolute right-2 sm:right-4 md:right-6 top-1/2 -translate-y-1/2 z-40 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-white/95 hover:bg-white text-ink-heading hover:text-accent-dark border border-slate-200 hover:border-accent-dark shadow-md flex items-center justify-center transition-all hover:scale-105 active:scale-95 focus:outline-none cursor-pointer"
                 >
                   <CaretRight size={20} weight="bold" />
                 </button>
