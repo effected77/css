@@ -2,8 +2,19 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { motion, useReducedMotion } from 'framer-motion'
-import { CalendarBlank, MapPin, ArrowRight, ArrowSquareOut, Sparkle, Clock, Ticket, QrCode } from '@phosphor-icons/react'
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
+import {
+  CalendarBlank,
+  MapPin,
+  ArrowRight,
+  ArrowSquareOut,
+  Sparkle,
+  Clock,
+  Ticket,
+  QrCode,
+  CaretUp,
+  CaretDown,
+} from '@phosphor-icons/react'
 import { useLanguage } from '@/context/LanguageContext'
 import { isDateUnspecified, isDateTbd } from '@/utils/algiersTime'
 import { isVideoMedia } from '@/utils/media'
@@ -28,6 +39,9 @@ interface EventItem {
 
 export default function UpcomingEvent() {
   const [upcomingEvents, setUpcomingEvents] = useState<EventItem[]>([])
+  const [activeIndex, setActiveIndex] = useState(0)
+  const [slideDirection, setSlideDirection] = useState<1 | -1>(1)
+  const [autoScrollPaused, setAutoScrollPaused] = useState(false)
   const [highlightedEventId, setHighlightedEventId] = useState<string | null>(null)
   const [qrModal, setQrModal] = useState<{ open: boolean; url: string; title: string }>({
     open: false,
@@ -77,9 +91,16 @@ export default function UpcomingEvent() {
       })
   }, [])
 
-  // When linked via /?event=<id>#upcoming-event, scroll cleanly to that targeted upcoming event card
+  // When linked via /?event=<id>#upcoming-event, select that event and scroll cleanly to it
   useEffect(() => {
     if (loading || !highlightedEventId) return
+    const targetIdx = upcomingEvents.findIndex(
+      (ev) => String(ev.id) === String(highlightedEventId)
+    )
+    if (targetIdx !== -1) {
+      setActiveIndex(targetIdx)
+      setAutoScrollPaused(true)
+    }
     const timer = window.setTimeout(() => {
       const cardEl = document.getElementById(`upcoming-event-card-${highlightedEventId}`)
       if (cardEl) {
@@ -90,7 +111,44 @@ export default function UpcomingEvent() {
       }
     }, 150)
     return () => window.clearTimeout(timer)
-  }, [loading, highlightedEventId, upcomingEvents.length])
+  }, [loading, highlightedEventId, upcomingEvents])
+
+  // Automatic vertical scroll when there are multiple upcoming events (stops when user presses arrows/dots)
+  useEffect(() => {
+    if (upcomingEvents.length <= 1 || autoScrollPaused || shouldReduceMotion) return
+    const interval = window.setInterval(() => {
+      setSlideDirection(1)
+      setActiveIndex((prev) => (prev + 1) % upcomingEvents.length)
+    }, 5500)
+    return () => window.clearInterval(interval)
+  }, [upcomingEvents.length, autoScrollPaused, shouldReduceMotion])
+
+  const safeActiveIndex =
+    upcomingEvents.length > 0 ? Math.min(Math.max(0, activeIndex), upcomingEvents.length - 1) : 0
+
+  const handlePrevUpcoming = () => {
+    if (upcomingEvents.length <= 1) return
+    setAutoScrollPaused(true)
+    setSlideDirection(-1)
+    setActiveIndex((prev) => (prev - 1 + upcomingEvents.length) % upcomingEvents.length)
+  }
+
+  const handleNextUpcoming = () => {
+    if (upcomingEvents.length <= 1) return
+    setAutoScrollPaused(true)
+    setSlideDirection(1)
+    setActiveIndex((prev) => (prev + 1) % upcomingEvents.length)
+  }
+
+  const handleSelectUpcoming = (index: number) => {
+    if (index === safeActiveIndex) {
+      setAutoScrollPaused(true)
+      return
+    }
+    setAutoScrollPaused(true)
+    setSlideDirection(index > safeActiveIndex ? 1 : -1)
+    setActiveIndex(index)
+  }
 
   return (
     <section
@@ -118,24 +176,36 @@ export default function UpcomingEvent() {
             <p className="text-sm font-mono">{t('spotlight.fetching', 'Fetching upcoming event schedule...')}</p>
           </div>
         ) : upcomingEvents.length > 0 ? (
-          <div className="space-y-8">
-            {upcomingEvents.map((currentEvent, idx) => {
-              const isHighlighted = highlightedEventId === String(currentEvent.id)
-              const evType = currentEvent.type || 'unclassified'
-              return (
-              <motion.div
-                key={currentEvent.id}
-                id={`upcoming-event-card-${currentEvent.id}`}
-                initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.4, delay: idx * 0.08 }}
-                className={`rounded-2xl bg-base border overflow-hidden relative transition-shadow ${
-                  isHighlighted
-                    ? 'border-cyan-500 ring-2 ring-cyan-400/70 shadow-[0_20px_50px_rgba(14,116,144,0.18)]'
-                    : 'border-divider shadow-[0_15px_40px_rgba(14,30,46,0.06)]'
-                }`}
-              >
+          <div>
+            <div className="relative flex flex-col lg:flex-row items-stretch gap-4">
+              <div className="flex-1 min-w-0 overflow-hidden">
+                <AnimatePresence mode="wait" initial={false}>
+                  {(() => {
+                    const currentEvent = upcomingEvents[safeActiveIndex]
+                    const isHighlighted = highlightedEventId === String(currentEvent.id)
+                    const evType = currentEvent.type || 'unclassified'
+                    return (
+                      <motion.div
+                        key={currentEvent.id}
+                        id={`upcoming-event-card-${currentEvent.id}`}
+                        initial={
+                          shouldReduceMotion
+                            ? false
+                            : { opacity: 0, y: slideDirection * 32 }
+                        }
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={
+                          shouldReduceMotion
+                            ? undefined
+                            : { opacity: 0, y: slideDirection * -32 }
+                        }
+                        transition={{ duration: 0.35, ease: 'easeInOut' }}
+                        className={`rounded-2xl bg-base border overflow-hidden relative transition-shadow ${
+                          isHighlighted
+                            ? 'border-cyan-500 ring-2 ring-cyan-400/70 shadow-[0_20px_50px_rgba(14,116,144,0.18)]'
+                            : 'border-divider shadow-[0_15px_40px_rgba(14,30,46,0.06)]'
+                        }`}
+                      >
                 <button
                   type="button"
                   onClick={() =>
@@ -275,8 +345,58 @@ export default function UpcomingEvent() {
                   </div>
                 </div>
               </motion.div>
-              )
-            })}
+                    )
+                  })()}
+                </AnimatePresence>
+              </div>
+
+              {/* Vertical Up/Down Arrow Controls when more than 1 upcoming event */}
+              {upcomingEvents.length > 1 && (
+                <div className="flex lg:flex-col items-center justify-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handlePrevUpcoming}
+                    aria-label="Previous upcoming event"
+                    title="Previous upcoming event"
+                    className="p-2.5 rounded-xl bg-white hover:bg-slate-50 text-ink-heading border border-divider hover:border-cyan-400 shadow-xs transition-all cursor-pointer"
+                  >
+                    <CaretUp size={18} weight="bold" />
+                  </button>
+                  <span className="text-[11px] font-mono font-semibold text-ink-muted px-1">
+                    {safeActiveIndex + 1}/{upcomingEvents.length}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleNextUpcoming}
+                    aria-label="Next upcoming event"
+                    title="Next upcoming event"
+                    className="p-2.5 rounded-xl bg-white hover:bg-slate-50 text-ink-heading border border-divider hover:border-cyan-400 shadow-xs transition-all cursor-pointer"
+                  >
+                    <CaretDown size={18} weight="bold" />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Points (Dots) Under Upcoming to Select Any Upcoming Event */}
+            {upcomingEvents.length > 1 && (
+              <div className="flex items-center justify-center gap-2 mt-6">
+                {upcomingEvents.map((ev, idx) => (
+                  <button
+                    key={ev.id}
+                    type="button"
+                    onClick={() => handleSelectUpcoming(idx)}
+                    aria-label={`Select upcoming event ${idx + 1}: ${ev.title}`}
+                    title={ev.title}
+                    className={`h-2.5 rounded-full transition-all cursor-pointer ${
+                      idx === safeActiveIndex
+                        ? 'w-8 bg-cyan-700'
+                        : 'w-2.5 bg-slate-300 hover:bg-slate-400'
+                    }`}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         ) : (
           <div className="rounded-2xl bg-base border border-divider p-10 text-center shadow-sm">

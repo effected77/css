@@ -152,16 +152,45 @@ export default function Events() {
     return 'unclassified'
   }
 
-  // Filter events
-  const filteredEvents = events.filter((ev) => {
-    if (filter === 'all') return true
+  const matchesFilter = (
+    ev: Event,
+    targetFilter: 'all' | 'workshops' | 'bootcamps' | 'news' | 'unclassified'
+  ) => {
+    if (targetFilter === 'all') return true
     const evType = getEventType(ev)
-    if (filter === 'workshops') return evType === 'workshop'
-    if (filter === 'bootcamps') return evType === 'bootcamp'
-    if (filter === 'news') return evType === 'news'
-    if (filter === 'unclassified') return evType === 'unclassified'
+    if (targetFilter === 'workshops') return evType === 'workshop'
+    if (targetFilter === 'bootcamps') return evType === 'bootcamp'
+    if (targetFilter === 'news') return evType === 'news'
+    if (targetFilter === 'unclassified') return evType === 'unclassified'
     return true
-  })
+  }
+
+  const getLatestEventIndex = (list: Event[]) => {
+    if (list.length === 0) return 0
+    let latestDatedIndex = -1
+    list.forEach((event, index) => {
+      if (
+        event.date &&
+        !isDateUnspecified(event.date) &&
+        !isDateTbd(event.date) &&
+        Number.isFinite(Date.parse(event.date))
+      ) {
+        latestDatedIndex = index
+      }
+    })
+    return latestDatedIndex >= 0 ? latestDatedIndex : list.length - 1
+  }
+
+  const handleSelectFilter = (
+    nextFilter: 'all' | 'workshops' | 'bootcamps' | 'news' | 'unclassified'
+  ) => {
+    setFilter(nextFilter)
+    const nextList = events.filter((ev) => matchesFilter(ev, nextFilter))
+    setActiveIndex(getLatestEventIndex(nextList))
+  }
+
+  // Filter events
+  const filteredEvents = events.filter((ev) => matchesFilter(ev, filter))
 
   // Keep active index within bounds of filtered list
   const currentEvents = filteredEvents
@@ -427,10 +456,7 @@ export default function Events() {
           {/* Filter Pills */}
           <div className="flex items-center justify-center gap-2 mt-6 flex-wrap">
             <button
-              onClick={() => {
-                setFilter('all')
-                setActiveIndex(0)
-              }}
+              onClick={() => handleSelectFilter('all')}
               className={`text-xs font-semibold px-4 py-1.5 rounded-full transition-all duration-200 cursor-pointer ${
                 filter === 'all'
                   ? 'bg-[#0e7490] text-white shadow-xs'
@@ -440,10 +466,7 @@ export default function Events() {
               {t('events.filter_all')} ({events.length})
             </button>
             <button
-              onClick={() => {
-                setFilter('workshops')
-                setActiveIndex(0)
-              }}
+              onClick={() => handleSelectFilter('workshops')}
               className={`text-xs font-semibold px-4 py-1.5 rounded-full transition-all duration-200 cursor-pointer ${
                 filter === 'workshops'
                   ? 'bg-[#0e7490] text-white shadow-xs'
@@ -453,10 +476,7 @@ export default function Events() {
               {t('events.filter_workshops')}
             </button>
             <button
-              onClick={() => {
-                setFilter('bootcamps')
-                setActiveIndex(0)
-              }}
+              onClick={() => handleSelectFilter('bootcamps')}
               className={`text-xs font-semibold px-4 py-1.5 rounded-full transition-all duration-200 cursor-pointer ${
                 filter === 'bootcamps'
                   ? 'bg-[#0e7490] text-white shadow-xs'
@@ -466,10 +486,7 @@ export default function Events() {
               {t('events.filter_bootcamps')}
             </button>
             <button
-              onClick={() => {
-                setFilter('news')
-                setActiveIndex(0)
-              }}
+              onClick={() => handleSelectFilter('news')}
               className={`text-xs font-semibold px-4 py-1.5 rounded-full transition-all duration-200 cursor-pointer ${
                 filter === 'news'
                   ? 'bg-[#0e7490] text-white shadow-xs'
@@ -479,10 +496,7 @@ export default function Events() {
               {t('events.filter_news', 'News')}
             </button>
             <button
-              onClick={() => {
-                setFilter('unclassified')
-                setActiveIndex(0)
-              }}
+              onClick={() => handleSelectFilter('unclassified')}
               className={`text-xs font-semibold px-4 py-1.5 rounded-full transition-all duration-200 cursor-pointer ${
                 filter === 'unclassified'
                   ? 'bg-[#0e7490] text-white shadow-xs'
