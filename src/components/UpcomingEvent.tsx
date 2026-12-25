@@ -12,8 +12,8 @@ import {
   Clock,
   Ticket,
   QrCode,
-  CaretUp,
-  CaretDown,
+  CaretLeft,
+  CaretRight,
 } from '@phosphor-icons/react'
 import { useLanguage } from '@/context/LanguageContext'
 import { isDateUnspecified, isDateTbd } from '@/utils/algiersTime'
@@ -177,8 +177,79 @@ export default function UpcomingEvent() {
           </div>
         ) : upcomingEvents.length > 0 ? (
           <div>
-            <div className="relative flex flex-col lg:flex-row items-stretch gap-4">
-              <div className="flex-1 min-w-0 overflow-hidden">
+            <div className="relative flex items-center justify-center">
+              {/* Left & Right Background Peek Cards (semi-transparent behind active card) */}
+              {upcomingEvents.length > 1 && (() => {
+                const prevIndex = (safeActiveIndex - 1 + upcomingEvents.length) % upcomingEvents.length
+                const nextIndex = (safeActiveIndex + 1) % upcomingEvents.length
+                const prevEvent = upcomingEvents[prevIndex]
+                const nextEvent = upcomingEvents[nextIndex]
+                const prevImg = prevEvent.images?.find((media) => !isVideoMedia(media))
+                const nextImg = nextEvent.images?.find((media) => !isVideoMedia(media))
+                return (
+                  <>
+                    <div
+                      onClick={handlePrevUpcoming}
+                      aria-hidden="true"
+                      className="hidden lg:flex absolute left-0 top-5 bottom-5 w-[48%] rounded-2xl bg-base border border-divider shadow-sm opacity-45 hover:opacity-65 scale-[0.94] -translate-x-4 origin-left z-0 overflow-hidden cursor-pointer transition-all duration-300 select-none"
+                    >
+                      <div className="w-2/5 bg-slate-100 h-full flex items-center justify-center overflow-hidden border-r border-divider">
+                        {prevImg ? (
+                          <img src={prevImg} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <Sparkle size={28} weight="duotone" className="text-accent-dark/60" />
+                        )}
+                      </div>
+                      <div className="w-3/5 p-6 flex flex-col justify-center">
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-ink-muted mb-1">
+                          {prevEvent.date}
+                        </span>
+                        <h4 className="font-headline font-bold text-lg text-ink-heading line-clamp-2">
+                          {prevEvent.title}
+                        </h4>
+                      </div>
+                    </div>
+
+                    <div
+                      onClick={handleNextUpcoming}
+                      aria-hidden="true"
+                      className="hidden lg:flex absolute right-0 top-5 bottom-5 w-[48%] rounded-2xl bg-base border border-divider shadow-sm opacity-45 hover:opacity-65 scale-[0.94] translate-x-4 origin-right z-0 overflow-hidden cursor-pointer transition-all duration-300 select-none"
+                    >
+                      <div className="w-2/5 bg-slate-100 h-full flex items-center justify-center overflow-hidden border-r border-divider">
+                        {nextImg ? (
+                          <img src={nextImg} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <Sparkle size={28} weight="duotone" className="text-accent-dark/60" />
+                        )}
+                      </div>
+                      <div className="w-3/5 p-6 flex flex-col justify-center">
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-ink-muted mb-1">
+                          {nextEvent.date}
+                        </span>
+                        <h4 className="font-headline font-bold text-lg text-ink-heading line-clamp-2">
+                          {nextEvent.title}
+                        </h4>
+                      </div>
+                    </div>
+                  </>
+                )
+              })()}
+
+              {/* Circular Left Arrow Button */}
+              {upcomingEvents.length > 1 && (
+                <button
+                  type="button"
+                  onClick={handlePrevUpcoming}
+                  aria-label="Previous upcoming event"
+                  title="Previous upcoming event"
+                  className="absolute left-2 sm:left-3 lg:-left-5 top-1/2 -translate-y-1/2 z-30 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-white/95 hover:bg-white text-ink-heading border border-divider hover:border-cyan-500 shadow-md flex items-center justify-center transition-all hover:scale-105 cursor-pointer"
+                >
+                  <CaretLeft size={20} weight="bold" />
+                </button>
+              )}
+
+              {/* Active Center Card */}
+              <div className={`w-full ${upcomingEvents.length > 1 ? 'lg:mx-10' : ''} relative z-20 overflow-hidden`}>
                 <AnimatePresence mode="wait" initial={false}>
                   {(() => {
                     const currentEvent = upcomingEvents[safeActiveIndex]
@@ -191,19 +262,19 @@ export default function UpcomingEvent() {
                         initial={
                           shouldReduceMotion
                             ? false
-                            : { opacity: 0, y: slideDirection * 32 }
+                            : { opacity: 0, x: slideDirection * 48 }
                         }
-                        animate={{ opacity: 1, y: 0 }}
+                        animate={{ opacity: 1, x: 0 }}
                         exit={
                           shouldReduceMotion
                             ? undefined
-                            : { opacity: 0, y: slideDirection * -32 }
+                            : { opacity: 0, x: slideDirection * -48 }
                         }
-                        transition={{ duration: 0.35, ease: 'easeInOut' }}
+                        transition={{ duration: 0.32, ease: 'easeInOut' }}
                         className={`rounded-2xl bg-base border overflow-hidden relative transition-shadow ${
                           isHighlighted
                             ? 'border-cyan-500 ring-2 ring-cyan-400/70 shadow-[0_20px_50px_rgba(14,116,144,0.18)]'
-                            : 'border-divider shadow-[0_15px_40px_rgba(14,30,46,0.06)]'
+                            : 'border-divider shadow-[0_15px_40px_rgba(14,30,46,0.08)]'
                         }`}
                       >
                 <button
@@ -350,31 +421,17 @@ export default function UpcomingEvent() {
                 </AnimatePresence>
               </div>
 
-              {/* Vertical Up/Down Arrow Controls when more than 1 upcoming event */}
+              {/* Circular Right Arrow Button */}
               {upcomingEvents.length > 1 && (
-                <div className="flex lg:flex-col items-center justify-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={handlePrevUpcoming}
-                    aria-label="Previous upcoming event"
-                    title="Previous upcoming event"
-                    className="p-2.5 rounded-xl bg-white hover:bg-slate-50 text-ink-heading border border-divider hover:border-cyan-400 shadow-xs transition-all cursor-pointer"
-                  >
-                    <CaretUp size={18} weight="bold" />
-                  </button>
-                  <span className="text-[11px] font-mono font-semibold text-ink-muted px-1">
-                    {safeActiveIndex + 1}/{upcomingEvents.length}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleNextUpcoming}
-                    aria-label="Next upcoming event"
-                    title="Next upcoming event"
-                    className="p-2.5 rounded-xl bg-white hover:bg-slate-50 text-ink-heading border border-divider hover:border-cyan-400 shadow-xs transition-all cursor-pointer"
-                  >
-                    <CaretDown size={18} weight="bold" />
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={handleNextUpcoming}
+                  aria-label="Next upcoming event"
+                  title="Next upcoming event"
+                  className="absolute right-2 sm:right-3 lg:-right-5 top-1/2 -translate-y-1/2 z-30 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-white/95 hover:bg-white text-ink-heading border border-divider hover:border-cyan-500 shadow-md flex items-center justify-center transition-all hover:scale-105 cursor-pointer"
+                >
+                  <CaretRight size={20} weight="bold" />
+                </button>
               )}
             </div>
 
